@@ -29,17 +29,16 @@ const options: sanitizeHtml.IOptions = {
   nonTextTags: ['script', 'style', 'textarea', 'option', 'noscript', 'iframe', 'object', 'svg'],
 }
 
-/** Sanitizes editor HTML against the allowlist and the given formats' tags; empty results become null. */
-export const sanitizeRichText = (
-  html: string,
-  formats: ReadonlyArray<RichTextFormat> = [],
-): string | null => {
+const sanitize = (html: string, formats: ReadonlyArray<RichTextFormat>): string | null => {
   const clean = sanitizeHtml(html, {
     ...options,
     allowedTags: [...allowedTags, ...formats.flatMap((format) => formatTags[format])],
   }).trim()
   return clean === '' || clean === '<p></p>' ? null : clean
 }
+
+/** Sanitizes editor HTML against the allowlist; empty results become null. */
+export const sanitizeRichText = (html: string): string | null => sanitize(html, [])
 
 export const maxJsonLdLength = 20_000
 
@@ -74,7 +73,7 @@ const cleanUrlLink = (url: string) => {
 
 const cleanValue = (field: Field, value: unknown) =>
   field.kind === 'richText' && typeof value === 'string'
-    ? sanitizeRichText(value, field.formats)
+    ? sanitize(value, field.formats ?? [])
     : field.kind === 'link' &&
         isLink(value) &&
         value.type === 'url' &&

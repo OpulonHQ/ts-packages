@@ -1,4 +1,5 @@
 import type { Item } from '@opulonjs/cms/api'
+import { sanitizeRichText } from '@opulonjs/cms/server'
 import { expect, test } from 'vitest'
 import { page, section, useCmsHost } from './helpers.ts'
 
@@ -61,4 +62,11 @@ test('fields without the highlight format drop the mark and keep its text', asyn
   expect(
     await storedPost({ faq: [{ id, data: { answer: { en: '<p>a <mark>b</mark></p>' } } }] }),
   ).toEqual({ faq: [{ id, data: { answer: { en: '<p>a b</p>' } } }] })
+})
+
+test('the public sanitizer takes only the html, so it maps over a list', () => {
+  expect(['<p>a <mark>b</mark></p>', '<p>c</p>'].map(sanitizeRichText)).toEqual([
+    '<p>a b</p>',
+    '<p>c</p>',
+  ])
 })
