@@ -3,9 +3,6 @@ import type { Field, FieldGroup, Link, PageLocale, RichTextFormat } from './api.
 import { urlPattern, uuid } from './document-rules.ts'
 import { isRecord, listItems } from './localize.ts'
 
-// The restricted rich text format (TSPACK-11): what RichTextControl's default toolbar produces,
-// plus the tags of the extra formats a field turns on, nothing else. sanitize-html parses with
-// htmlparser2 (no DOM), so it runs on Workers.
 const allowedTags = [
   'p',
   'br',
