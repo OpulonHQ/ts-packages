@@ -1,0 +1,58 @@
+import type { Item } from '@opulonjs/cms/api'
+import { expect, test } from 'vitest'
+import { adminModules } from '../../admin/modules.ts'
+import { useAdminLifetime } from '../admin-lifetime.ts'
+import { page, section, useCmsHost } from './helpers.ts'
+
+const admin = useAdminLifetime()
+const host = admin.track(useCmsHost())
+
+const toolbars = (label: string) =>
+  [...document.querySelectorAll(`.ProseMirror[aria-label="${label}"]`)].map((editable) => {
+    let editor = editable.parentElement
+    while (editor && !editor.querySelector('button[aria-label="Tučné"]'))
+      editor = editor.parentElement
+    return [...(editor?.querySelectorAll('button[aria-label]') ?? [])].map((button) =>
+      button.getAttribute('aria-label'),
+    )
+  })
+
+test('the post editor offers Highlight after Strikethrough on Body, not on a list item answer', async () => {
+  const post = (
+    await host.call<Item>('POST', '/collections/posts/items', {
+      body: {
+        locales: {},
+        data: {
+          title: { en: 'Post' },
+          body: { en: '<p>Body</p>' },
+          faq: [{ id: crypto.randomUUID(), data: { answer: { en: '<p>Answer</p>' } } }],
+        },
+      },
+    })
+  ).body
+  admin.mount(`/admin/cms/items/${post.id}`, { fetch: host.fetch, modules: adminModules })
+  await expect.poll(() => toolbars('Odpoveď').length).toBeGreaterThan(0)
+  await expect.poll(() => toolbars('Text').length).toBeGreaterThan(0)
+  for (const labels of toolbars('Text'))
+    expect(labels[labels.indexOf('Prečiarknuté') + 1]).toBe('Zvýraznenie')
+  for (const labels of toolbars('Odpoveď')) {
+    expect(labels).toContain('Prečiarknuté')
+    expect(labels).not.toContain('Zvýraznenie')
+  }
+})
+
+test('a page rich text section does not offer Highlight', async () => {
+  const created = (
+    await host.create(
+      page({ en: `/formats-${crypto.randomUUID()}` }, [
+        section('rich_text', { body: { en: '<p>Section</p>' } }),
+      ]),
+    )
+  ).body
+  admin.mount(`/admin/cms/pages/${created.id}`, { fetch: host.fetch, modules: adminModules })
+  await expect.poll(() => toolbars('Text').length).toBeGreaterThan(0)
+  for (const labels of toolbars('Text')) {
+    expect(labels).toContain('Prečiarknuté')
+    expect(labels).not.toContain('Zvýraznenie')
+  }
+})

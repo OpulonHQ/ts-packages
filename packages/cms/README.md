@@ -108,6 +108,29 @@ whose draft holds the chosen value (a many reference: among its items). The Admi
 same filter as `GET /collections/posts/items?filter=categories:<item id>`, repeatable, and
 answers 400 for a field `filters` does not name.
 
+## Turn on extra rich text formats
+
+A rich text field offers bold, italic, underline, strikethrough, links, lists, two heading levels
+and quotes. `formats` turns on extra formats for one field. One ships: `highlight`, a bare
+`<mark>`.
+
+```ts
+body: fields.richText({ label: 'Body', formats: ['highlight'] })
+```
+
+The field's editor gets a Highlight button after Strikethrough, and Save keeps `<mark>` in that
+field without any attribute. A field without the format has no button and drops the tag on Save,
+keeping its text. A rich text field inside a list item follows its own `formats`. The built-in
+`rich_text` section takes its formats from `defineCms`:
+
+```ts
+defineCms({ richTextFormats: ['highlight'], sections, systemPages })
+```
+
+The package ships no CSS for `mark`. Style it in the public site with your own token; unstyled,
+browsers show their default yellow. Removing a format from a field does not clean stored content:
+a stored `<mark>` stays until that value is next saved.
+
 ## Publish in some languages
 
 A page or item is published in the content locales its `locales[<locale>].available` holds. The

@@ -7,6 +7,7 @@ import FieldSelect from '@opulonjs/ui/components/Field/Select'
 import FieldText from '@opulonjs/ui/components/Field/Text'
 import FieldTextarea from '@opulonjs/ui/components/Field/Textarea'
 import FieldToggle from '@opulonjs/ui/components/Field/Toggle'
+import { defaultRichTextToolbar } from '@opulonjs/ui'
 import { computed, defineAsyncComponent } from 'vue'
 import { type Field, labelText } from '../api.ts'
 import LinkControl from './LinkControl.vue'
@@ -37,6 +38,15 @@ const items = computed(() =>
     value: o.value,
     label: labelText(o.label, locale.value),
   })),
+)
+const toolbar = computed(() =>
+  props.field.formats?.length
+    ? defaultRichTextToolbar.toSpliced(
+        defaultRichTextToolbar.indexOf('strike') + 1,
+        0,
+        ...props.field.formats,
+      )
+    : undefined,
 )
 const text = computed({
   get: () => (typeof model.value === 'string' ? model.value : null),
@@ -85,6 +95,7 @@ const select = computed({
     :hint="hint"
     :sr-hint="srHint"
     :help="help"
+    :toolbar="toolbar"
     :disabled="disabled"
   />
   <FieldNumber

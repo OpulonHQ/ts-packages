@@ -33,6 +33,7 @@ export type RichTextButton =
   | 'italic'
   | 'underline'
   | 'strike'
+  | 'highlight'
   | 'link'
   | 'bulletList'
   | 'orderedList'

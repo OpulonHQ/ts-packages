@@ -116,6 +116,10 @@ _Avoid_: disabled section, draft section, inactive section
 A kind of section the host app defines, with its fields and its own rendering on the public website.
 _Avoid_: block type, template, layout
 
+**Extra format**:
+A rich text format beyond the standard set, such as highlight, that the host app turns on per field; a field without it neither offers nor keeps it.
+_Avoid_: plugin, extension, custom format
+
 **Collection**:
 A kind of structured content the host app defines (posts, team members, testimonials, categories), whose items editors manage in the admin.
 _Avoid_: post type, content type, model

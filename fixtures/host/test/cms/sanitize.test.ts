@@ -1,3 +1,5 @@
+import type { Item } from '@opulonjs/cms/api'
+import { sanitizeRichText } from '@opulonjs/cms/server'
 import { expect, test } from 'vitest'
 import { page, section, useCmsHost } from './helpers.ts'
 
@@ -35,4 +37,36 @@ test.each([
 
 test('rich text that sanitizes to nothing is not stored', async () => {
   expect(await stored('<script>x</script>')).toBeUndefined()
+})
+
+const storedPost = async (data: Record<string, unknown>) =>
+  (await host.call<Item>('POST', '/collections/posts/items', { body: { locales: {}, data } })).body
+    .draft.data
+
+test('a field with the highlight format keeps a bare mark', async () => {
+  expect(await storedPost({ body: { en: '<p>a <mark>b</mark></p>' } })).toEqual({
+    body: { en: '<p>a <mark>b</mark></p>' },
+  })
+  expect(
+    await storedPost({
+      body: {
+        en: '<p><mark style="background-color: red" class="x" data-color="red">b</mark></p>',
+      },
+    }),
+  ).toEqual({ body: { en: '<p><mark>b</mark></p>' } })
+})
+
+test('fields without the highlight format drop the mark and keep its text', async () => {
+  expect(await stored('<p>a <mark>b</mark></p>')).toBe('<p>a b</p>')
+  const id = crypto.randomUUID()
+  expect(
+    await storedPost({ faq: [{ id, data: { answer: { en: '<p>a <mark>b</mark></p>' } } }] }),
+  ).toEqual({ faq: [{ id, data: { answer: { en: '<p>a b</p>' } } }] })
+})
+
+test('the public sanitizer takes only the html, so it maps over a list', () => {
+  expect(['<p>a <mark>b</mark></p>', '<p>c</p>'].map(sanitizeRichText)).toEqual([
+    '<p>a b</p>',
+    '<p>c</p>',
+  ])
 })
