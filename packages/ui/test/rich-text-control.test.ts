@@ -1,8 +1,9 @@
-import { expect, test } from 'vitest'
+import { expect, onTestFinished, test } from 'vitest'
 import { createApp, defineComponent, h, reactive } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import FieldRichText from '../src/components/Field/RichText.vue'
 import RichTextControl from '../src/components/RichTextControl.vue'
+import { defaultRichTextToolbar, type RichTextButton } from '../src/fields.ts'
 import { UApp, uiPlugin } from '../src/index.ts'
 
 test('a mounted rich text control follows disabled in both directions, editable and announced', async ({
@@ -68,4 +69,36 @@ test('a rich text field names its editable area by the label and describes it by
   await expect.poll(() => editable()?.getAttribute('aria-label')).toBe('Text')
   const ids = editable()!.getAttribute('aria-describedby')?.split(' ') ?? []
   expect(ids.map((id) => document.getElementById(id)?.textContent?.trim())).toContain('Italian')
+})
+
+test.each<[string, ReadonlyArray<RichTextButton> | undefined, boolean]>([
+  ['the default toolbar has no Highlight button and drops a stored mark', undefined, false],
+  [
+    'a toolbar with highlight has the button and keeps the mark',
+    [...defaultRichTextToolbar, 'highlight'],
+    true,
+  ],
+])('%s', async (_, toolbar, highlighted) => {
+  const root = defineComponent(
+    () => () =>
+      h(UApp, null, {
+        default: () => h(RichTextControl, { modelValue: '<p><mark>x</mark></p>', toolbar }),
+      }),
+  )
+  document.body.innerHTML = '<div id="rich-text-highlight"></div>'
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/', component: defineComponent(() => () => h('div')) }],
+  })
+  const app = createApp(root).use(uiPlugin).use(router)
+  app.mount('#rich-text-highlight')
+  onTestFinished(() => app.unmount())
+  const editable = () => document.querySelector('.ProseMirror')
+
+  await expect.poll(() => editable()?.textContent).toBe('x')
+  expect(document.querySelector('button[aria-label="Bold"]')).not.toBeNull()
+  const button = document.querySelector<HTMLButtonElement>('button[aria-label="Highlight"]')
+  expect(button !== null).toBe(highlighted)
+  if (button) expect(button.disabled).toBe(false)
+  expect(editable()?.querySelector('mark') !== null).toBe(highlighted)
 })

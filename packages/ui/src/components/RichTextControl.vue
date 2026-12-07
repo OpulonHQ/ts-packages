@@ -5,13 +5,14 @@
  * restricted to the toolbar's marks and nodes (no images, code blocks or mentions); the
  * server still sanitizes what it stores.
  */
-import type { EditorSlots, EditorToolbarItem } from '@nuxt/ui'
+import type { EditorCustomHandlers, EditorSlots, EditorToolbarItem } from '@nuxt/ui'
 import UButton from '@nuxt/ui/components/Button.vue'
 import { useFormField } from '@nuxt/ui/composables'
 import UEditor from '@nuxt/ui/components/Editor.vue'
 import UEditorToolbar from '@nuxt/ui/components/EditorToolbar.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import UPopover from '@nuxt/ui/components/Popover.vue'
+import Highlight from '@tiptap/extension-highlight'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { defaultRichTextToolbar, type RichTextButton } from '../fields.ts'
 import { useKitText } from '../text.ts'
@@ -74,6 +75,8 @@ const toItem = (button: RichTextButton): EditorToolbarItem => {
       return { kind: 'mark', mark: 'underline', icon: 'i-lucide-underline' }
     case 'strike':
       return { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough' }
+    case 'highlight':
+      return { kind: 'highlight', icon: 'i-lucide-highlighter' }
     case 'h2':
       return { kind: 'heading', level: 2, icon: 'i-lucide-heading-2' }
     case 'h3':
@@ -95,6 +98,14 @@ const toItem = (button: RichTextButton): EditorToolbarItem => {
 const items = computed(() =>
   props.toolbar.map((button) => ({ ...toItem(button), 'aria-label': text.value.tools[button] })),
 )
+const extensions = computed(() => (props.toolbar.includes('highlight') ? [Highlight] : []))
+const handlers = {
+  highlight: {
+    canExecute: (editor) => editor.can().toggleMark('highlight'),
+    execute: (editor) => editor.chain().focus().toggleMark('highlight'),
+    isActive: (editor) => editor.isActive('highlight'),
+  },
+} satisfies EditorCustomHandlers
 
 const linkOpen = ref(false)
 const linkUrl = ref('')
@@ -123,6 +134,8 @@ function removeLink(editor: Editor) {
     :starter-kit="{ heading: { levels: [2, 3] }, codeBlock: false }"
     :image="false"
     :mention="false"
+    :extensions="extensions"
+    :handlers="handlers"
     class="w-full rounded-md bg-default ring ring-inset ring-accented focus-within:ring-2 focus-within:ring-primary"
     :class="disabled ? 'cursor-not-allowed opacity-75' : ''"
     :ui="{ content: 'min-h-24 px-3 py-2' }"
