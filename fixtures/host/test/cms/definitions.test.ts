@@ -229,3 +229,17 @@ test('template keys must be valid identifiers', () => {
     }),
   ).toThrow('"Landing Page" is not a valid key')
 })
+
+test('a rich text field carries the extra formats the host turns on', () => {
+  expect(fields.richText({ label: 'Body', formats: ['highlight'] }).formats).toEqual(['highlight'])
+  expect(fields.richText({ label: 'Body' })).not.toHaveProperty('formats')
+})
+
+test('the built-in rich text section has the formats the host passes, and none without', () => {
+  const body = (definitions: ReturnType<typeof defineCms>) =>
+    definitions.sections.rich_text.fields.body
+  expect(
+    body(defineCms({ sections: {}, systemPages: {}, richTextFormats: ['highlight'] })).formats,
+  ).toEqual(['highlight'])
+  expect(body(defineCms({ sections: {}, systemPages: {} }))).not.toHaveProperty('formats')
+})

@@ -68,7 +68,7 @@ export const definitions = defineCms({
       filters: ['categories', 'kind'],
       fields: {
         title: fields.text({ label: { en: 'Title', sk: 'Nadpis' }, required: true }),
-        body: fields.richText({ label: { en: 'Body', sk: 'Text' } }),
+        body: fields.richText({ label: { en: 'Body', sk: 'Text' }, formats: ['highlight'] }),
         cover: fields.media({ label: { en: 'Cover', sk: 'Obálka' }, accept: 'image' }),
         categories: fields.reference({
           label: { en: 'Categories', sk: 'Kategórie' },

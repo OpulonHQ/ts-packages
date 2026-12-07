@@ -1,28 +1,30 @@
 import sanitizeHtml from 'sanitize-html'
-import type { FieldGroup, Link, PageLocale } from './api.ts'
+import type { Field, FieldGroup, Link, PageLocale, RichTextFormat } from './api.ts'
 import { urlPattern, uuid } from './document-rules.ts'
 import { isRecord, listItems } from './localize.ts'
 
-// The restricted rich text format (TSPACK-11): what RichTextControl's toolbar produces, nothing
-// else. sanitize-html parses with htmlparser2 (no DOM), so it runs on Workers.
+// The restricted rich text format (TSPACK-11): what RichTextControl's default toolbar produces,
+// plus the tags of the extra formats a field turns on, nothing else. sanitize-html parses with
+// htmlparser2 (no DOM), so it runs on Workers.
+const allowedTags = [
+  'p',
+  'br',
+  'strong',
+  'b',
+  'em',
+  'i',
+  'u',
+  's',
+  'a',
+  'ul',
+  'ol',
+  'li',
+  'h2',
+  'h3',
+  'blockquote',
+]
+const formatTags: Record<RichTextFormat, ReadonlyArray<string>> = { highlight: ['mark'] }
 const options: sanitizeHtml.IOptions = {
-  allowedTags: [
-    'p',
-    'br',
-    'strong',
-    'b',
-    'em',
-    'i',
-    'u',
-    's',
-    'a',
-    'ul',
-    'ol',
-    'li',
-    'h2',
-    'h3',
-    'blockquote',
-  ],
   allowedAttributes: { a: ['href'] },
   allowedSchemes: ['http', 'https', 'mailto', 'tel'],
   allowProtocolRelative: false,
@@ -30,9 +32,15 @@ const options: sanitizeHtml.IOptions = {
   nonTextTags: ['script', 'style', 'textarea', 'option', 'noscript', 'iframe', 'object', 'svg'],
 }
 
-/** Sanitizes editor HTML against the allowlist; empty results become null. */
-export const sanitizeRichText = (html: string): string | null => {
-  const clean = sanitizeHtml(html, options).trim()
+/** Sanitizes editor HTML against the allowlist and the given formats' tags; empty results become null. */
+export const sanitizeRichText = (
+  html: string,
+  formats: ReadonlyArray<RichTextFormat> = [],
+): string | null => {
+  const clean = sanitizeHtml(html, {
+    ...options,
+    allowedTags: [...allowedTags, ...formats.flatMap((format) => formatTags[format])],
+  }).trim()
   return clean === '' || clean === '<p></p>' ? null : clean
 }
 
@@ -67,10 +75,13 @@ const cleanUrlLink = (url: string) => {
   return urlPattern.test(trimmed) ? { type: 'url', url: trimmed } : null
 }
 
-const cleanValue = (kind: string, value: unknown) =>
-  kind === 'richText' && typeof value === 'string'
-    ? sanitizeRichText(value)
-    : kind === 'link' && isLink(value) && value.type === 'url' && typeof value.url === 'string'
+const cleanValue = (field: Field, value: unknown) =>
+  field.kind === 'richText' && typeof value === 'string'
+    ? sanitizeRichText(value, field.formats)
+    : field.kind === 'link' &&
+        isLink(value) &&
+        value.type === 'url' &&
+        typeof value.url === 'string'
       ? cleanUrlLink(value.url)
       : value
 
@@ -95,12 +106,12 @@ export const cleanFields = (
       const values = Object.fromEntries(
         Object.entries(isRecord(value) ? value : {})
           .filter(([locale]) => locales.includes(locale))
-          .map(([locale, v]) => [locale, cleanValue(field.kind, v)])
+          .map(([locale, v]) => [locale, cleanValue(field, v)])
           .filter(([, v]) => present(v)),
       )
       if (Object.keys(values).length > 0) out[name] = values
     } else {
-      const v = cleanValue(field.kind, value)
+      const v = cleanValue(field, value)
       if (present(v)) out[name] = v
     }
   }

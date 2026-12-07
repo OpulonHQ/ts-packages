@@ -22,6 +22,9 @@ export type FieldKind =
   | 'custom'
   | 'list'
 
+/** An extra format a host turns on per rich text field; `highlight` is a bare `<mark>`. */
+export type RichTextFormat = 'highlight'
+
 const uuidString = Schema.String.check(Schema.isUUID())
 
 /**
@@ -59,6 +62,8 @@ export interface Field<T = unknown, K extends FieldKind = FieldKind> {
   readonly options?: ReadonlyArray<{ readonly value: string; readonly label: Label }>
   /** `media`: which media the picker offers. */
   readonly accept?: 'image' | 'pdf'
+  /** `richText`: the extra formats the editor offers and the sanitizer keeps. */
+  readonly formats?: ReadonlyArray<RichTextFormat>
   /** `number`: bounds, also shown by the widget. `list`: the least and most items. */
   readonly min?: number
   readonly max?: number
@@ -120,8 +125,14 @@ export const fields = {
     make('text', text(o.maxLength ?? 300), o, true),
   textarea: (o: FieldOptions & { readonly maxLength?: number }) =>
     make('textarea', text(o.maxLength ?? 5000), o, true),
-  /** HTML in a restricted format, sanitized by the server on every save. */
-  richText: (o: FieldOptions) => make('richText', text(100_000), o, true),
+  /**
+   * HTML in a restricted format, sanitized by the server on every save. `formats` turns on
+   * extra formats for this field.
+   */
+  richText: (o: FieldOptions & { readonly formats?: ReadonlyArray<RichTextFormat> }) =>
+    make('richText', text(100_000), o, true, {
+      ...(o.formats ? { formats: o.formats } : {}),
+    }),
   number: (o: FieldOptions & { readonly min?: number; readonly max?: number }) =>
     make(
       'number',
@@ -344,12 +355,18 @@ export const defineCms = <
   readonly systemPages: SystemPages
   readonly collections?: Collections
   readonly settings?: Readonly<Record<string, Field>>
+  /** The extra formats of the built-in `rich_text` section's body. */
+  readonly richTextFormats?: ReadonlyArray<RichTextFormat>
   readonly menus?: Menus
   readonly templates?: Readonly<
     Record<string, PageTemplate<Extract<keyof Sections, string> | 'rich_text'>>
   >
 }) => {
-  const sections = { rich_text: richTextSection, ...definitions.sections }
+  const formats = definitions.richTextFormats
+  const richText: typeof richTextSection = formats
+    ? { ...richTextSection, fields: { body: { ...richTextSection.fields.body, formats } } }
+    : richTextSection
+  const sections = { rich_text: richText, ...definitions.sections }
   const systemPages = definitions.systemPages
   const collections = definitions.collections ?? ({} as Collections)
   const menus = definitions.menus ?? ({} as Menus)
