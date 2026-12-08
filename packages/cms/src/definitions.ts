@@ -22,8 +22,58 @@ export type FieldKind =
   | 'custom'
   | 'list'
 
-/** An extra format a host turns on per rich text field; `highlight` is a bare `<mark>`. */
-export type RichTextFormat = 'highlight'
+/** One colour a host allows in a rich text format. Stored HTML holds `name` only. */
+export interface RichTextColor {
+  /** Stored as `data-color`; lowercase letters, digits and dashes, starting with a letter. */
+  readonly name: string
+  /** Shown in the toolbar. */
+  readonly label: Label
+  /** A CSS colour, used only in the admin: the swatch and the text in the editing area. */
+  readonly preview: string
+}
+
+/**
+ * An extra format a host turns on per rich text field. `'highlight'` is a bare `<mark>`.
+ * `{ format: 'highlight', colors }` is `<mark data-color="name">`, and a bare `<mark>` stays
+ * valid. `{ format: 'textColor', colors }` is `<span data-color="name">`.
+ */
+export type RichTextFormat =
+  | 'highlight'
+  | {
+      readonly format: 'highlight' | 'textColor'
+      readonly colors: readonly [RichTextColor, ...RichTextColor[]]
+    }
+
+/** The name of a format entry, with or without colours. */
+export type RichTextFormatName = ReturnType<typeof formatName>
+
+export const formatName = (entry: RichTextFormat) =>
+  typeof entry === 'string' ? entry : entry.format
+
+const colorNamePattern = /^[a-z][a-z0-9-]*$/
+
+const checkFormats = (formats: ReadonlyArray<RichTextFormat>, label: Label) => {
+  const fail = (message: string) => {
+    throw new Error(`cms definitions: the rich text "${labelText(label, 'en')}" ${message}.`)
+  }
+  const seen = new Set<RichTextFormatName>()
+  for (const entry of formats) {
+    const format = formatName(entry)
+    if (seen.has(format)) fail(`turns on ${format} twice`)
+    seen.add(format)
+    if (typeof entry === 'string') continue
+    const colors: ReadonlyArray<RichTextColor> = entry.colors
+    if (colors.length === 0) fail(`names no colours for ${format}`)
+    const names = new Set<string>()
+    for (const { name } of colors) {
+      if (!colorNamePattern.test(name))
+        fail(`has the colour name "${name}" in ${format}; use [a-z][a-z0-9-]*`)
+      if (names.has(name)) fail(`names the colour "${name}" twice in ${format}`)
+      names.add(name)
+    }
+  }
+  return formats
+}
 
 const uuidString = Schema.String.check(Schema.isUUID())
 
@@ -131,7 +181,7 @@ export const fields = {
    */
   richText: (o: FieldOptions & { readonly formats?: ReadonlyArray<RichTextFormat> }) =>
     make('richText', text(100_000), o, true, {
-      ...(o.formats ? { formats: o.formats } : {}),
+      ...(o.formats ? { formats: checkFormats(o.formats, o.label) } : {}),
     }),
   number: (o: FieldOptions & { readonly min?: number; readonly max?: number }) =>
     make(
@@ -362,9 +412,11 @@ export const defineCms = <
     Record<string, PageTemplate<Extract<keyof Sections, string> | 'rich_text'>>
   >
 }) => {
-  const formats = definitions.richTextFormats
+  const body = richTextSection.fields.body
+  const formats =
+    definitions.richTextFormats && checkFormats(definitions.richTextFormats, body.label)
   const richText: typeof richTextSection = formats
-    ? { ...richTextSection, fields: { body: { ...richTextSection.fields.body, formats } } }
+    ? { ...richTextSection, fields: { body: { ...body, formats } } }
     : richTextSection
   const sections = { rich_text: richText, ...definitions.sections }
   const systemPages = definitions.systemPages

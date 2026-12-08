@@ -1,8 +1,14 @@
-import { defineCms, fields } from '@opulonjs/cms/api'
+import { defineCms, fields, type RichTextColor } from '@opulonjs/cms/api'
 import { Schema } from 'effect'
+
+const brand = [
+  { name: 'primary', label: { en: 'Primary', sk: 'Primárna' }, preview: '#0f766e' },
+  { name: 'secondary', label: { en: 'Secondary', sk: 'Sekundárna' }, preview: '#b45309' },
+] as const satisfies readonly [RichTextColor, ...RichTextColor[]]
 
 // Client-safe: imported by server/opulon.ts (cms) and admin/modules.ts (cmsAdmin).
 export const definitions = defineCms({
+  richTextFormats: [{ format: 'highlight', colors: brand }],
   sections: {
     hero: {
       label: { en: 'Hero', sk: 'Úvodný blok' },
@@ -68,7 +74,10 @@ export const definitions = defineCms({
       filters: ['categories', 'kind'],
       fields: {
         title: fields.text({ label: { en: 'Title', sk: 'Nadpis' }, required: true }),
-        body: fields.richText({ label: { en: 'Body', sk: 'Text' }, formats: ['highlight'] }),
+        body: fields.richText({
+          label: { en: 'Body', sk: 'Text' },
+          formats: ['highlight', { format: 'textColor', colors: brand }],
+        }),
         cover: fields.media({ label: { en: 'Cover', sk: 'Obálka' }, accept: 'image' }),
         categories: fields.reference({
           label: { en: 'Categories', sk: 'Kategórie' },

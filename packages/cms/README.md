@@ -111,25 +111,73 @@ answers 400 for a field `filters` does not name.
 ## Turn on extra rich text formats
 
 A rich text field offers bold, italic, underline, strikethrough, links, lists, two heading levels
-and quotes. `formats` turns on extra formats for one field. One ships: `highlight`, a bare
-`<mark>`.
+and quotes. `formats` turns on extra formats for one field. Two ship: `highlight` and `textColor`.
 
 ```ts
-body: fields.richText({ label: 'Body', formats: ['highlight'] })
+import { fields, type RichTextColor } from '@opulonjs/cms/api'
+
+const brand = [
+  { name: 'primary', label: { en: 'Primary', it: 'Primario' }, preview: '#1d3557' },
+  { name: 'secondary', label: { en: 'Secondary', it: 'Secondario' }, preview: '#b08d57' },
+] as const satisfies readonly [RichTextColor, ...RichTextColor[]]
+
+body: fields.richText({
+  label: 'Body',
+  formats: [
+    { format: 'textColor', colors: brand },
+    { format: 'highlight', colors: brand },
+  ],
+})
+teaser: fields.richText({ label: 'Teaser', formats: ['highlight'] })
 ```
 
-The field's editor gets a Highlight button after Strikethrough, and Save keeps `<mark>` in that
-field without any attribute. A field without the format has no button and drops the tag on Save,
-keeping its text. A rich text field inside a list item follows its own `formats`. The built-in
-`rich_text` section takes its formats from `defineCms`:
+| Entry                             | Toolbar                           | Stored HTML                |
+| --------------------------------- | --------------------------------- | -------------------------- |
+| `'highlight'`                     | a Highlight toggle                | `<mark>`                   |
+| `{ format: 'highlight', colors }` | Highlight, with a list of colours | `<mark data-color="name">` |
+| `{ format: 'textColor', colors }` | Text colour, with a list          | `<span data-color="name">` |
+
+The buttons come after Strikethrough, in the order of `formats`. A colour button opens a list of
+the colours by `label`, each with a swatch, and a Remove colour action. Text colour and highlight
+combine on the same text. Text colour has no form without colours, and a colour list holds at
+least one colour.
+
+A colour has three parts. `name` is what the HTML stores, so it is limited to `[a-z][a-z0-9-]*`.
+`label` is the text in the toolbar. `preview` is a CSS colour that only the admin uses, for the
+swatch and for the text inside the editing area. It is never stored and never reaches the public
+site. To give highlight a tint and text a solid colour, pass each format its own list.
+`fields.richText` and `defineCms` throw when the definitions load for a name outside the pattern,
+a name repeated in one list, or a format named twice in one field.
+
+Save stores the tag with `data-color` and nothing else: no `style`, no `class`, no colour value.
+A name the field does not allow drops the tag and keeps its text. So does a `<span>` without a
+name. A bare `<mark>` stays valid in a field that names highlight colours, so highlights saved
+before the colours were added survive. The editor cannot create a new bare one there. A field
+without a format has no button for it and drops its tag on Save. A rich text field inside a list
+item follows its own `formats`. The built-in `rich_text` section takes its formats from
+`defineCms`:
 
 ```ts
-defineCms({ richTextFormats: ['highlight'], sections, systemPages })
+defineCms({ richTextFormats: [{ format: 'highlight', colors: brand }], sections, systemPages })
 ```
 
-The package ships no CSS for `mark`. Style it in the public site with your own token; unstyled,
-browsers show their default yellow. Removing a format from a field does not clean stored content:
-a stored `<mark>` stays until that value is next saved.
+The package ships no CSS for `mark` or `span`. The public site maps each name to its own token:
+
+```css
+span[data-color='primary'] {
+  color: var(--color-primary-700);
+}
+mark[data-color='primary'] {
+  background: var(--color-primary-100);
+}
+mark {
+  background: var(--color-highlight);
+}
+```
+
+An unstyled `mark` shows the browser's default yellow. Removing a format or a colour name from a
+field does not clean stored content. The tag stays until that value is next saved, and that save
+drops it.
 
 ## Publish in some languages
 

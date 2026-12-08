@@ -17,7 +17,13 @@ const toolbars = (label: string) =>
     )
   })
 
-test('the post editor offers Highlight after Strikethrough on Body, not on a list item answer', async () => {
+const button = (name: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+    (candidate) =>
+      candidate.getAttribute('aria-label') === name || candidate.textContent.trim() === name,
+  )
+
+test('the post editor offers Highlight and Text colour after Strikethrough on Body, not on a list item answer', async () => {
   const post = (
     await host.call<Item>('POST', '/collections/posts/items', {
       body: {
@@ -34,14 +40,22 @@ test('the post editor offers Highlight after Strikethrough on Body, not on a lis
   await expect.poll(() => toolbars('Odpoveď').length).toBeGreaterThan(0)
   await expect.poll(() => toolbars('Text').length).toBeGreaterThan(0)
   for (const labels of toolbars('Text'))
-    expect(labels[labels.indexOf('Prečiarknuté') + 1]).toBe('Zvýraznenie')
+    expect(labels.slice(labels.indexOf('Prečiarknuté') + 1).slice(0, 2)).toEqual([
+      'Zvýraznenie',
+      'Farba textu',
+    ])
   for (const labels of toolbars('Odpoveď')) {
     expect(labels).toContain('Prečiarknuté')
     expect(labels).not.toContain('Zvýraznenie')
+    expect(labels).not.toContain('Farba textu')
   }
+  button('Farba textu')?.click()
+  await expect.poll(() => button('Sekundárna')).toBeDefined()
+  expect(button('Primárna')).toBeDefined()
+  expect(button('Odstrániť farbu')).toBeDefined()
 })
 
-test('a page rich text section does not offer Highlight', async () => {
+test('a page rich text section offers the highlight colours the host names', async () => {
   const created = (
     await host.create(
       page({ en: `/formats-${crypto.randomUUID()}` }, [
@@ -52,7 +66,10 @@ test('a page rich text section does not offer Highlight', async () => {
   admin.mount(`/admin/cms/pages/${created.id}`, { fetch: host.fetch, modules: adminModules })
   await expect.poll(() => toolbars('Text').length).toBeGreaterThan(0)
   for (const labels of toolbars('Text')) {
-    expect(labels).toContain('Prečiarknuté')
-    expect(labels).not.toContain('Zvýraznenie')
+    expect(labels[labels.indexOf('Prečiarknuté') + 1]).toBe('Zvýraznenie')
+    expect(labels).not.toContain('Farba textu')
   }
+  button('Zvýraznenie')?.click()
+  await expect.poll(() => button('Primárna')).toBeDefined()
+  expect(button('Sekundárna')).toBeDefined()
 })

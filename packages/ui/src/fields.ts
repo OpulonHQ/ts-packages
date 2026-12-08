@@ -43,6 +43,23 @@ export type RichTextButton =
   | 'undo'
   | 'redo'
 
+/**
+ * A toolbar tool that opens a list of named colours. It writes `data-color="name"` on a
+ * `<mark>` (`highlight`) or a `<span>` (`textColor`), never a `style`. `preview` is a CSS
+ * colour for the swatch and the editing area only.
+ */
+export interface RichTextColorTool {
+  readonly format: 'highlight' | 'textColor'
+  readonly colors: ReadonlyArray<{
+    readonly name: string
+    readonly label: string
+    readonly preview: string
+  }>
+}
+
+/** One entry of a `RichTextControl` toolbar. */
+export type RichTextTool = RichTextButton | RichTextColorTool
+
 export const defaultRichTextToolbar: ReadonlyArray<RichTextButton> = [
   'bold',
   'italic',

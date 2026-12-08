@@ -1,6 +1,6 @@
 import { useLocale } from '@nuxt/ui/composables'
 import { computed } from 'vue'
-import type { RichTextButton } from './fields.ts'
+import type { RichTextButton, RichTextColorTool } from './fields.ts'
 
 // The kit's own strings, picked by the Nuxt UI locale that `<UApp :locale>` sets (the admin
 // shell passes the user's admin locale). Unknown locales fall back to English.
@@ -37,6 +37,7 @@ const en = {
   link: 'Link',
   linkApply: 'Apply',
   linkRemove: 'Remove',
+  colorRemove: 'Remove colour',
   contentLanguage: 'Content language',
   tools: {
     bold: 'Bold',
@@ -44,6 +45,7 @@ const en = {
     underline: 'Underline',
     strike: 'Strikethrough',
     highlight: 'Highlight',
+    textColor: 'Text colour',
     link: 'Link',
     bulletList: 'Bullet list',
     orderedList: 'Numbered list',
@@ -52,7 +54,7 @@ const en = {
     blockquote: 'Quote',
     undo: 'Undo',
     redo: 'Redo',
-  } satisfies Record<RichTextButton, string>,
+  } satisfies Record<RichTextButton | RichTextColorTool['format'], string>,
 }
 
 export type KitText = typeof en
@@ -89,6 +91,7 @@ const sk: KitText = {
   link: 'Odkaz',
   linkApply: 'Použiť',
   linkRemove: 'Odstrániť',
+  colorRemove: 'Odstrániť farbu',
   contentLanguage: 'Jazyk obsahu',
   tools: {
     bold: 'Tučné',
@@ -96,6 +99,7 @@ const sk: KitText = {
     underline: 'Podčiarknuté',
     strike: 'Prečiarknuté',
     highlight: 'Zvýraznenie',
+    textColor: 'Farba textu',
     link: 'Odkaz',
     bulletList: 'Odrážkový zoznam',
     orderedList: 'Číslovaný zoznam',
@@ -139,6 +143,7 @@ const it: KitText = {
   link: 'Link',
   linkApply: 'Applica',
   linkRemove: 'Rimuovi',
+  colorRemove: 'Rimuovi colore',
   contentLanguage: 'Lingua del contenuto',
   tools: {
     bold: 'Grassetto',
@@ -146,6 +151,7 @@ const it: KitText = {
     underline: 'Sottolineato',
     strike: 'Barrato',
     highlight: 'Evidenziato',
+    textColor: 'Colore del testo',
     link: 'Link',
     bulletList: 'Elenco puntato',
     orderedList: 'Elenco numerato',

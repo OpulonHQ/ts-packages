@@ -1,5 +1,13 @@
 import sanitizeHtml from 'sanitize-html'
-import type { Field, FieldGroup, Link, PageLocale, RichTextFormat } from './api.ts'
+import {
+  type Field,
+  type FieldGroup,
+  formatName,
+  type Link,
+  type PageLocale,
+  type RichTextFormat,
+  type RichTextFormatName,
+} from './api.ts'
 import { urlPattern, uuid } from './document-rules.ts'
 import { isRecord, listItems } from './localize.ts'
 
@@ -20,7 +28,10 @@ const allowedTags = [
   'h3',
   'blockquote',
 ]
-const formatTags: Record<RichTextFormat, ReadonlyArray<string>> = { highlight: ['mark'] }
+const formatRules: Record<RichTextFormatName, { readonly tag: string; readonly bare: boolean }> = {
+  highlight: { tag: 'mark', bare: true },
+  textColor: { tag: 'span', bare: false },
+}
 const options: sanitizeHtml.IOptions = {
   allowedAttributes: { a: ['href'] },
   allowedSchemes: ['http', 'https', 'mailto', 'tel'],
@@ -30,9 +41,26 @@ const options: sanitizeHtml.IOptions = {
 }
 
 const sanitize = (html: string, formats: ReadonlyArray<RichTextFormat>): string | null => {
+  const colored = new Map(
+    formats.flatMap((entry) => {
+      if (typeof entry === 'string') return []
+      const { tag, bare } = formatRules[entry.format]
+      return [[tag, { bare, names: entry.colors.map((color) => color.name) }] as const]
+    }),
+  )
   const clean = sanitizeHtml(html, {
     ...options,
-    allowedTags: [...allowedTags, ...formats.flatMap((format) => formatTags[format])],
+    allowedTags: [...allowedTags, ...formats.map((entry) => formatRules[formatName(entry)].tag)],
+    allowedAttributes: {
+      ...options.allowedAttributes,
+      ...Object.fromEntries([...colored.keys()].map((tag) => [tag, ['data-color']])),
+    },
+    exclusiveFilter: ({ tag, attribs }) => {
+      const rule = colored.get(tag)
+      if (!rule) return false
+      const name = attribs['data-color']
+      return (name === undefined ? rule.bare : rule.names.includes(name)) ? false : 'excludeTag'
+    },
   }).trim()
   return clean === '' || clean === '<p></p>' ? null : clean
 }

@@ -43,6 +43,7 @@
     "@iconify-json/lucide": "^1.2.142",
     "@iconify/vue": "5.0.3",
     "@nuxt/ui": "4.11.3",
+    "@tiptap/core": "^3",
     "@tiptap/extension-highlight": "^3"
   },
   "peerDependencies": {

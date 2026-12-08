@@ -120,6 +120,10 @@ _Avoid_: block type, template, layout
 A rich text format beyond the standard set, such as highlight, that the host app turns on per field; a field without it neither offers nor keeps it.
 _Avoid_: plugin, extension, custom format
 
+**Named colour**:
+A colour of an extra format that the host app allows per field by name; the content stores the name and the public website gives it a value.
+_Avoid_: palette colour, custom colour, hex colour
+
 **Collection**:
 A kind of structured content the host app defines (posts, team members, testimonials, categories), whose items editors manage in the admin.
 _Avoid_: post type, content type, model
