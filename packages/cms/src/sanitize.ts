@@ -32,7 +32,6 @@ const formatRules: Record<RichTextFormatName, { readonly tag: string; readonly b
   highlight: { tag: 'mark', bare: true },
   textColor: { tag: 'span', bare: false },
 }
-const unwrap = { tagName: 'cms-unwrap', attribs: {} }
 const options: sanitizeHtml.IOptions = {
   allowedAttributes: { a: ['href'] },
   allowedSchemes: ['http', 'https', 'mailto', 'tel'],
@@ -42,28 +41,26 @@ const options: sanitizeHtml.IOptions = {
 }
 
 const sanitize = (html: string, formats: ReadonlyArray<RichTextFormat>): string | null => {
-  const colored = formats.flatMap((entry) =>
-    typeof entry === 'string' ? [] : [{ ...formatRules[entry.format], colors: entry.colors }],
+  const colored = new Map(
+    formats.flatMap((entry) => {
+      if (typeof entry === 'string') return []
+      const { tag, bare } = formatRules[entry.format]
+      return [[tag, { bare, names: entry.colors.map((color) => color.name) }] as const]
+    }),
   )
   const clean = sanitizeHtml(html, {
     ...options,
     allowedTags: [...allowedTags, ...formats.map((entry) => formatRules[formatName(entry)].tag)],
     allowedAttributes: {
       ...options.allowedAttributes,
-      ...Object.fromEntries(colored.map(({ tag }) => [tag, ['data-color']])),
+      ...Object.fromEntries([...colored.keys()].map((tag) => [tag, ['data-color']])),
     },
-    transformTags: Object.fromEntries(
-      colored.map(({ tag, bare, colors }): [string, sanitizeHtml.Transformer] => [
-        tag,
-        (tagName, attribs) => {
-          const name = attribs['data-color']
-          if (name === undefined) return bare ? { tagName, attribs: {} } : unwrap
-          return colors.some((color) => color.name === name)
-            ? { tagName, attribs: { 'data-color': name } }
-            : unwrap
-        },
-      ]),
-    ),
+    exclusiveFilter: ({ tag, attribs }) => {
+      const rule = colored.get(tag)
+      if (!rule) return false
+      const name = attribs['data-color']
+      return (name === undefined ? rule.bare : rule.names.includes(name)) ? false : 'excludeTag'
+    },
   }).trim()
   return clean === '' || clean === '<p></p>' ? null : clean
 }

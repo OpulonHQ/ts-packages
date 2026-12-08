@@ -85,6 +85,16 @@ test.each([
     '<p>a <span>b</span> <span style="color:red">c</span></p>',
     '<p>a b c</p>',
   ],
+  [
+    'keeps an allowed span that follows a dropped one',
+    '<p><span data-color="evil">a</span> <span data-color="primary">b</span></p>',
+    '<p>a <span data-color="primary">b</span></p>',
+  ],
+  [
+    'keeps an allowed span inside a dropped one',
+    '<p><span data-color="evil">a<span data-color="primary">b</span></span></p>',
+    '<p>a<span data-color="primary">b</span></p>',
+  ],
 ])('a field with text colours %s', async (_, html, clean) => {
   expect(await storedBody(html)).toEqual({ en: clean })
 })
@@ -109,6 +119,11 @@ test.each([
     'keeps a bare mark bare',
     '<p>a <mark style="x" class="y">b</mark></p>',
     '<p>a <mark>b</mark></p>',
+  ],
+  [
+    'keeps an allowed mark that follows a dropped one',
+    '<p><mark data-color="evil">a</mark> <mark data-color="primary">b</mark></p>',
+    '<p>a <mark data-color="primary">b</mark></p>',
   ],
   [
     'drops a coloured span, which the field does not turn on',
