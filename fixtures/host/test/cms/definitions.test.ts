@@ -243,3 +243,57 @@ test('the built-in rich text section has the formats the host passes, and none w
   ).toEqual(['highlight'])
   expect(body(defineCms({ sections: {}, systemPages: {} }))).not.toHaveProperty('formats')
 })
+
+const primary = { name: 'primary', label: 'Primary', preview: '#0f766e' }
+
+test('a rich text field carries the colours of its formats as the host wrote them', () => {
+  const formats = [
+    { format: 'textColor', colors: [primary] },
+    { format: 'highlight', colors: [primary] },
+  ] as const
+  expect(fields.richText({ label: 'Body', formats }).formats).toEqual(formats)
+  expect(
+    defineCms({ sections: {}, systemPages: {}, richTextFormats: formats }).sections.rich_text.fields
+      .body.formats,
+  ).toEqual(formats)
+})
+
+test.each<[string, Parameters<typeof fields.richText>[0]['formats'], string]>([
+  [
+    'a colour name with a capital',
+    [{ format: 'textColor', colors: [{ ...primary, name: 'Primary' }] }],
+    'has the colour name "Primary" in textColor',
+  ],
+  [
+    'a colour value as a name',
+    [{ format: 'highlight', colors: [{ ...primary, name: '#f00' }] }],
+    'has the colour name "#f00" in highlight',
+  ],
+  [
+    'a colour named twice in one list',
+    [{ format: 'textColor', colors: [primary, primary] }],
+    'names the colour "primary" twice in textColor',
+  ],
+  [
+    'a format named twice',
+    ['highlight', { format: 'highlight', colors: [primary] }],
+    'turns on highlight twice',
+  ],
+])('rich text formats with %s fail at definition load', (_, formats, message) => {
+  expect(() => fields.richText({ label: 'Body', formats })).toThrow(
+    `cms definitions: the rich text "Body" ${message}`,
+  )
+  expect(() => defineCms({ sections: {}, systemPages: {}, richTextFormats: formats })).toThrow(
+    `cms definitions: the rich text "Text" ${message}`,
+  )
+})
+
+test('a colour format without colours does not compile and fails at definition load', () => {
+  expect(() =>
+    fields.richText({
+      label: 'Body',
+      // @ts-expect-error: a colour format names at least one colour
+      formats: [{ format: 'textColor', colors: [] }],
+    }),
+  ).toThrow('cms definitions: the rich text "Body" names no colours for textColor')
+})

@@ -7,7 +7,7 @@ import FieldSelect from '@opulonjs/ui/components/Field/Select'
 import FieldText from '@opulonjs/ui/components/Field/Text'
 import FieldTextarea from '@opulonjs/ui/components/Field/Textarea'
 import FieldToggle from '@opulonjs/ui/components/Field/Toggle'
-import { defaultRichTextToolbar } from '@opulonjs/ui'
+import { defaultRichTextToolbar, type RichTextTool } from '@opulonjs/ui'
 import { computed, defineAsyncComponent } from 'vue'
 import { type Field, labelText } from '../api.ts'
 import LinkControl from './LinkControl.vue'
@@ -39,13 +39,25 @@ const items = computed(() =>
     label: labelText(o.label, locale.value),
   })),
 )
-const toolbar = computed(() =>
+const afterStrike = defaultRichTextToolbar.indexOf('strike') + 1
+const toolbar = computed((): ReadonlyArray<RichTextTool> | undefined =>
   props.field.formats?.length
-    ? defaultRichTextToolbar.toSpliced(
-        defaultRichTextToolbar.indexOf('strike') + 1,
-        0,
-        ...props.field.formats,
-      )
+    ? [
+        ...defaultRichTextToolbar.slice(0, afterStrike),
+        ...props.field.formats.map((entry): RichTextTool =>
+          typeof entry === 'string'
+            ? entry
+            : {
+                format: entry.format,
+                colors: entry.colors.map((color) => ({
+                  name: color.name,
+                  label: labelText(color.label, locale.value),
+                  preview: color.preview,
+                })),
+              },
+        ),
+        ...defaultRichTextToolbar.slice(afterStrike),
+      ]
     : undefined,
 )
 const text = computed({

@@ -56,12 +56,76 @@ test('a field with the highlight format keeps a bare mark', async () => {
   ).toEqual({ body: { en: '<p><mark>b</mark></p>' } })
 })
 
-test('fields without the highlight format drop the mark and keep its text', async () => {
-  expect(await stored('<p>a <mark>b</mark></p>')).toBe('<p>a b</p>')
+const answer = (id: string, html: string) => ({ faq: [{ id, data: { answer: { en: html } } }] })
+const storedBody = async (html: string) => (await storedPost({ body: { en: html } })).body
+
+test('a field without the highlight format drops the mark and keeps its text', async () => {
+  const id = crypto.randomUUID()
+  expect(await storedPost(answer(id, '<p>a <mark>b</mark></p>'))).toEqual(answer(id, '<p>a b</p>'))
+})
+
+test.each([
+  [
+    'keeps a span with an allowed colour name',
+    '<p>a <span data-color="primary">b</span></p>',
+    '<p>a <span data-color="primary">b</span></p>',
+  ],
+  [
+    'drops a span with an unknown colour name and keeps its text',
+    '<p>a <span data-color="evil">b</span></p>',
+    '<p>a b</p>',
+  ],
+  [
+    'drops style, class and other attributes from an allowed span',
+    '<p><span style="color:red" class="x" id="y" data-color="secondary">b</span></p>',
+    '<p><span data-color="secondary">b</span></p>',
+  ],
+  [
+    'drops a span without a colour name and keeps its text',
+    '<p>a <span>b</span> <span style="color:red">c</span></p>',
+    '<p>a b c</p>',
+  ],
+])('a field with text colours %s', async (_, html, clean) => {
+  expect(await storedBody(html)).toEqual({ en: clean })
+})
+
+test.each([
+  [
+    'keeps a mark with an allowed colour name',
+    '<p>a <mark data-color="primary">b</mark></p>',
+    '<p>a <mark data-color="primary">b</mark></p>',
+  ],
+  [
+    'drops a mark with an unknown colour name and keeps its text',
+    '<p>a <mark data-color="evil">b</mark></p>',
+    '<p>a b</p>',
+  ],
+  [
+    'drops style and class from an allowed mark',
+    '<p><mark style="background:red" class="x" data-color="secondary">b</mark></p>',
+    '<p><mark data-color="secondary">b</mark></p>',
+  ],
+  [
+    'keeps a bare mark bare',
+    '<p>a <mark style="x" class="y">b</mark></p>',
+    '<p>a <mark>b</mark></p>',
+  ],
+  [
+    'drops a coloured span, which the field does not turn on',
+    '<p>a <span data-color="primary">b</span></p>',
+    '<p>a b</p>',
+  ],
+])('a field with highlight colours %s', async (_, html, clean) => {
+  expect(await stored(html)).toBe(clean)
+})
+
+test('a field without a colour format drops coloured spans and marks', async () => {
   const id = crypto.randomUUID()
   expect(
-    await storedPost({ faq: [{ id, data: { answer: { en: '<p>a <mark>b</mark></p>' } } }] }),
-  ).toEqual({ faq: [{ id, data: { answer: { en: '<p>a b</p>' } } }] })
+    await storedPost(
+      answer(id, '<p><span data-color="primary">a</span> <mark data-color="primary">b</mark></p>'),
+    ),
+  ).toEqual(answer(id, '<p>a b</p>'))
 })
 
 test('the public sanitizer takes only the html, so it maps over a list', () => {

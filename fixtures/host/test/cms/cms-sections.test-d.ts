@@ -1,4 +1,4 @@
-import { defineCms } from '@opulonjs/cms/api'
+import { defineCms, fields } from '@opulonjs/cms/api'
 import {
   CmsRichText,
   type ResolvedLink,
@@ -59,3 +59,6 @@ export type InferredSectionData = [
 ]
 // @ts-expect-error: `price` is not a field of a card
 export type NoSuchItemField = Card['data']['price']
+
+// @ts-expect-error: text colour has no form without colours
+fields.richText({ label: 'Body', formats: ['textColor'] })
