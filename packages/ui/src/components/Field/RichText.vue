@@ -6,11 +6,11 @@
  */
 import RichTextControl from '@opulonjs/ui/components/RichTextControl'
 import UFormField from '@nuxt/ui/components/FormField.vue'
-import { srOnlyHint, type FieldProps, type RichTextButton } from '../../fields.ts'
+import { srOnlyHint, type FieldProps, type RichTextTool } from '../../fields.ts'
 
 const model = defineModel<string | null>()
 
-defineProps<FieldProps & { toolbar?: ReadonlyArray<RichTextButton> }>()
+defineProps<FieldProps & { toolbar?: ReadonlyArray<RichTextTool> }>()
 </script>
 
 <template>

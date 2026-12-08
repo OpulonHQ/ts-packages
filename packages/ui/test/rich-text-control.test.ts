@@ -3,7 +3,12 @@ import { createApp, defineComponent, h, reactive } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import FieldRichText from '../src/components/Field/RichText.vue'
 import RichTextControl from '../src/components/RichTextControl.vue'
-import { defaultRichTextToolbar, type RichTextButton } from '../src/fields.ts'
+import {
+  defaultRichTextToolbar,
+  type RichTextButton,
+  type RichTextColorTool,
+  type RichTextTool,
+} from '../src/fields.ts'
 import { UApp, uiPlugin } from '../src/index.ts'
 
 test('a mounted rich text control follows disabled in both directions, editable and announced', async ({
@@ -82,7 +87,11 @@ test.each<[string, ReadonlyArray<RichTextButton> | undefined, boolean]>([
   const root = defineComponent(
     () => () =>
       h(UApp, null, {
-        default: () => h(RichTextControl, { modelValue: '<p><mark>x</mark></p>', toolbar }),
+        default: () =>
+          h(RichTextControl, {
+            modelValue: '<p><mark>x</mark><span data-color="primary">y</span></p>',
+            toolbar,
+          }),
       }),
   )
   document.body.innerHTML = '<div id="rich-text-highlight"></div>'
@@ -95,10 +104,115 @@ test.each<[string, ReadonlyArray<RichTextButton> | undefined, boolean]>([
   onTestFinished(() => app.unmount())
   const editable = () => document.querySelector('.ProseMirror')
 
-  await expect.poll(() => editable()?.textContent).toBe('x')
+  await expect.poll(() => editable()?.textContent).toBe('xy')
   expect(document.querySelector('button[aria-label="Bold"]')).not.toBeNull()
+  expect(document.querySelector('button[aria-label="Text colour"]')).toBeNull()
+  expect(editable()?.querySelector('span[data-color]')).toBeNull()
   const button = document.querySelector<HTMLButtonElement>('button[aria-label="Highlight"]')
   expect(button !== null).toBe(highlighted)
   if (button) expect(button.disabled).toBe(false)
   expect(editable()?.querySelector('mark') !== null).toBe(highlighted)
+})
+
+const colors: RichTextColorTool['colors'] = [
+  { name: 'primary', label: 'Primary', preview: 'rgb(15, 118, 110)' },
+  { name: 'secondary', label: 'Secondary', preview: 'rgb(180, 83, 9)' },
+]
+
+const mountColors = (stored: string, toolbar: ReadonlyArray<RichTextTool>) => {
+  const state = reactive<{ value: string | null }>({ value: stored })
+  const root = defineComponent(
+    () => () =>
+      h(UApp, null, {
+        default: () =>
+          h(RichTextControl, {
+            modelValue: state.value,
+            'onUpdate:modelValue': (value: string | null | undefined) =>
+              (state.value = value ?? null),
+            toolbar,
+          }),
+      }),
+  )
+  document.body.innerHTML = '<div id="rich-text-colors"></div>'
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/', component: defineComponent(() => () => h('div')) }],
+  })
+  const app = createApp(root).use(uiPlugin).use(router)
+  app.mount('#rich-text-colors')
+  onTestFinished(() => app.unmount())
+  return state
+}
+const editable = () => document.querySelector<HTMLElement>('.ProseMirror')
+const button = (name: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+    (candidate) =>
+      candidate.getAttribute('aria-label') === name || candidate.textContent.trim() === name,
+  )
+const selectAll = () => {
+  const paragraph = editable()?.querySelector('p')
+  if (!paragraph) throw new Error('the editor has no paragraph')
+  editable()?.focus()
+  document.getSelection()?.selectAllChildren(paragraph)
+  document.dispatchEvent(new Event('selectionchange'))
+}
+
+test('a colour tool lists its colours by label and writes the chosen name, never a style', async () => {
+  const state = mountColors('<p>word</p>', [
+    ...defaultRichTextToolbar,
+    { format: 'textColor', colors },
+    { format: 'highlight', colors },
+  ])
+  await expect.poll(() => editable()?.textContent).toBe('word')
+  expect(button('Primary')).toBeUndefined()
+
+  selectAll()
+  button('Text colour')?.click()
+  await expect.poll(() => button('Secondary')).toBeDefined()
+  expect(button('Primary')).toBeDefined()
+  expect(button('Remove colour')).toBeDefined()
+  button('Secondary')?.click()
+  await expect.poll(() => state.value).toBe('<p><span data-color="secondary">word</span></p>')
+  expect(editable()?.querySelector<HTMLElement>('span[data-color="secondary"]')?.style.color).toBe(
+    'rgb(180, 83, 9)',
+  )
+
+  button('Text colour')?.click()
+  await expect.poll(() => button('Secondary')?.getAttribute('aria-pressed')).toBe('true')
+  expect(button('Primary')?.getAttribute('aria-pressed')).toBe('false')
+  button('Text colour')?.click()
+  await expect.poll(() => button('Secondary')).toBeUndefined()
+
+  selectAll()
+  button('Highlight')?.click()
+  await expect.poll(() => button('Primary')).toBeDefined()
+  button('Primary')?.click()
+  await expect
+    .poll(() => state.value)
+    .toBe('<p><span data-color="secondary"><mark data-color="primary">word</mark></span></p>')
+  expect(
+    editable()?.querySelector<HTMLElement>('mark[data-color="primary"]')?.style.backgroundColor,
+  ).toBe('rgb(15, 118, 110)')
+  expect(state.value).not.toContain('style')
+
+  selectAll()
+  button('Highlight')?.click()
+  await expect.poll(() => button('Remove colour')).toBeDefined()
+  button('Remove colour')?.click()
+  await expect.poll(() => state.value).toBe('<p><span data-color="secondary">word</span></p>')
+})
+
+test('a colour tool shows a stored colour it allows and plain text for one it does not', async () => {
+  mountColors(
+    '<p><span data-color="primary">a</span><span data-color="evil">b</span><span>c</span>' +
+      '<mark data-color="evil">d</mark><mark>e</mark></p>',
+    [
+      { format: 'textColor', colors },
+      { format: 'highlight', colors },
+    ],
+  )
+  await expect.poll(() => editable()?.textContent).toBe('abcde')
+  expect([...(editable()?.querySelectorAll('span, mark') ?? [])].map((el) => el.outerHTML)).toEqual(
+    ['<span data-color="primary" style="color: rgb(15, 118, 110);">a</span>', '<mark>e</mark>'],
+  )
 })

@@ -14,7 +14,8 @@ import UInput from '@nuxt/ui/components/Input.vue'
 import UPopover from '@nuxt/ui/components/Popover.vue'
 import Highlight from '@tiptap/extension-highlight'
 import { computed, ref, useTemplateRef, watch } from 'vue'
-import { defaultRichTextToolbar, type RichTextButton } from '../fields.ts'
+import { defaultRichTextToolbar, type RichTextButton, type RichTextTool } from '../fields.ts'
+import { colorFormats, colorMark } from '../rich-text-color.ts'
 import { useKitText } from '../text.ts'
 
 type Editor = Parameters<NonNullable<EditorSlots['default']>>[0]['editor']
@@ -22,7 +23,7 @@ type Editor = Parameters<NonNullable<EditorSlots['default']>>[0]['editor']
 const model = defineModel<string | null>()
 const props = withDefaults(
   defineProps<{
-    toolbar?: ReadonlyArray<RichTextButton> | undefined
+    toolbar?: ReadonlyArray<RichTextTool> | undefined
     disabled?: boolean
     /** The editable area's accessible name: a field's label cannot point at it. */
     label?: string
@@ -95,10 +96,29 @@ const toItem = (button: RichTextButton): EditorToolbarItem => {
       return { slot: 'link', icon: 'i-lucide-link' }
   }
 }
+const colorTools = computed(() => props.toolbar.filter((tool) => typeof tool !== 'string'))
 const items = computed(() =>
-  props.toolbar.map((button) => ({ ...toItem(button), 'aria-label': text.value.tools[button] })),
+  props.toolbar.map((tool): EditorToolbarItem =>
+    typeof tool === 'string'
+      ? { ...toItem(tool), 'aria-label': text.value.tools[tool] }
+      : { slot: tool.format, icon: colorFormats[tool.format].icon },
+  ),
 )
-const extensions = computed(() => (props.toolbar.includes('highlight') ? [Highlight] : []))
+const extensions = computed(() => [
+  ...colorTools.value.map(colorMark),
+  ...(props.toolbar.includes('highlight') &&
+  !colorTools.value.some((tool) => tool.format === 'highlight')
+    ? [Highlight]
+    : []),
+])
+const colorOpen = ref<string | null>(null)
+const isColor = (format: string, color?: string) =>
+  editorRef.value?.editor?.isActive(format, color === undefined ? {} : { color }) ?? false
+function setColor(format: string, color: string | null) {
+  const chain = editorRef.value?.editor?.chain().focus()
+  ;(color === null ? chain?.unsetMark(format) : chain?.setMark(format, { color }))?.run()
+  colorOpen.value = null
+}
 const handlers = {
   highlight: {
     canExecute: (editor) => editor.can().toggleMark('highlight'),
@@ -173,6 +193,50 @@ function removeLink(editor: Editor) {
                 />
                 <UButton size="xs" :label="text.linkApply" @click="applyLink(editor)" />
               </div>
+            </div>
+          </template>
+        </UPopover>
+      </template>
+      <template v-for="tool in colorTools" :key="tool.format" #[tool.format]>
+        <UPopover
+          :open="colorOpen === tool.format"
+          @update:open="colorOpen = $event ? tool.format : null"
+        >
+          <UButton
+            size="sm"
+            color="neutral"
+            :variant="isColor(tool.format) ? 'soft' : 'ghost'"
+            :icon="colorFormats[tool.format].icon"
+            :aria-label="text.tools[tool.format]"
+            :disabled="disabled"
+          />
+          <template #content>
+            <div class="flex w-48 flex-col gap-1 p-2">
+              <UButton
+                v-for="color in tool.colors"
+                :key="color.name"
+                size="sm"
+                color="neutral"
+                :variant="isColor(tool.format, color.name) ? 'soft' : 'ghost'"
+                :label="color.label"
+                :aria-pressed="isColor(tool.format, color.name)"
+                @click="setColor(tool.format, color.name)"
+              >
+                <template #leading>
+                  <span
+                    class="size-4 shrink-0 rounded-full ring ring-default"
+                    :style="{ backgroundColor: color.preview }"
+                  />
+                </template>
+              </UButton>
+              <UButton
+                size="sm"
+                color="neutral"
+                variant="ghost"
+                icon="i-lucide-eraser"
+                :label="text.colorRemove"
+                @click="setColor(tool.format, null)"
+              />
             </div>
           </template>
         </UPopover>

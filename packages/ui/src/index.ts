@@ -47,7 +47,13 @@ export { default as UTextarea } from '@nuxt/ui/components/Textarea.vue'
 export { default as UTooltip } from '@nuxt/ui/components/Tooltip.vue'
 
 export { defaultRichTextToolbar } from './fields.ts'
-export type { FieldProps, RichTextButton, SelectItem } from './fields.ts'
+export type {
+  FieldProps,
+  RichTextButton,
+  RichTextColorTool,
+  RichTextTool,
+  SelectItem,
+} from './fields.ts'
 export {
   EMPTY_PLACEHOLDER,
   formatDate,
