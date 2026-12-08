@@ -114,7 +114,7 @@ A rich text field offers bold, italic, underline, strikethrough, links, lists, t
 and quotes. `formats` turns on extra formats for one field. Two ship: `highlight` and `textColor`.
 
 ```ts
-import { fields, type RichTextColor } from '@opulonjs/cms/definitions'
+import { fields, type RichTextColor } from '@opulonjs/cms/api'
 
 const brand = [
   { name: 'primary', label: { en: 'Primary', it: 'Primario' }, preview: '#1d3557' },
