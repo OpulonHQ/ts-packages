@@ -1,5 +1,12 @@
 # @opulonjs/ui
 
+## 0.7.0
+
+### Minor Changes
+
+- 96669fc: A rich text format can carry named colours. `fields.richText({ formats })` and `defineCms({ richTextFormats })` take `{ format: 'textColor' | 'highlight', colors }` next to the bare `'highlight'`, where a colour is `{ name, label, preview }` (`RichTextColor`). The field's editor gets one button per colour format after Strikethrough. It opens a list of the colours by label, with a swatch and a Remove colour action. Save stores `<span data-color="name">` for text colour and `<mark data-color="name">` for highlight, with no `style`, `class` or colour value. A name the field does not allow drops the tag and keeps its text. A bare `<mark>` stays valid in a field that names highlight colours. `preview` is a CSS colour used only in the admin. The packages ship no CSS for `mark` or `span[data-color]`: the public site maps the names to its tokens. Definitions throw at load for a name outside `[a-z][a-z0-9-]*`, a name repeated in one list, and a format named twice in one field. `formats: ['highlight']` and `sanitizeRichText` behave as before. `RichTextFormat` is now a union, so host code that reads `field.formats` as strings must handle the object entries. In `@opulonjs/ui`, the `toolbar` prop of `RichTextControl` and `Field/RichText` takes `RichTextTool`: a `RichTextButton` or a `RichTextColorTool` (`{ format, colors }` with string labels). `@opulonjs/ui` now depends on `@tiptap/core` for the two colour marks.
+- ca656c1: A host can turn on extra rich text formats per field. One ships: `highlight`, a bare `<mark>`. `fields.richText({ formats: ['highlight'] })` adds a Highlight button after Strikethrough in that field's editor and makes Save keep `<mark>`, without any attribute. `defineCms({ richTextFormats: ['highlight'] })` does the same for the built-in `rich_text` section. A field without the option keeps today's toolbar and sanitizer output, so `<mark>` is dropped there and its text kept. `sanitizeRichText` from `@opulonjs/cms/server` is unchanged: it keeps no extra format. In `@opulonjs/ui`, `RichTextButton` gains `'highlight'`, which is not in `defaultRichTextToolbar`; `RichTextControl` loads the highlight mark only when its toolbar has the button. `@opulonjs/ui` now depends on `@tiptap/extension-highlight`. The packages ship no CSS for `mark`: the public site styles it.
+
 ## 0.6.0
 
 No changes in this release.
