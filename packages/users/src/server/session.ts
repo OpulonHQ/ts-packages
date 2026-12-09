@@ -1,5 +1,6 @@
 import { Duration, Effect } from 'effect'
-import { loadAccess } from './access.ts'
+import { getSessionCookie } from 'better-auth/cookies'
+import { loadAccess, loadAccessOfSession } from './access.ts'
 import { BetterAuth, usersConfig } from './auth.ts'
 
 export const foreignOrigin = (headers: Headers) =>
@@ -15,9 +16,16 @@ export const authenticate = Effect.fn('Users.authenticate')(function* (
   if (!headers.get('cookie')) return undefined
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && (yield* foreignOrigin(headers)))
     return undefined
-  const session = yield* (yield* BetterAuth).session(headers)
+  const token = getSessionCookie(headers)?.match(/^[A-Za-z0-9]+/)?.[0]
+  const [session, read] = yield* Effect.all(
+    [
+      (yield* BetterAuth).session(headers),
+      token ? loadAccessOfSession(token) : Effect.succeed(undefined),
+    ],
+    { concurrency: 2 },
+  )
   if (!session) return undefined
-  const access = yield* loadAccess(session.userId)
+  const access = read?.user.id === session.userId ? read : yield* loadAccess(session.userId)
   if (!access?.active) return undefined
   const { passwordConfirmWindow } = yield* Effect.orDie(usersConfig)
   const confirmedAt = session.passwordConfirmedAt?.getTime()
