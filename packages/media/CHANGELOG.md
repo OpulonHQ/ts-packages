@@ -1,5 +1,16 @@
 # @opulonjs/media
 
+## 0.7.0
+
+### Patch Changes
+
+- Updated dependencies [b0885d6]
+- Updated dependencies [96669fc]
+- Updated dependencies [ca656c1]
+  - @opulonjs/core@0.7.0
+  - @opulonjs/ui@0.7.0
+  - @opulonjs/admin@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes
