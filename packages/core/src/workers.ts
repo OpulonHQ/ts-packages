@@ -43,6 +43,12 @@ export interface WorkerContext {
       readonly errors: ReadonlyArray<{ readonly code: number; readonly message: string }>
     }>
   }
+  /**
+   * Set by a caller that makes several in-process fetches for one invocation (a page render
+   * reading the cms): fetches carrying the same promise share one runtime, so one database
+   * pool, which is disposed once the promise settled. Background work is drained then too.
+   */
+  readonly sharedUntil?: Promise<unknown>
 }
 
 export type WorkersCache = NonNullable<WorkerContext['cache']>
@@ -131,7 +137,7 @@ const makeBackground = () => {
  * The Workers entry for a composed server: `fetch` serves the API, `scheduled` runs due tasks
  * from the `*\/5` cron. Every invocation builds its runtime from `infra(env, ctx)` plus the
  * composed layers (Workers forbid sharing I/O between requests) and disposes it only after its
- * Background work settled. `infra` must provide every service the modules need and do not provide.
+ * Background work settled; fetches of one `ctx.sharedUntil` share theirs. `infra` must provide every service the modules need and do not provide.
  * An answer without its own Cache-Control is sent `private, no-store`: with Workers Cache on, an
  * answer without one would be cached by its URL alone and served to every visitor.
  */
@@ -146,26 +152,41 @@ export const createWorker = <R, Env extends object, I, E>(
 ) => {
   const envLayer = (env: Env) =>
     Layer.mergeAll(Layer.succeed(BuildId, options.buildId(env)), envConfig(env))
+  const open = (env: Env, ctx: WorkerContext) => {
+    const background = makeBackground()
+    // Safe: MissingServices<Exclude<R, I | Background>> proved at the call site that infra and
+    // Background cover what the composed layers still need; ComposedServer erases those types.
+    const app = server.layer.pipe(
+      Layer.provide(Layer.mergeAll(options.infra(env, ctx), background.layer, envLayer(env))),
+      Layer.provide(HttpServer.layerServices),
+    ) as Layer.Layer<never, unknown, HttpRouter.HttpRouter>
+    // No per-request log line (Workers logs requests), but a failure answered with a 5xx logs
+    // its cause, redacted: the client only sees a generic error, so this is its only trace.
+    const web = HttpRouter.toWebHandler(app, {
+      disableLogger: true,
+      middleware: (effect) =>
+        Effect.tapCause(effect, (cause) =>
+          HttpServerError.causeResponseStripped(cause)[0].status >= 500
+            ? Effect.logError('request failed', redact(cause))
+            : Effect.void,
+        ),
+    })
+    return { web, background }
+  }
+  const shared = new WeakMap<Promise<unknown>, ReturnType<typeof open>>()
   return {
     async fetch(request: Request, env: Env, ctx: WorkerContext): Promise<Response> {
-      const background = makeBackground()
-      // Safe: MissingServices<Exclude<R, I | Background>> proved at the call site that infra and
-      // Background cover what the composed layers still need; ComposedServer erases those types.
-      const app = server.layer.pipe(
-        Layer.provide(Layer.mergeAll(options.infra(env, ctx), background.layer, envLayer(env))),
-        Layer.provide(HttpServer.layerServices),
-      ) as Layer.Layer<never, unknown, HttpRouter.HttpRouter>
-      // No per-request log line (Workers logs requests), but a failure answered with a 5xx logs
-      // its cause, redacted: the client only sees a generic error, so this is its only trace.
-      const web = HttpRouter.toWebHandler(app, {
-        disableLogger: true,
-        middleware: (effect) =>
-          Effect.tapCause(effect, (cause) =>
-            HttpServerError.causeResponseStripped(cause)[0].status >= 500
-              ? Effect.logError('request failed', redact(cause))
-              : Effect.void,
-          ),
-      })
+      const until = ctx.sharedUntil
+      let runtime = until && shared.get(until)
+      if (!runtime) {
+        const opened = (runtime = open(env, ctx))
+        const close = () => opened.background.drain().finally(() => opened.web.dispose())
+        if (until) {
+          shared.set(until, opened)
+          ctx.waitUntil(until.then(close, close))
+        }
+      }
+      const { web, background } = runtime
       try {
         const response = await web.handler(request)
         if (!response.headers.has('cache-control')) {
@@ -173,7 +194,7 @@ export const createWorker = <R, Env extends object, I, E>(
         }
         return response
       } finally {
-        ctx.waitUntil(background.drain().finally(() => web.dispose()))
+        if (!until) ctx.waitUntil(background.drain().finally(() => web.dispose()))
       }
     },
 

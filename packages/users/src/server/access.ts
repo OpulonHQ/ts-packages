@@ -1,6 +1,7 @@
 import { Composed, type User } from '@opulonjs/core'
 import { Effect, Schema } from 'effect'
 import { SqlClient } from 'effect/sql/SqlClient'
+import type { Fragment } from 'effect/sql/Statement'
 import { superAdminRole } from '../api.ts'
 
 /** A user with what they may do: permissions of the composed catalog, Super admin, active. */
@@ -20,11 +21,9 @@ const AccessRow = Schema.Struct({
   permissions: Schema.Array(Schema.String),
 })
 
-/**
- * A user's access from the database, deactivated users included (check `active`). Keys no
- * composed module declares are ignored; Super admin holds the whole catalog.
- */
-export const loadAccess = Effect.fn('Users.loadAccess')(function* (id: string) {
+const loadAccessWhere = Effect.fn('Users.loadAccess')(function* (
+  user: (sql: SqlClient) => Fragment,
+) {
   const sql = yield* SqlClient
   const composed = yield* Composed
   const rows = yield* sql`
@@ -35,7 +34,7 @@ export const loadAccess = Effect.fn('Users.loadAccess')(function* (id: string) {
     left join users.user_role ur on ur.user_id = u.id
     left join users.role r on r.id = ur.role_id
     left join lateral unnest(r.permissions) as p on true
-    where u.id = ${id}
+    where ${user(sql)}
     group by u.id`.pipe(Effect.orDie)
   const [row] = yield* Schema.decodeUnknownEffect(Schema.Array(AccessRow))(rows).pipe(Effect.orDie)
   if (!row) return undefined
@@ -52,6 +51,20 @@ export const loadAccess = Effect.fn('Users.loadAccess')(function* (id: string) {
     active: row.active,
   } satisfies Access
 })
+
+/**
+ * A user's access from the database, deactivated users included (check `active`). Keys no
+ * composed module declares are ignored; Super admin holds the whole catalog.
+ */
+export const loadAccess = (id: string) => loadAccessWhere((sql) => sql`u.id = ${id}`)
+
+/**
+ * The access of the user a session token belongs to. It proves nothing about the session:
+ * `authenticate` reads it while Better Auth checks the session, and uses it only for the user
+ * that check returns.
+ */
+export const loadAccessOfSession = (token: string) =>
+  loadAccessWhere((sql) => sql`u.id = (select user_id from users.session where token = ${token})`)
 
 /**
  * The lock every users, roles and invitation write takes first in its transaction: their checks

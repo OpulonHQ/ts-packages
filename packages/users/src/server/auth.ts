@@ -199,7 +199,7 @@ export class BetterAuth extends Context.Service<
           advanced: {
             // One query per read, and no fallback join: that path prints a failed query's error
             // whole with console.error, past the logger above.
-            database: { joins: true },
+            database: { joins: true, validateSchema: false },
             ipAddress,
             useSecureCookies: origin.startsWith('https:'),
           },
