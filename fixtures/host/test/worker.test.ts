@@ -75,6 +75,14 @@ test('a signed-in read asks the database only for its session and its permission
   expect((await transactions()) - before).toBe(sessionAndPermissions + connections)
 })
 
+test('a forged session cookie is refused without the database', async () => {
+  const offline = makeHost(() => 'postgres://postgres:postgres@127.0.0.1:1/postgres')
+  const response = await offline.request('GET', '/me', {
+    cookie: '__Secure-better-auth.session_token=forged.signature',
+  })
+  expect(response.status).toBe(401)
+})
+
 test('rejects a request without a user', async () => {
   expect((await request('/api/demo/notes')).status).toBe(401)
 })

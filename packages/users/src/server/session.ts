@@ -1,4 +1,4 @@
-import { Duration, Effect } from 'effect'
+import { Duration, Effect, Exit } from 'effect'
 import { getSessionCookie } from 'better-auth/cookies'
 import { loadAccess, loadAccessOfSession } from './access.ts'
 import { BetterAuth, usersConfig } from './auth.ts'
@@ -20,12 +20,13 @@ export const authenticate = Effect.fn('Users.authenticate')(function* (
   const [session, read] = yield* Effect.all(
     [
       (yield* BetterAuth).session(headers),
-      token ? loadAccessOfSession(token) : Effect.succeed(undefined),
+      token ? Effect.exit(loadAccessOfSession(token)) : Effect.succeed(undefined),
     ],
     { concurrency: 2 },
   )
   if (!session) return undefined
-  const access = read?.user.id === session.userId ? read : yield* loadAccess(session.userId)
+  const early = read && Exit.isSuccess(read) ? read.value : undefined
+  const access = early?.user.id === session.userId ? early : yield* loadAccess(session.userId)
   if (!access?.active) return undefined
   const { passwordConfirmWindow } = yield* Effect.orDie(usersConfig)
   const confirmedAt = session.passwordConfirmedAt?.getTime()
