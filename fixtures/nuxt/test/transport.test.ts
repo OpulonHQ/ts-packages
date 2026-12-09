@@ -23,11 +23,14 @@ import { createSSRApp, defineComponent, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { expect, test } from 'vitest'
 import { page, section, useCmsHost } from '../../host/test/cms/helpers.ts'
+import { useCountedConnections } from '../../../test/postgres/connections.ts'
 
 // The cloudflare-module transport for real: an H3 app answered through node-mock-http's
 // `fetchNodeRequestHandler` (Nitro's `localFetch`), which the preset's fetch handler calls for
 // every request. The plugin runs on a NitroApp-shaped object as Nitro runs plugins.
 const host = useCmsHost()
+const database = useCountedConnections(() => host.env().url)
+const pending: Array<Promise<unknown>> = []
 
 type Hook = (...args: never[]) => unknown
 const hooks: Record<string, Hook> = {}
@@ -109,15 +112,26 @@ const router = createRouter()
     ),
   )
   .get('/promo', renderPage)
+  .get(
+    '/reads',
+    defineEventHandler(async (event) => {
+      const app = createSSRApp(
+        defineComponent(async () => {
+          const cms = useCmsClient()
+          await cms.resolve('/promo')
+          await cms.site()
+          const resolved = await cms.resolve('/promo')
+          return () => h('p', JSON.stringify(resolved))
+        }),
+      )
+      return renderToString(app, { event })
+    }),
+  )
 
 const app = createApp({
   onRequest: (event: H3Event) => {
-    const url = `https://example.com${event.path}`
-    event.context.cloudflare = {
-      request: new Request(url),
-      env: host.env(),
-      context: { waitUntil: () => {} },
-    }
+    const context = (event.node.req as { __unenv__?: { _platform?: object } }).__unenv__
+    event.context = { ...context, ...context?._platform, ...event.context }
     call('request', event as unknown as CmsEvent)
   },
 }).use(router)
@@ -125,8 +139,20 @@ const app = createApp({
 cmsNitroPlugin(host.worker)(nitro)
 
 const get = async (path: string) => {
-  const response = await nitro.localFetch(path, { headers: { cookie: 'name=alice' } })
+  const response = await nitro.localFetch(path, {
+    headers: { cookie: 'name=alice' },
+    context: {
+      _platform: {
+        cloudflare: {
+          request: new Request(`https://example.com${path}`),
+          env: { ...host.env(), url: database.url },
+          context: { waitUntil: (promise: Promise<unknown>) => pending.push(promise) },
+        },
+      },
+    },
+  } as RequestInit)
   await response.arrayBuffer()
+  await Promise.all(pending.splice(0))
   return {
     status: response.status,
     cacheControl: response.headers.get('cache-control'),
@@ -159,6 +185,12 @@ test('an opted-in cms page is still public under its tags', async () => {
   expect(promo.cacheTag?.split(',')).toEqual(
     expect.arrayContaining(['cms', `cms:page:${created.body.id}`]),
   )
+})
+
+test('a page render makes its cms reads over one database connection', async () => {
+  const before = database.opened
+  await get('/reads')
+  expect(database.opened - before).toBe(1)
 })
 
 test('the plugin refuses a Nitro without localFetch rather than leave answers cacheable', () => {

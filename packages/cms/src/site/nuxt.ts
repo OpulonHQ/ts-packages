@@ -70,6 +70,10 @@ export interface CmsRenderRoute {
 }
 
 const cachingHeader = /^(cache-control|cache-tag)$/i
+
+type WorkerCtx = { waitUntil(promise: Promise<unknown>): void }
+
+const renders = new WeakMap<object, WorkerCtx>()
 const notCached = 'private, no-store'
 
 /**
@@ -77,7 +81,7 @@ const notCached = 'private, no-store'
  * URL alone (a 200 without Cache-Control for two hours). Private is the default, public is
  * declared:
  * - `request` gives every request an in-process cms fetch (no subrequest; the request's own env
- *   and ctx).
+ *   and ctx). Under `cmsNitroPlugin` the reads of one render share one Worker runtime.
  * - `renderResponse` makes a page public only when it called `useCmsPublicPage()` during its
  *   render and every cms read was public: the HTML then gets the Read API's `s-maxage` and the
  *   union of the reads' Cache-Tags. `?preview`, a read that was not public or carried credentials,
@@ -113,7 +117,11 @@ export const cmsNitroHooks = <Env>(worker: CmsWorker<Env>) => ({
         context.uncacheable = true
       }
       // The env is the Worker's own (`cloudflare.env`); the host types it through `worker`.
-      const response = await worker.fetch(request, cloudflare.env as Env, cloudflare.context)
+      const response = await worker.fetch(
+        request,
+        cloudflare.env as Env,
+        renders.get(cloudflare) ?? cloudflare.context,
+      )
       // Only publicly cacheable answers may end up in cached HTML; anything else (an error, a
       // private read) keeps this page out of the shared cache.
       if (!/\bpublic\b/.test(response.headers.get('cache-control') ?? '')) {
@@ -209,11 +217,34 @@ export const cmsNitroPlugin =
     nitro.hooks.hook('render:route', cms.renderRoute)
     const localFetch = nitro.localFetch
     nitro.localFetch = async (...args) => {
-      const response = await localFetch(...args)
-      if (response.headers.has('cache-control')) return response
-      const answer = new Response(response.body, response)
-      answer.headers.set('cache-control', notCached)
-      return answer
+      const cloudflare = (
+        args[1] as { context?: { _platform?: { cloudflare?: { context: WorkerCtx } } } } | undefined
+      )?.context?._platform?.cloudflare
+      let rendered = () => {}
+      if (cloudflare && !renders.has(cloudflare)) {
+        const { context } = cloudflare
+        const sharedUntil = new Promise<void>((resolve) => (rendered = resolve))
+        // A Proxy, not a copy: a Workers ctx method must be called on the ctx itself.
+        renders.set(
+          cloudflare,
+          new Proxy(context, {
+            get: (ctx, key) => {
+              if (key === 'sharedUntil') return sharedUntil
+              const value: unknown = Reflect.get(ctx, key)
+              return typeof value === 'function' ? value.bind(ctx) : value
+            },
+          }),
+        )
+      }
+      try {
+        const response = await localFetch(...args)
+        if (response.headers.has('cache-control')) return response
+        const answer = new Response(response.body, response)
+        answer.headers.set('cache-control', notCached)
+        return answer
+      } finally {
+        rendered()
+      }
     }
   }
 
