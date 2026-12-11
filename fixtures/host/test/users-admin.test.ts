@@ -323,30 +323,72 @@ test('the users screen shows a copied invitation link once when the clipboard re
   expect(shown()).toBeNull()
 })
 
-test('the users screen keeps the copy result when the list cannot be reloaded', async () => {
+function reloadFailsAfter(action: string) {
+  const state = { refused: false }
+  let acted = false
+  const wrap =
+    (send: typeof fetch): typeof fetch =>
+    async (input, init) => {
+      const request = new Request(input, init)
+      if (acted && request.method === 'GET' && request.url.endsWith('/users/invitations')) {
+        state.refused = true
+        return new Response(null, { status: 503 })
+      }
+      const response = await send(request)
+      if (request.url.endsWith(action)) acted = true
+      return response
+    }
+  return { state, wrap }
+}
+
+test('the users screen keeps the copy result and says so when the list cannot be reloaded', async () => {
   const writeText = vi
     .spyOn(navigator.clipboard, 'writeText')
     .mockRejectedValue(new Error('denied'))
   onTestFinished(() => writeText.mockRestore())
-  let issued = false
-  let refused = false
-  const { admin, email } = await openInvitation((send) => async (input, init) => {
-    const request = new Request(input, init)
-    if (issued && request.method === 'GET' && request.url.endsWith('/users/invitations')) {
-      refused = true
-      return new Response(null, { status: 503 })
-    }
-    const response = await send(request)
-    if (request.url.endsWith('/link')) issued = true
-    return response
-  })
+  const { state, wrap } = reloadFailsAfter('/link')
+  const { admin, email } = await openInvitation(wrap)
 
   button('Copy link', row(email))!.click()
-  await expect.poll(() => refused && button('Copy link', row(email))?.disabled === false).toBe(true)
+  await expect
+    .poll(() => state.refused && button('Copy link', row(email))?.disabled === false)
+    .toBe(true)
   expect(admin.text()).toContain(`A new link for ${email} is ready below.`)
-  expect(admin.text()).not.toContain('Something went wrong')
+  expect(admin.text()).toContain('Something went wrong. Try again.')
   const shown = document.querySelector<HTMLInputElement>('input[aria-label="Invitation link"]')
   expect(await inspectLink(shown!.value)).toBe(200)
+})
+
+test('the users screen shows a failed list reload next to the result of sending again', async () => {
+  const { state, wrap } = reloadFailsAfter('/resend')
+  const { admin, email } = await openInvitation(wrap)
+
+  button('Send again', row(email))!.click()
+  await expect
+    .poll(() => state.refused && button('Send again', row(email))?.disabled === false)
+    .toBe(true)
+  expect(admin.text()).toContain(`A new invitation to ${email} is on its way.`)
+  expect(admin.text()).toContain('Something went wrong. Try again.')
+})
+
+test('the users screen keeps Invite closed while an invitation action is pending', async () => {
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+  onTestFinished(() => writeText.mockRestore())
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  onTestFinished(() => release())
+  const { admin, email } = await openInvitation((send) => async (input, init) => {
+    const request = new Request(input, init)
+    if (request.url.endsWith('/link')) await held
+    return send(request)
+  })
+  await expect.poll(() => button('Invite')?.disabled).toBe(false)
+
+  button('Copy link', row(email))!.click()
+  await expect.poll(() => button('Invite')?.disabled).toBe(true)
+  release()
+  await expect.poll(admin.text).toContain(`A new link for ${email} is on the clipboard.`)
+  await expect.poll(() => button('Invite')?.disabled).toBe(false)
 })
 
 test('the role editor deletes a role nobody holds and says why a held role stays', async () => {

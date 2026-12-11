@@ -95,16 +95,18 @@ const columns = computed(() => [
 ])
 
 const invitations = shallowRef<ReadonlyArray<InvitationInfo>>([])
+const reloadFailed = ref(false)
 let latestInvitations = 0
 const loadInvitations = () => {
   const ticket = ++latestInvitations
   return users((client) => client.invitations()).then(
     (result) => {
-      if (ticket === latestInvitations) invitations.value = result.invitations
+      if (ticket !== latestInvitations) return
+      invitations.value = result.invitations
+      reloadFailed.value = false
     },
     () => {
-      if (ticket === latestInvitations)
-        notice.value ??= { error: true, text: t('users.errors.failed') }
+      if (ticket === latestInvitations) reloadFailed.value = true
     },
   )
 }
@@ -211,7 +213,7 @@ async function send() {
         <UButton
           icon="i-lucide-user-plus"
           :label="t('users.invite.open')"
-          :disabled="!list"
+          :disabled="!list || busy"
           @click="startInvite"
         />
       </template>
@@ -231,6 +233,9 @@ async function send() {
       readonly
       class="w-full"
     />
+    <p v-if="reloadFailed && !invite" role="alert" class="text-sm text-error">
+      {{ t('users.errors.failed') }}
+    </p>
     <DataTable
       :load="load"
       :per-page="listDefaultPerPage"
