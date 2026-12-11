@@ -13,9 +13,9 @@ const db = useTestDatabase()
 const host = lifetime.track(makeHost(() => db.url, { buildId: 'b1' }))
 
 let unmountPrevious = () => {}
-function mountAdmin(path: string, jar = { cookie: '' }) {
+function mountAdmin(path: string, jar = { cookie: '' }, fetch = host.browserFetch(jar)) {
   unmountPrevious()
-  const text = lifetime.mount(path, { buildId: 'b1', fetch: host.browserFetch(jar) })
+  const text = lifetime.mount(path, { buildId: 'b1', fetch })
   unmountPrevious = text.unmount
   return { jar, text }
 }
@@ -267,7 +267,7 @@ test('the users screen lists open invitations, sends one again and revokes it', 
   expect(await inspect(second)).toBe(400)
 })
 
-async function openInvitation() {
+async function openInvitation(wrap = (send: typeof fetch) => send) {
   const owner = await seedUser(db.url, { superAdmin: true })
   const jar = { cookie: await host.signIn(owner.email, owner.password) }
   const email = `link-${owner.id.slice(0, 8)}@example.test`
@@ -275,7 +275,7 @@ async function openInvitation() {
     cookie: jar.cookie,
     body: { email, roleIds: [] },
   })
-  const admin = mountAdmin('/admin/users', jar)
+  const admin = mountAdmin('/admin/users', jar, wrap(host.browserFetch(jar)))
   await expect.poll(() => row(email)).toBeDefined()
   return { admin, email, sent: host.mailer.sent.length }
 }
@@ -321,6 +321,27 @@ test('the users screen shows a copied invitation link once when the clipboard re
   button('Revoke', row(email))!.click()
   await expect.poll(admin.text).toContain(`The invitation to ${email} is revoked.`)
   expect(shown()).toBeNull()
+})
+
+test('the users screen keeps a copied invitation link when the list cannot be reloaded', async () => {
+  const writeText = vi
+    .spyOn(navigator.clipboard, 'writeText')
+    .mockRejectedValue(new Error('denied'))
+  onTestFinished(() => writeText.mockRestore())
+  let issued = false
+  const { admin, email } = await openInvitation((send) => async (input, init) => {
+    const request = new Request(input, init)
+    if (issued && request.method === 'GET' && request.url.endsWith('/users/invitations'))
+      return new Response(null, { status: 503 })
+    const response = await send(request)
+    if (request.url.endsWith('/link')) issued = true
+    return response
+  })
+
+  button('Copy link', row(email))!.click()
+  await expect.poll(admin.text).toContain('Something went wrong')
+  const shown = document.querySelector<HTMLInputElement>('input[aria-label="Invitation link"]')
+  expect(await inspectLink(shown!.value)).toBe(200)
 })
 
 test('the role editor deletes a role nobody holds and says why a held role stays', async () => {
