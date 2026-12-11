@@ -267,6 +267,62 @@ test('the users screen lists open invitations, sends one again and revokes it', 
   expect(await inspect(second)).toBe(400)
 })
 
+async function openInvitation() {
+  const owner = await seedUser(db.url, { superAdmin: true })
+  const jar = { cookie: await host.signIn(owner.email, owner.password) }
+  const email = `link-${owner.id.slice(0, 8)}@example.test`
+  await host.request('POST', '/users/invitations', {
+    cookie: jar.cookie,
+    body: { email, roleIds: [] },
+  })
+  const admin = mountAdmin('/admin/users', jar)
+  await expect.poll(() => row(email)).toBeDefined()
+  return { admin, email, sent: host.mailer.sent.length }
+}
+const inspectLink = async (link: string) =>
+  (
+    await host.request('POST', '/users/invitations/inspect', {
+      body: { token: decodeURIComponent(link.split('#token=')[1]!) },
+    })
+  ).status
+
+test('the users screen copies an invitation link to the clipboard without sending an email', async () => {
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+  onTestFinished(() => writeText.mockRestore())
+  const { admin, email, sent } = await openInvitation()
+
+  button('Copy link', row(email))!.click()
+  await expect
+    .poll(admin.text)
+    .toContain(`A new link for ${email} is on the clipboard. No email was sent`)
+  expect(writeText).toHaveBeenCalledTimes(1)
+  const link = writeText.mock.calls[0]![0]
+  expect(link).toContain('/admin/accept-invitation#token=')
+  expect(await inspectLink(link)).toBe(200)
+  expect(host.mailer.sent).toHaveLength(sent)
+  expect(document.querySelector('input[aria-label="Invitation link"]')).toBeNull()
+})
+
+test('the users screen shows a copied invitation link once when the clipboard refuses it', async () => {
+  const writeText = vi
+    .spyOn(navigator.clipboard, 'writeText')
+    .mockRejectedValue(new Error('denied'))
+  onTestFinished(() => writeText.mockRestore())
+  const { admin, email } = await openInvitation()
+  const shown = () =>
+    document.querySelector<HTMLInputElement>('input[aria-label="Invitation link"]')
+
+  button('Copy link', row(email))!.click()
+  await expect.poll(admin.text).toContain(`A new link for ${email} is ready below.`)
+  expect(shown()!.readOnly).toBe(true)
+  expect(await inspectLink(shown()!.value)).toBe(200)
+
+  await expect.poll(() => button('Revoke', row(email))?.disabled).toBe(false)
+  button('Revoke', row(email))!.click()
+  await expect.poll(admin.text).toContain(`The invitation to ${email} is revoked.`)
+  expect(shown()).toBeNull()
+})
+
 test('the role editor deletes a role nobody holds and says why a held role stays', async () => {
   const owner = await seedUser(db.url, { superAdmin: true })
   const member = await seedUser(db.url, { permissions: [] })

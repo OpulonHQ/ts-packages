@@ -91,8 +91,14 @@ export default {
     columns: { email: 'Email', roles: 'Ruoli', expires: 'Link valido fino al', actions: 'Azioni' },
     expired: 'Scaduto',
     resend: 'Invia di nuovo',
+    copyLink: 'Copia link',
     revoke: 'Revoca',
     resent: 'Un nuovo invito a {email} è in arrivo. Il vecchio link non funziona più.',
+    linkCopied:
+      'Un nuovo link per {email} è negli appunti. Nessuna email è stata inviata e i link precedenti per questo indirizzo non funzionano più.',
+    linkManual:
+      'Un nuovo link per {email} è pronto qui sotto. Copialo a mano: nessuna email è stata inviata e i link precedenti per questo indirizzo non funzionano più.',
+    link: 'Link di invito',
     revoked: 'L’invito a {email} è revocato.',
     gone: 'Questo invito non è più aperto.',
     taken: 'Esiste già un utente con questa email.',
@@ -147,6 +153,7 @@ export default {
     'users.password_confirmation_failed': 'Conferma della password non riuscita',
     'users.invited': 'Utente invitato',
     'users.invitation_revoked': 'Invito revocato',
+    'users.invitation_link_copied': 'Link di invito copiato',
     'users.invitation_accepted': 'Invito accettato',
     'users.imported': 'Utente importato',
     'users.password_reset_requested': 'Reimpostazione della password richiesta',

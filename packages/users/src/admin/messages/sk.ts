@@ -91,8 +91,14 @@ export default {
     columns: { email: 'E-mail', roles: 'Roly', expires: 'Odkaz platí do', actions: 'Akcie' },
     expired: 'Vypršala',
     resend: 'Poslať znova',
+    copyLink: 'Kopírovať odkaz',
     revoke: 'Zrušiť pozvánku',
     resent: 'Nová pozvánka pre {email} je na ceste. Starý odkaz už nefunguje.',
+    linkCopied:
+      'Nový odkaz pre {email} je v schránke. Žiadny e-mail nebol odoslaný a staršie odkazy pre túto adresu už nefungujú.',
+    linkManual:
+      'Nový odkaz pre {email} je pripravený nižšie. Skopírujte ho ručne: žiadny e-mail nebol odoslaný a staršie odkazy pre túto adresu už nefungujú.',
+    link: 'Odkaz na pozvánku',
     revoked: 'Pozvánka pre {email} je zrušená.',
     gone: 'Táto pozvánka už nie je otvorená.',
     taken: 'Používateľ s týmto e-mailom už existuje.',
@@ -148,6 +154,7 @@ export default {
     'users.password_confirmation_failed': 'Neúspešné potvrdenie hesla',
     'users.invited': 'Pozvanie používateľa',
     'users.invitation_revoked': 'Zrušenie pozvánky',
+    'users.invitation_link_copied': 'Skopírovanie odkazu na pozvánku',
     'users.invitation_accepted': 'Prijatie pozvánky',
     'users.imported': 'Import používateľa',
     'users.password_reset_requested': 'Žiadosť o obnovenie hesla',

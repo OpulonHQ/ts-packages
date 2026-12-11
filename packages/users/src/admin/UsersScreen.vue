@@ -7,6 +7,7 @@ import {
   UButton,
   UCheckbox,
   UForm,
+  UInput,
   USlideover,
 } from '@opulonjs/ui'
 import DataTable from '@opulonjs/ui/components/DataTable'
@@ -31,7 +32,7 @@ const list = shallowRef<{
 }>()
 const blank = (): InviteForm => ({ email: null, roleIds: [] })
 const invite = ref<InviteForm>()
-const notice = ref<{ error: boolean; text: string }>()
+const notice = ref<{ error: boolean; text: string; link?: string }>()
 const busy = ref(false)
 const formId = useId()
 
@@ -126,18 +127,36 @@ const invitationColumns = computed(() => [
   { key: 'id', label: t('users.invitations.columns.actions'), nowrap: true },
 ])
 
-async function changeInvitation(invitation: InvitationInfo, action: 'resend' | 'revoke') {
+async function copied(link: string) {
+  try {
+    await navigator.clipboard.writeText(link)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function changeInvitation(invitation: InvitationInfo, action: 'resend' | 'link' | 'revoke') {
   busy.value = true
   notice.value = undefined
   const params = { id: invitation.id }
-  try {
-    if (action === 'resend') await users((c) => c.resendInvitation({ params }))
-    else await users((c) => c.revokeInvitation({ params }))
-    notice.value = {
+  const done = (key: string, link?: string) =>
+    (notice.value = {
       error: false,
-      text: t(action === 'resend' ? 'users.invitations.resent' : 'users.invitations.revoked', {
-        email: invitation.email,
-      }),
+      text: t(`users.invitations.${key}`, { email: invitation.email }),
+      ...(link === undefined ? {} : { link }),
+    })
+  try {
+    if (action === 'resend') {
+      await users((c) => c.resendInvitation({ params }))
+      done('resent')
+    } else if (action === 'link') {
+      const { link } = await users((c) => c.invitationLink({ params }))
+      if (await copied(link)) done('linkCopied')
+      else done('linkManual', link)
+    } else {
+      await users((c) => c.revokeInvitation({ params }))
+      done('revoked')
     }
   } catch (error) {
     notice.value = {
@@ -205,6 +224,13 @@ async function send() {
     >
       {{ notice.text }}
     </p>
+    <UInput
+      v-if="notice?.link && !invite"
+      :model-value="notice.link"
+      :aria-label="t('users.invitations.link')"
+      readonly
+      class="w-full"
+    />
     <DataTable
       :load="load"
       :per-page="listDefaultPerPage"
@@ -239,6 +265,13 @@ async function send() {
             :label="t('users.invitations.resend')"
             :disabled="busy"
             @click="changeInvitation(row.original, 'resend')"
+          />
+          <UButton
+            size="xs"
+            variant="soft"
+            :label="t('users.invitations.copyLink')"
+            :disabled="busy"
+            @click="changeInvitation(row.original, 'link')"
           />
           <UButton
             size="xs"
