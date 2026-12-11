@@ -24,7 +24,7 @@ import {
 import { cacheTags } from './cache.ts'
 import { uuid } from '../document-rules.ts'
 import { localizeData, mapFields } from '../localize.ts'
-import { maxPathLength } from './document.ts'
+import { maxPathLength } from '../document-rules.ts'
 import { canonicalPath, Redirects, splitTarget, withQuery } from './redirects.ts'
 import { allLinks, resolveLinks, resolveMenuItems } from './site.ts'
 

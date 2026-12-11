@@ -2,13 +2,13 @@ import { Effect } from 'effect'
 import { expect, test } from 'vitest'
 import { defineCms, fields, type PageLocale } from '../src/api.ts'
 import { refusedLocale } from '../src/admin/refused-locale.ts'
+import { maxPathLength } from '../src/document-rules.ts'
 import { emptyLocale } from '../src/localize.ts'
 import {
   checkFields,
   checkRequired,
   cleanData,
   cleanLocales,
-  maxPathLength,
   normalizeDocument,
 } from '../src/server/document.ts'
 
