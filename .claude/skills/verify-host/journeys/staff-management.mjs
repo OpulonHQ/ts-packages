@@ -20,6 +20,19 @@ export default async (ctx) => {
   await pending.getByRole('button', { name: 'Send again' }).click()
   check((await resent).status() === 200, `POST ${new URL((await resent).url()).pathname.replace(/[0-9a-f-]{36}/, ':id')} ${(await resent).status()}`)
   await status(`A new invitation to ${invitee} is on its way.`)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base })
+  const linked = page.waitForResponse((r) => /\/api\/users\/invitations\/[^/]+\/link$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST')
+  await pending.getByRole('button', { name: 'Copy link' }).click()
+  check((await linked).status() === 200, `POST /api/users/invitations/:id/link ${(await linked).status()}`)
+  await status(`A new link for ${invitee} is on the clipboard. No email was sent`)
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+  check(link.includes('/admin/accept-invitation#token='), 'the clipboard holds an accept-invitation link')
+  const inspected = await page.request.post(`${base}/api/users/invitations/inspect`, {
+    headers: { origin: base },
+    data: { token: decodeURIComponent(link.split('#token=')[1]) },
+  })
+  check(inspected.status() === 200, `the copied link is a valid invitation: ${inspected.status()}`)
+  await shot('link-copied')
   const revoked = page.waitForResponse(api('/invitations/', 'DELETE'))
   await pending.getByRole('button', { name: 'Revoke' }).click()
   check((await revoked).status() === 204, `DELETE /api/users/invitations/:id ${(await revoked).status()}`)
@@ -99,7 +112,7 @@ export default async (ctx) => {
 
   const audit = await page.evaluate(() => fetch('/api/audit?module=users&perPage=100').then((r) => r.json()))
   const actions = new Set(audit.rows.map((r) => r.action))
-  for (const action of ['users.updated', 'users.invitation_revoked', 'users.role_deleted', 'users.password_changed'])
+  for (const action of ['users.updated', 'users.invitation_link_copied', 'users.invitation_revoked', 'users.role_deleted', 'users.password_changed'])
     check(actions.has(action), `audit log has ${action}`)
   check(audit.rows.filter((r) => r.action === 'users.invited' && r.subject?.label === invitee).length === 2, 'audit log has users.invited twice for the invitee')
 
