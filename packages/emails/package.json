@@ -28,6 +28,11 @@
       "types": "./dist/server/index.d.mts",
       "default": "./dist/server/index.mjs"
     },
+    "./smtp": {
+      "@opulonjs/source": "./src/smtp.ts",
+      "types": "./dist/smtp.d.mts",
+      "default": "./dist/smtp.mjs"
+    },
     "./admin": {
       "@opulonjs/source": "./src/admin/index.ts",
       "types": "./dist/admin/index.d.mts",
@@ -47,6 +52,7 @@
     "@opulonjs/admin": "workspace:*",
     "@opulonjs/core": "workspace:*",
     "@opulonjs/ui": "workspace:*",
+    "nodemailer": "10.6.6",
     "sanitize-html": "2.18.0"
   },
   "peerDependencies": {
@@ -54,8 +60,11 @@
     "vue": "^3.5.0"
   },
   "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
     "@types/sanitize-html": "2.16.2",
+    "@types/smtp-server": "^3.5.13",
     "effect": "4.0.3",
+    "smtp-server": "^3.21.11",
     "vue": "3.5.43"
   }
 }

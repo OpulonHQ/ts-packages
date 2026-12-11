@@ -29,8 +29,9 @@ export class MailerError extends Schema.TaggedError<MailerError>()('MailerError'
 }) {}
 
 /**
- * Sends one email through a provider. Layers: `Mailer.resend` (production), `Mailer.log`
- * (development) and `captureMailer()` (tests). The host picks one in its `infra(env)`.
+ * Sends one email through a provider. Layers: `Mailer.resend` or `smtpMailer()` from
+ * `@opulonjs/emails/smtp` (production), `Mailer.log` (development) and `captureMailer()`
+ * (tests). The host picks one in its `infra(env)`.
  */
 export class Mailer extends Context.Service<
   Mailer,
