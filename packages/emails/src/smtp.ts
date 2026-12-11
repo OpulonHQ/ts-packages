@@ -5,8 +5,9 @@ import { Mailer, MailerError } from './server/mailer.ts'
 /**
  * A Mailer over SMTP (Nodemailer), for a host that sends through its own mail server instead
  * of Resend. The server is the `EMAILS_SMTP_URL` secret, `smtps://user:password@host:465`
- * (TLS from the start) or `smtp://user:password@host:587` (STARTTLS); without it every send
- * fails and stays queued for retries. On Cloudflare Workers it needs the `nodejs_compat` flag,
+ * (TLS from the start) or `smtp://user:password@host:587` (STARTTLS, required: a server that
+ * does not offer it is refused before sign-in); without it every send fails and stays queued
+ * for retries. On Cloudflare Workers it needs the `nodejs_compat` flag,
  * and port 25 is blocked there. SMTP has no idempotency key: a retry after a lost answer can
  * deliver the email twice.
  */
@@ -24,6 +25,7 @@ export const smtpMailer = () =>
             try: async (signal) => {
               const transport = createTransport({
                 url: secret,
+                requireTLS: true,
                 connectionTimeout: 15_000,
                 greetingTimeout: 15_000,
                 socketTimeout: 25_000,

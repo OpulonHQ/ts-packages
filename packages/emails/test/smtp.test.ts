@@ -21,10 +21,11 @@ interface Received {
   readonly raw: string
 }
 
-const listen = async (password = 'secret') => {
+const listen = async ({ password = 'secret', startTls = true } = {}) => {
   const received: Array<Received> = []
   const server = new SMTPServer({
-    disabledCommands: ['STARTTLS'],
+    disabledCommands: startTls ? [] : ['STARTTLS'],
+    allowInsecureAuth: true,
     onAuth: (auth, _session, done) =>
       auth.password === password
         ? done(null, { user: auth.username })
@@ -50,6 +51,8 @@ const listen = async (password = 'secret') => {
   return { received, port }
 }
 
+const selfSigned = '?tls.rejectUnauthorized=false'
+
 const send = (env: Record<string, string>, message: OutgoingEmail = email) =>
   Effect.runPromiseExit(
     Effect.flatMap(Mailer, (m) => m.send(message)).pipe(
@@ -61,7 +64,9 @@ const send = (env: Record<string, string>, message: OutgoingEmail = email) =>
 
 test('delivers the email to the SMTP server of EMAILS_SMTP_URL, signed in with its credentials', async () => {
   const { received, port } = await listen()
-  const exit = await send({ EMAILS_SMTP_URL: `smtp://mailbox:secret@127.0.0.1:${port}` })
+  const exit = await send({
+    EMAILS_SMTP_URL: `smtp://mailbox:secret@127.0.0.1:${port}${selfSigned}`,
+  })
 
   expect(exit._tag).toBe('Success')
   expect(received).toHaveLength(1)
@@ -80,7 +85,7 @@ test('delivers the email to the SMTP server of EMAILS_SMTP_URL, signed in with i
 test('delivers to copies and hidden copies, and attaches files with their name and type', async () => {
   const { received, port } = await listen()
   const exit = await send(
-    { EMAILS_SMTP_URL: `smtp://mailbox:secret@127.0.0.1:${port}` },
+    { EMAILS_SMTP_URL: `smtp://mailbox:secret@127.0.0.1:${port}${selfSigned}` },
     {
       ...email,
       cc: ['copy@example.test'],
@@ -105,8 +110,10 @@ test('delivers to copies and hidden copies, and attaches files with their name a
 })
 
 test('fails with the server answer when the login is refused, never leaking the password', async () => {
-  const { received, port } = await listen('other')
-  const exit = await send({ EMAILS_SMTP_URL: `smtp://mailbox:secret@127.0.0.1:${port}` })
+  const { received, port } = await listen({ password: 'other' })
+  const exit = await send({
+    EMAILS_SMTP_URL: `smtp://mailbox:secret@127.0.0.1:${port}${selfSigned}`,
+  })
 
   expect(JSON.stringify(exit)).toContain('SMTP send failed')
   expect(JSON.stringify(exit)).toContain('Invalid login')
@@ -116,4 +123,14 @@ test('fails with the server answer when the login is refused, never leaking the 
 
 test('fails without connecting when the URL is not set', async () => {
   expect(JSON.stringify(await send({}))).toContain('EMAILS_SMTP_URL is not set')
+})
+
+test('refuses a server without STARTTLS before signing in, so the password never crosses in clear', async () => {
+  const { received, port } = await listen({ startTls: false })
+  const exit = await send({
+    EMAILS_SMTP_URL: `smtp://mailbox:secret@127.0.0.1:${port}`,
+  })
+
+  expect(JSON.stringify(exit)).toContain('SMTP send failed')
+  expect(received).toHaveLength(0)
 })
