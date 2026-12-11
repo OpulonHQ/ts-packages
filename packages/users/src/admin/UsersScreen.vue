@@ -104,7 +104,7 @@ const loadInvitations = () => {
     },
     () => {
       if (ticket === latestInvitations)
-        notice.value = { ...notice.value, error: true, text: t('users.errors.failed') }
+        notice.value ??= { error: true, text: t('users.errors.failed') }
     },
   )
 }
