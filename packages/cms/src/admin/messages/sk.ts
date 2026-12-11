@@ -105,6 +105,9 @@ export default {
     from: 'Z cesty',
     to: 'Na cestu',
     pathHelp: 'Bez jazykovej predpony, napr. /stara-stranka.',
+    targetHelp: 'Cesta, voliteľne s parametrami, napr. /rezervacia?tema=obcianstvo.',
+    notAPath:
+      '„{value}“ nie je cesta: musí sa začínať znakom „/“, nesmie obsahovať medzery, „#“ ani „\\“ a môže mať najviac {max} znakov. Parametre môže mať iba cieľ: „?“ a aspoň jeden znak za cestou.',
     status: 'Typ',
     locale: 'Jazyk',
     permanent: '301 trvalé',

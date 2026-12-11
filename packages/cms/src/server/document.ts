@@ -11,15 +11,12 @@ import {
   sectionDataSchema,
   storedValues,
 } from '../api.ts'
-import { linkProblem, maxSections, uuid } from '../document-rules.ts'
+import { linkProblem, maxPathLength, maxSections, uuid } from '../document-rules.ts'
 import { availableLocales, emptyLocale, isRecord, listItems } from '../localize.ts'
 import { cleanFields, cleanLocaleText, isLink, maxJsonLdLength, present } from '../sanitize.ts'
 
 /** Locale-relative path: `/` or lowercase segments of letters, digits and dashes. */
 const pathPattern = /^\/(?:[\p{Ll}\p{Lo}\p{N}-]+(?:\/[\p{Ll}\p{Lo}\p{N}-]+)*)?$/u
-/** Characters of a locale-relative path, for pages, items and redirects alike: what a write
- *  accepts, `resolve` answers (after the locale prefix). */
-export const maxPathLength = 1024
 const canonicalPattern = /^(?:https?:\/\/|\/(?!\/))\S*$/i
 
 const invalid = (message: string) => new CmsInvalid({ message })

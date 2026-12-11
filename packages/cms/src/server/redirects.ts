@@ -23,8 +23,7 @@ import {
 } from '../api.ts'
 import { cacheTags } from './cache.ts'
 import { parseCsv } from './csv.ts'
-import { uuid } from '../document-rules.ts'
-import { maxPathLength } from './document.ts'
+import { maxPathLength, uuid } from '../document-rules.ts'
 
 /** Starts with one `/` (not `//`); no whitespace, control characters, `\`, query or fragment. */
 const pathPattern = /^\/(?!\/)[^\s?#\\\p{Cc}]*$/u
@@ -58,9 +57,25 @@ export const redirectPath = (raw: string) => {
   return decoded.length > maxPathLength ? undefined : canonicalPath(decoded)
 }
 
+export const splitTarget = (to: string): { path: string; query: string | undefined } => {
+  const at = to.indexOf('?')
+  return at === -1
+    ? { path: to, query: undefined }
+    : { path: to.slice(0, at), query: to.slice(at + 1) }
+}
+
+export const withQuery = (path: string, query: string | undefined) =>
+  query === undefined ? path : `${path}?${query}`
+
+const badQuery = /^$|[\s#\\\p{Cc}]/u
+
+const withFallbackQuery = (target: string, fallback: string) =>
+  target.includes('?') ? target : withQuery(target, splitTarget(fallback).query)
+
 const notAPath = (raw: string) =>
-  `"${raw.slice(0, 200)}" is not a path: it must start with "/" and have no spaces, "?", "#" ` +
-  `or "\\" (at most ${maxPathLength} characters).`
+  `"${raw.slice(0, 200)}" is not a path: it must start with "/" and have no spaces, "#" or "\\" ` +
+  `(at most ${maxPathLength} characters). Only a target may have a query: "?" and at least one ` +
+  `character after its path.`
 
 interface Rule {
   readonly id: string
@@ -104,7 +119,8 @@ const key = (locale: string, path: string) => `${locale}\n${path}`
 /**
  * The redirects of some locales in memory, kept flat: every write that would make a chain
  * points the chain's start straight at its end, and writes that would loop, repeat a `from`
- * path or shadow a published path are refused. `changes()` lists what to write back.
+ * path, shadow a published path or leave a target longer than `maxPathLength` are refused.
+ * `changes()` lists what to write back.
  */
 const plan = (rows: ReadonlyArray<Rule>, published: ReadonlySet<string>) => {
   const original = new Map(rows.map((r) => [r.id, r]))
@@ -117,7 +133,7 @@ const plan = (rows: ReadonlyArray<Rule>, published: ReadonlySet<string>) => {
     /** Adds or replaces (same id, same from) a redirect; checks everything before mutating. */
     put: (rule: Omit<Rule, 'createdAt' | 'updatedAt'>): CmsConflict | Rule => {
       const { locale, from, to } = rule
-      if (from === to)
+      if (from === splitTarget(to).path)
         return conflict('redirect_loop', `A redirect from "${from}" to itself would loop.`)
       if (published.has(key(locale, from)))
         return conflict('path_taken', `"${from}" is the path of a published page.`)
@@ -125,12 +141,21 @@ const plan = (rows: ReadonlyArray<Rule>, published: ReadonlySet<string>) => {
       if (existing && existing.id !== rule.id)
         return conflict('redirect_taken', `"${from}" already redirects to "${existing.to}".`)
       // `to` may itself be redirected (one hop at most, as the set is flat).
-      const target = rules.get(key(locale, to))?.to ?? to
-      if (target === from)
+      const next = rules.get(key(locale, splitTarget(to).path))?.to
+      const target = next === undefined ? to : withFallbackQuery(next, to)
+      if (splitTarget(target).path === from)
         return conflict('redirect_loop', `"${from}" → "${to}" would loop back to "${from}".`)
       // ponytail: linear scan per write; index rules by target if imports grow past ~10k.
-      for (const [k, r] of rules)
-        if (r.locale === locale && r.to === from) rules.set(k, { ...r, to: target, updatedAt: now })
+      const repointed = [...rules.values()]
+        .filter((r) => r.locale === locale && splitTarget(r.to).path === from)
+        .map((r) => ({ ...r, to: withFallbackQuery(target, r.to), updatedAt: now }))
+      const long = [{ from, to: target }, ...repointed].find((r) => r.to.length > maxPathLength)
+      if (long)
+        return conflict(
+          'redirect_too_long',
+          `"${long.from}" would redirect to a target longer than ${maxPathLength} characters.`,
+        )
+      for (const r of repointed) rules.set(key(locale, r.from), r)
       const written: Rule = {
         ...rule,
         to: target,
@@ -152,6 +177,7 @@ const plan = (rows: ReadonlyArray<Rule>, published: ReadonlySet<string>) => {
 type Plan = ReturnType<typeof plan>
 
 type Failure = Forbidden | CmsInvalid | CmsConflict
+type Refusal = { message: string; reason?: 'not_a_path'; value?: string }
 
 /**
  * Exact-path redirects per content locale (TSPACK-11 decision 10). Editor methods check the
@@ -259,23 +285,32 @@ export class Redirects extends Context.Service<
         locale: string,
         raw: string,
         side: 'from' | 'to',
-      ): { path: string } | { error: string } => {
-        const path = redirectPath(raw)
-        if (path === undefined) return { error: notAPath(raw) }
+      ): { path: string } | Refusal => {
+        const written =
+          side === 'to' ? splitTarget(raw.trim()) : { path: raw.trim(), query: undefined }
+        const { query } = written
+        const path = redirectPath(written.path)
+        if (
+          path === undefined ||
+          (query !== undefined && badQuery.test(query)) ||
+          withQuery(path, query).length > maxPathLength
+        )
+          return { message: notAPath(raw), reason: 'not_a_path', value: raw.slice(0, 200) }
         const first = path.split('/')[1]!
-        if (locale !== defaultLocale || !locales.includes(first)) return { path }
+        if (locale !== defaultLocale || !locales.includes(first))
+          return { path: withQuery(path, query) }
         if (first === defaultLocale) {
           // Dropped once only: what remains under a locale prefix (`/en/en/x`, `/en/it/x`)
           // resolves elsewhere and could loop back.
           const rest = path.slice(first.length + 1) || '/'
           const next = rest.split('/')[1]!
           return locales.includes(next)
-            ? { error: `"${path}" has another locale prefix after "/${first}".` }
-            : { path: rest }
+            ? { message: `"${path}" has another locale prefix after "/${first}".` }
+            : { path: withQuery(rest, query) }
         }
         return side === 'to'
-          ? { path }
-          : { error: `"${path}" starts with "/${first}", the prefix of ${first} pages.` }
+          ? { path: withQuery(path, query) }
+          : { message: `"${path}" starts with "/${first}", the prefix of ${first} pages.` }
       }
 
       const validate = (input: RedirectInput) =>
@@ -283,9 +318,9 @@ export class Redirects extends Context.Service<
           if (!locales.includes(input.locale))
             return yield* new CmsInvalid({ message: `"${input.locale}" is not a content locale.` })
           const from = localePath(input.locale, input.from, 'from')
-          if ('error' in from) return yield* new CmsInvalid({ message: from.error })
+          if ('message' in from) return yield* new CmsInvalid(from)
           const to = localePath(input.locale, input.to, 'to')
-          if ('error' in to) return yield* new CmsInvalid({ message: to.error })
+          if ('message' in to) return yield* new CmsInvalid(to)
           return { locale: input.locale, from: from.path, to: to.path, status: input.status }
         })
 
@@ -424,17 +459,19 @@ export class Redirects extends Context.Service<
                 const result = {
                   created: 0,
                   skipped: 0,
-                  errors: [] as Array<{ row: number; message: string }>,
+                  errors: [] as Array<RedirectImportResult['errors'][number]>,
                 }
                 data.forEach((cells, index) => {
                   const cell = (i: number | undefined) =>
                     i === undefined || i < 0 ? '' : (cells[i] ?? '').trim()
-                  const fail = (message: string) => result.errors.push({ row: index + 2, message })
+                  const refuse = (refusal: Refusal) =>
+                    result.errors.push({ row: index + 2, ...refusal })
+                  const fail = (message: string) => refuse({ message })
                   const rowLocale = cell(locale) || defaultLocale
                   const fromPath = localePath(rowLocale, cell(from), 'from')
-                  if ('error' in fromPath) return fail(fromPath.error)
+                  if ('message' in fromPath) return refuse(fromPath)
                   const toPath = localePath(rowLocale, cell(to), 'to')
-                  if ('error' in toPath) return fail(toPath.error)
+                  if ('message' in toPath) return refuse(toPath)
                   const rawStatus = cell(status) || '301'
                   if (rawStatus !== '301' && rawStatus !== '302')
                     return fail(`The status "${rawStatus.slice(0, 20)}" must be 301 or 302.`)

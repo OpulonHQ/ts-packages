@@ -22,6 +22,8 @@ const type = (name: string, value: string) => {
   field.value = value
   field.dispatchEvent(new Event('input'))
 }
+const notAPath = (value: string) =>
+  `„${value}“ nie je cesta: musí sa začínať znakom „/“, nesmie obsahovať medzery, „#“ ani „\\“ a môže mať najviac 1024 znakov. Parametre môže mať iba cieľ: „?“ a aspoň jeden znak za cestou.`
 const stored = async () =>
   (await host.call<{ rows: ReadonlyArray<Redirect> }>('GET', '/redirects')).body.rows
 
@@ -90,8 +92,54 @@ test('a CSV import reports what it did, row by row', async () => {
   Object.defineProperty(input, 'files', { value: [csv], configurable: true })
   input.dispatchEvent(new Event('change'))
   await expect.poll(text).toContain('Import dokončený: vytvorené 1, preskočené 0, s chybou 1.')
-  expect(text()).toContain('Riadok 3: "broken" is not a path')
+  expect(text()).toContain(`Riadok 3: ${notAPath('broken')}`)
   await expect.poll(() => row('/wp/about')).toBeDefined()
+})
+
+test('the target field takes a query string, in the form and in a CSV import', async () => {
+  const text = mountAdmin('/admin/cms/redirects')
+  await expect.poll(() => button('Nové presmerovanie')).toBeDefined()
+  button('Nové presmerovanie')!.click()
+  await expect.poll(() => document.querySelector('[name="from"]')).toBeTruthy()
+  expect(text()).toContain('Cesta, voliteľne s parametrami, napr. /rezervacia?tema=obcianstvo.')
+  type('from', '/book')
+  type('to', '/booking?topic=citizenship&step=consultant')
+  button('Uložiť')!.click()
+  await expect.poll(text).toContain('Presmerovanie uložené.')
+  await expect.poll(() => row('/book')?.textContent).toContain('/booking?topic=citizenship')
+
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+  const csv = new File(['from,to\n/csv,/booking?step=consultant\n'], 'redirects.csv', {
+    type: 'text/csv',
+  })
+  Object.defineProperty(input, 'files', { value: [csv], configurable: true })
+  input.dispatchEvent(new Event('change'))
+  await expect.poll(text).toContain('Import dokončený: vytvorené 1, preskočené 0, s chybou 0.')
+  expect((await stored()).map((r) => `${r.from} -> ${r.to}`).sort()).toEqual([
+    '/book -> /booking?topic=citizenship&step=consultant',
+    '/csv -> /booking?step=consultant',
+  ])
+})
+
+test('a target that is not a path is refused in the admin language, in the form and in a CSV import', async () => {
+  const text = mountAdmin('/admin/cms/redirects')
+  await expect.poll(() => button('Nové presmerovanie')).toBeDefined()
+  button('Nové presmerovanie')!.click()
+  await expect.poll(() => document.querySelector('[name="from"]')).toBeTruthy()
+  type('from', '/book')
+  type('to', '/booking?')
+  button('Uložiť')!.click()
+  await expect.poll(text).toContain(notAPath('/booking?'))
+  expect(text()).not.toContain('is not a path')
+  button('Zrušiť')!.click()
+
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+  const csv = new File(['from,to\n/csv,/booking?\n'], 'redirects.csv', { type: 'text/csv' })
+  Object.defineProperty(input, 'files', { value: [csv], configurable: true })
+  input.dispatchEvent(new Event('change'))
+  await expect.poll(text).toContain('Import dokončený: vytvorené 0, preskočené 0, s chybou 1.')
+  expect(text()).toContain(`Riadok 2: ${notAPath('/booking?')}`)
+  expect(await stored()).toEqual([])
 })
 
 const discardDialog = () =>

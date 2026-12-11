@@ -100,6 +100,28 @@ test('resolve answers redirects with prefixed paths, and normalizes trailing sla
   expect((await resolve('/it')).body).toEqual({ kind: 'not_found', locale: 'it' })
 })
 
+test('resolve answers a redirect target with its query unchanged, after the locale prefix', async () => {
+  for (const body of [
+    { locale: 'en', from: '/book', to: '/booking?topic=citizenship&step=consultant' },
+    { locale: 'it', from: '/prenota', to: '/prenotazione?tema=a%20b&next=/x?y' },
+  ])
+    expect((await host.call('POST', '/redirects', { body: { ...body, status: 302 } })).status).toBe(
+      200,
+    )
+  expect((await resolve('/book')).body).toEqual({
+    kind: 'redirect',
+    locale: 'en',
+    to: '/booking?topic=citizenship&step=consultant',
+    status: 302,
+  })
+  expect((await resolve('/it/prenota')).body).toEqual({
+    kind: 'redirect',
+    locale: 'it',
+    to: '/it/prenotazione?tema=a%20b&next=/x?y',
+    status: 302,
+  })
+})
+
 test('resolve never redirects off-site: encoded slashes and backslashes are not paths', async () => {
   for (const path of [
     '/en/%2Fevil.example',

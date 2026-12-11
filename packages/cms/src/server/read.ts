@@ -24,8 +24,8 @@ import {
 import { cacheTags } from './cache.ts'
 import { uuid } from '../document-rules.ts'
 import { localizeData, mapFields } from '../localize.ts'
-import { maxPathLength } from './document.ts'
-import { canonicalPath, Redirects } from './redirects.ts'
+import { maxPathLength } from '../document-rules.ts'
+import { canonicalPath, Redirects, splitTarget, withQuery } from './redirects.ts'
 import { allLinks, resolveLinks, resolveMenuItems } from './site.ts'
 
 /** A Read API answer and its Cache-Tags. */
@@ -238,9 +238,9 @@ export const makeReader = (definitions: CmsDefinitions) =>
         const found = yield* document(locale, path)
         if (Option.isSome(found)) return found.value
         const rule = yield* redirects.lookup(locale, path)
-        return Option.isSome(rule)
-          ? redirect(locale, pathOf(locale, rule.value.to), rule.value.status)
-          : notFound(locale)
+        if (Option.isNone(rule)) return notFound(locale)
+        const to = splitTarget(rule.value.to)
+        return redirect(locale, withQuery(pathOf(locale, to.path), to.query), rule.value.status)
       }).pipe(Effect.orDie)
 
     const site = (requested: string | undefined) =>
