@@ -135,9 +135,9 @@ test('CSV import validates each row and reports created, skipped and errors', as
     created: 3,
     skipped: 2,
     errors: [
-      { row: 5, message: expect.stringContaining('"not-a-path"') },
+      { row: 5, message: expect.stringContaining('"not-a-path"'), reason: 'not_a_path' },
       { row: 6, message: expect.stringContaining('published page') },
-      { row: 8, message: expect.stringContaining('"/quoted "path""') },
+      { row: 8, message: expect.stringContaining('"/quoted "path""'), reason: 'not_a_path' },
       { row: 10, message: expect.stringContaining('itself') },
     ],
   })
@@ -284,7 +284,7 @@ test('a redirect target may carry a query string, stored as written after its pa
   expect(imported.body).toEqual({
     created: 1,
     skipped: 0,
-    errors: [{ row: 3, message: expect.stringContaining('query') }],
+    errors: [{ row: 3, message: expect.stringContaining('query'), reason: 'not_a_path' }],
   })
   expect(await rules()).toEqual([
     'en /book -> /booking?next=/a?b 302',
@@ -357,4 +357,105 @@ test('a redirect to a page keeps its query when the page moves', async () => {
     'en /offer -> /deal 301 auto',
     'en /promo -> /deal?utm_source=flyer 301',
   ])
+})
+
+test('a refusal for not being a path carries the reason not_a_path; a locale prefix refusal has none', async () => {
+  const target = await create({ from: '/x', to: '/a?' })
+  expect(target.status).toBe(400)
+  expect(target.body).toMatchObject({
+    reason: 'not_a_path',
+    message: expect.stringContaining('is not a path'),
+  })
+  expect((await create({ from: 'no-slash', to: '/x' })).body).toMatchObject({
+    reason: 'not_a_path',
+  })
+  const prefixed = await create({ from: '/it/x', to: '/y' })
+  expect(prefixed.status).toBe(400)
+  expect(prefixed.body).not.toHaveProperty('reason')
+
+  const imported = await importCsv(['from,to', '/csv,/a?', '/it/z,/y'].join('\r\n'))
+  expect(imported.body.errors).toEqual([
+    { row: 2, message: expect.stringContaining('is not a path'), reason: 'not_a_path' },
+    { row: 3, message: expect.stringContaining('prefix') },
+  ])
+  expect(imported.body.errors[1]).not.toHaveProperty('reason')
+})
+
+const end = '/summer-citizenship-consultation'
+const queryFor = (length: number) => `ref=${'x'.repeat(length - `${end}?ref=`.length)}`
+const tooLong = { status: 409, body: expect.objectContaining({ reason: 'redirect_too_long' }) }
+
+test('a chain whose flattened target would pass the length limit is refused, in either order', async () => {
+  const query = queryFor(1025)
+  await create({ from: '/offer-long', to: end })
+  const follows = await create({ from: '/book-long', to: `/offer-long?${query}` })
+  expect(follows).toMatchObject(tooLong)
+  expect(follows.body).toMatchObject({ message: expect.stringMatching(/"\/book-long".*1024/) })
+  expect(await rules()).toEqual([`en /offer-long -> ${end} 301`])
+
+  await host.query('delete from cms.redirect')
+  await create({ from: '/book-long', to: `/offer-long?${query}` })
+  const repoints = await create({ from: '/offer-long', to: end })
+  expect(repoints).toMatchObject(tooLong)
+  expect(repoints.body).toMatchObject({ message: expect.stringMatching(/"\/book-long".*1024/) })
+  expect(await rules()).toEqual([`en /book-long -> /offer-long?${query} 301`])
+
+  const made = await create({ from: '/edit-long', to: '/elsewhere' })
+  const edited = await host.call('PUT', `/redirects/${made.body.id}`, {
+    body: { locale: 'en', from: '/offer-long', to: end, status: 301 },
+  })
+  expect(edited).toMatchObject(tooLong)
+  expect(await rules()).toEqual([
+    `en /book-long -> /offer-long?${query} 301`,
+    'en /edit-long -> /elsewhere 301',
+  ])
+})
+
+test('a chain whose flattened target is exactly at the length limit is accepted', async () => {
+  const query = queryFor(1024)
+  await create({ from: '/book-long', to: `/offer-long?${query}` })
+  expect((await create({ from: '/offer-long', to: end })).status).toBe(200)
+  await create({ from: '/next-long', to: end })
+  expect((await create({ from: '/first-long', to: `/next-long?${query}` })).status).toBe(200)
+  const flat = `${end}?${query}`
+  expect(flat.length).toBe(1024)
+  expect(await rules()).toEqual([
+    `en /book-long -> ${flat} 301`,
+    `en /first-long -> ${flat} 301`,
+    `en /next-long -> ${end} 301`,
+    `en /offer-long -> ${end} 301`,
+  ])
+})
+
+test('a CSV row that would push a redirect over the length limit is a row error', async () => {
+  const query = queryFor(1025)
+  const imported = await importCsv(
+    ['from,to', `/book-long,/offer-long?${query}`, `/offer-long,${end}`, '/after,/fine'].join(
+      '\r\n',
+    ),
+  )
+  expect(imported.body).toEqual({
+    created: 2,
+    skipped: 0,
+    errors: [{ row: 3, message: expect.stringMatching(/"\/book-long".*1024/) }],
+  })
+  expect(await rules()).toEqual([
+    'en /after -> /fine 301',
+    `en /book-long -> /offer-long?${query} 301`,
+  ])
+})
+
+test('a publish that would push a redirect over the length limit is refused and changes nothing', async () => {
+  const created = (await host.create(page({ en: '/offer-long' }))).body
+  await host.publish(created.id)
+  const query = queryFor(1025)
+  await create({ from: '/promo-long', to: `/offer-long?${query}` })
+
+  await host.save(created.id, page({ en: end }))
+  expect(await host.publish(created.id)).toMatchObject(tooLong)
+  const resolve = (path: string) =>
+    host.call('GET', `/resolve?path=${encodeURIComponent(path)}`, { as: null })
+  expect((await resolve('/offer-long')).body).toMatchObject({ kind: 'page', id: created.id })
+  expect((await resolve(end)).body).toMatchObject({ kind: 'not_found' })
+  expect(await rules()).toEqual([`en /promo-long -> /offer-long?${query} 301`])
 })
