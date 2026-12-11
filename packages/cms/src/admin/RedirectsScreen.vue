@@ -212,6 +212,7 @@ async function importFile(event: Event) {
             v-model="editing.input.to"
             name="to"
             :label="t('cms.redirects.to')"
+            :help="t('cms.redirects.targetHelp')"
             :disabled="pending"
             required
             :maxlength="1024"

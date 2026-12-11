@@ -109,6 +109,7 @@ export default {
     from: 'Dal percorso',
     to: 'Al percorso',
     pathHelp: 'Senza il prefisso della lingua, ad es. /vecchia-pagina.',
+    targetHelp: 'Un percorso, facoltativamente con parametri, ad es. /prenota?tema=cittadinanza.',
     status: 'Tipo',
     locale: 'Lingua',
     permanent: '301 permanente',

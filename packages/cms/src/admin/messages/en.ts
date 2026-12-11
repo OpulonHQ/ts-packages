@@ -106,6 +106,7 @@ export default {
     from: 'From path',
     to: 'To path',
     pathHelp: 'Without the language prefix, e.g. /old-page.',
+    targetHelp: 'A path, optionally with a query, e.g. /booking?topic=citizenship.',
     status: 'Type',
     locale: 'Language',
     permanent: '301 permanent',
