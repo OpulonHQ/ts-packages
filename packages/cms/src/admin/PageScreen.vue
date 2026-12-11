@@ -4,6 +4,7 @@ import ConfirmDialog from '@opulonjs/ui/components/ConfirmDialog'
 import LocaleSwitch from '@opulonjs/ui/components/LocaleSwitch'
 import FieldToggle from '@opulonjs/ui/components/Field/Toggle'
 import PageHeader from '@opulonjs/ui/components/PageHeader'
+import { useResizable } from '@opulonjs/ui'
 import { computed, nextTick, ref, shallowRef, useId, watch, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { labelText, type Page, type PageDocument, type PageLocale } from '../api.ts'
@@ -50,6 +51,14 @@ const revisionPending = ref(false)
 const chosen = ref<PageSelection>()
 const inputsHeading = useId()
 const panels = useId()
+const inputs = useResizable('opulon-cms-page-inputs', {
+  side: 'right',
+  unit: 'rem',
+  minSize: 22,
+  maxSize: 60,
+  defaultSize: 22,
+  storage: 'local',
+})
 
 const locales = computed(() => pages.contentLocales.value)
 const canEdit = computed(() => pages.can('cms.pages.edit'))
@@ -210,9 +219,10 @@ useDraftChanges({
             class="grid grid-cols-1 gap-4"
             :class="
               preview
-                ? '@2xl:grid-cols-[20rem_minmax(0,1fr)] @5xl:grid-cols-[16rem_minmax(0,1fr)_22rem]'
+                ? '@2xl:grid-cols-[20rem_minmax(0,1fr)] @5xl:grid-cols-[16rem_minmax(0,1fr)_min(var(--inputs),50cqw)]'
                 : 'md:grid-cols-[16rem_minmax(0,1fr)]'
             "
+            :style="{ '--inputs': `${inputs.size.value}rem` }"
           >
             <PageOutline
               v-model:sections="draft.sections"
@@ -229,7 +239,22 @@ useDraftChanges({
               class="min-w-0 @2xl:col-start-2 @2xl:row-span-2 @2xl:row-start-1 @5xl:row-span-1"
               @select="focusField"
             />
-            <section :aria-labelledby="inputsHeading" class="min-w-0 space-y-4">
+            <section
+              :ref="inputs.el"
+              :aria-labelledby="inputsHeading"
+              class="relative min-w-0 space-y-4"
+            >
+              <div
+                v-if="preview"
+                role="separator"
+                aria-orientation="vertical"
+                :title="t('cms.page.resizeInputs')"
+                class="absolute inset-y-0 -left-2.5 hidden w-1 cursor-ew-resize touch-none rounded-full select-none hover:bg-accented @5xl:block"
+                :class="inputs.isDragging.value && 'bg-accented'"
+                @mousedown="inputs.onMouseDown"
+                @touchstart="inputs.onTouchStart"
+                @dblclick="inputs.onDoubleClick"
+              />
               <h2 :id="inputsHeading" class="font-semibold text-highlighted">
                 {{
                   selectedIndex === -1

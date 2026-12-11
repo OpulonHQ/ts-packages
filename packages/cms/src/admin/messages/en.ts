@@ -75,6 +75,7 @@ export default {
     moveUp: 'Move up',
     moveDown: 'Move down',
     removeSection: 'Remove section',
+    resizeInputs: 'Drag to resize, double-click to reset',
     hideSection: 'Hide on the site',
     hideSectionHelp:
       'The section stays in the draft and the preview but is left out of the website.',

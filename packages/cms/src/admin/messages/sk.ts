@@ -75,6 +75,7 @@ export default {
     moveUp: 'Posunúť vyššie',
     moveDown: 'Posunúť nižšie',
     removeSection: 'Odstrániť sekciu',
+    resizeInputs: 'Ťahaním zmeníte šírku, dvojklikom ju obnovíte',
     hideSection: 'Skryť na webe',
     hideSectionHelp: 'Sekcia zostane v koncepte aj v náhľade, ale na webe sa nezobrazí.',
     hiddenSection: 'Skrytá',

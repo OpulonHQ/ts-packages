@@ -156,11 +156,16 @@ function removeLink(editor: Editor) {
     :mention="false"
     :extensions="extensions"
     :handlers="handlers"
-    class="w-full rounded-md bg-default ring ring-inset ring-accented focus-within:ring-2 focus-within:ring-primary"
+    class="relative w-full rounded-md bg-default after:pointer-events-none after:absolute after:inset-0 after:z-20 after:rounded-md after:ring after:ring-inset after:ring-accented focus-within:after:ring-2 focus-within:after:ring-primary"
     :class="disabled ? 'cursor-not-allowed opacity-75' : ''"
     :ui="{ content: 'min-h-24 px-3 py-2' }"
   >
-    <UEditorToolbar :editor="editor" :items="items" class="border-b border-default px-1.5 py-1">
+    <UEditorToolbar
+      :editor="editor"
+      :items="items"
+      :ui="{ group: 'flex-wrap' }"
+      class="sticky -top-4 z-10 sm:-top-6 rounded-t-md border-b border-default bg-default px-1.5 py-1"
+    >
       <template #link>
         <UPopover v-model:open="linkOpen">
           <UButton
