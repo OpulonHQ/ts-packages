@@ -119,7 +119,8 @@ const key = (locale: string, path: string) => `${locale}\n${path}`
 /**
  * The redirects of some locales in memory, kept flat: every write that would make a chain
  * points the chain's start straight at its end, and writes that would loop, repeat a `from`
- * path or shadow a published path are refused. `changes()` lists what to write back.
+ * path, shadow a published path or leave a target longer than `maxPathLength` are refused.
+ * `changes()` lists what to write back.
  */
 const plan = (rows: ReadonlyArray<Rule>, published: ReadonlySet<string>) => {
   const original = new Map(rows.map((r) => [r.id, r]))
@@ -145,9 +146,16 @@ const plan = (rows: ReadonlyArray<Rule>, published: ReadonlySet<string>) => {
       if (splitTarget(target).path === from)
         return conflict('redirect_loop', `"${from}" → "${to}" would loop back to "${from}".`)
       // ponytail: linear scan per write; index rules by target if imports grow past ~10k.
-      for (const [k, r] of rules)
-        if (r.locale === locale && splitTarget(r.to).path === from)
-          rules.set(k, { ...r, to: withFallbackQuery(target, r.to), updatedAt: now })
+      const repointed = [...rules.values()]
+        .filter((r) => r.locale === locale && splitTarget(r.to).path === from)
+        .map((r) => ({ ...r, to: withFallbackQuery(target, r.to), updatedAt: now }))
+      const long = [{ from, to: target }, ...repointed].find((r) => r.to.length > maxPathLength)
+      if (long)
+        return conflict(
+          'redirect_too_long',
+          `"${long.from}" would redirect to a target longer than ${maxPathLength} characters.`,
+        )
+      for (const r of repointed) rules.set(key(locale, r.from), r)
       const written: Rule = {
         ...rule,
         to: target,

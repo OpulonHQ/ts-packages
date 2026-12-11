@@ -305,7 +305,7 @@ export class CmsNotFound extends Schema.TaggedError<CmsNotFound>()(
 ) {}
 
 /** A path taken by another page, deleting a system page, or a redirect that would repeat a
- *  path or loop. */
+ *  path, loop, or leave a redirect with a target longer than a path may be. */
 export class CmsConflict extends Schema.TaggedError<CmsConflict>()(
   'CmsConflict',
   {
@@ -314,6 +314,7 @@ export class CmsConflict extends Schema.TaggedError<CmsConflict>()(
       'system_page',
       'redirect_taken',
       'redirect_loop',
+      'redirect_too_long',
       'draft_changed',
     ]),
     message: Schema.String,
