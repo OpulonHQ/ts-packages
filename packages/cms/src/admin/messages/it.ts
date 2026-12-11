@@ -79,6 +79,7 @@ export default {
     moveUp: 'Sposta su',
     moveDown: 'Sposta giù',
     removeSection: 'Rimuovi sezione',
+    resizeInputs: 'Trascina per ridimensionare, doppio clic per reimpostare',
     hideSection: 'Nascondi sul sito',
     hideSectionHelp: "La sezione resta nella bozza e nell'anteprima, ma non compare sul sito.",
     hiddenSection: 'Nascosta',

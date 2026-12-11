@@ -193,7 +193,11 @@ export const opulonUi = (options: UiPresetOptions = {}): Array<PluginOption> => 
     nuxtUi({
       dts: false,
       router: true,
-      ui: { ...brand?.ui, colors: { ...defaultColors, ...brand?.colors } },
+      ui: {
+        card: { slots: { root: 'overflow-clip' } },
+        ...brand?.ui,
+        colors: { ...defaultColors, ...brand?.colors },
+      },
       theme: {
         colors: [
           ...new Set(
