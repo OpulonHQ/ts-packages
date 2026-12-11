@@ -23,8 +23,7 @@ import {
 } from '../api.ts'
 import { cacheTags } from './cache.ts'
 import { parseCsv } from './csv.ts'
-import { uuid } from '../document-rules.ts'
-import { maxPathLength } from './document.ts'
+import { maxPathLength, uuid } from '../document-rules.ts'
 
 /** Starts with one `/` (not `//`); no whitespace, control characters, `\`, query or fragment. */
 const pathPattern = /^\/(?!\/)[^\s?#\\\p{Cc}]*$/u
@@ -170,6 +169,7 @@ const plan = (rows: ReadonlyArray<Rule>, published: ReadonlySet<string>) => {
 type Plan = ReturnType<typeof plan>
 
 type Failure = Forbidden | CmsInvalid | CmsConflict
+type Refusal = { message: string; reason?: 'not_a_path' }
 
 /**
  * Exact-path redirects per content locale (TSPACK-11 decision 10). Editor methods check the
@@ -277,7 +277,7 @@ export class Redirects extends Context.Service<
         locale: string,
         raw: string,
         side: 'from' | 'to',
-      ): { path: string } | { error: string } => {
+      ): { path: string } | Refusal => {
         const written =
           side === 'to' ? splitTarget(raw.trim()) : { path: raw.trim(), query: undefined }
         const { query } = written
@@ -287,7 +287,7 @@ export class Redirects extends Context.Service<
           (query !== undefined && badQuery.test(query)) ||
           withQuery(path, query).length > maxPathLength
         )
-          return { error: notAPath(raw) }
+          return { message: notAPath(raw), reason: 'not_a_path' }
         const first = path.split('/')[1]!
         if (locale !== defaultLocale || !locales.includes(first))
           return { path: withQuery(path, query) }
@@ -297,12 +297,12 @@ export class Redirects extends Context.Service<
           const rest = path.slice(first.length + 1) || '/'
           const next = rest.split('/')[1]!
           return locales.includes(next)
-            ? { error: `"${path}" has another locale prefix after "/${first}".` }
+            ? { message: `"${path}" has another locale prefix after "/${first}".` }
             : { path: withQuery(rest, query) }
         }
         return side === 'to'
           ? { path: withQuery(path, query) }
-          : { error: `"${path}" starts with "/${first}", the prefix of ${first} pages.` }
+          : { message: `"${path}" starts with "/${first}", the prefix of ${first} pages.` }
       }
 
       const validate = (input: RedirectInput) =>
@@ -310,9 +310,9 @@ export class Redirects extends Context.Service<
           if (!locales.includes(input.locale))
             return yield* new CmsInvalid({ message: `"${input.locale}" is not a content locale.` })
           const from = localePath(input.locale, input.from, 'from')
-          if ('error' in from) return yield* new CmsInvalid({ message: from.error })
+          if ('message' in from) return yield* new CmsInvalid(from)
           const to = localePath(input.locale, input.to, 'to')
-          if ('error' in to) return yield* new CmsInvalid({ message: to.error })
+          if ('message' in to) return yield* new CmsInvalid(to)
           return { locale: input.locale, from: from.path, to: to.path, status: input.status }
         })
 
@@ -451,17 +451,19 @@ export class Redirects extends Context.Service<
                 const result = {
                   created: 0,
                   skipped: 0,
-                  errors: [] as Array<{ row: number; message: string }>,
+                  errors: [] as Array<RedirectImportResult['errors'][number]>,
                 }
                 data.forEach((cells, index) => {
                   const cell = (i: number | undefined) =>
                     i === undefined || i < 0 ? '' : (cells[i] ?? '').trim()
-                  const fail = (message: string) => result.errors.push({ row: index + 2, message })
+                  const refuse = (refusal: Refusal) =>
+                    result.errors.push({ row: index + 2, ...refusal })
+                  const fail = (message: string) => refuse({ message })
                   const rowLocale = cell(locale) || defaultLocale
                   const fromPath = localePath(rowLocale, cell(from), 'from')
-                  if ('error' in fromPath) return fail(fromPath.error)
+                  if ('message' in fromPath) return refuse(fromPath)
                   const toPath = localePath(rowLocale, cell(to), 'to')
-                  if ('error' in toPath) return fail(toPath.error)
+                  if ('message' in toPath) return refuse(toPath)
                   const rawStatus = cell(status) || '301'
                   if (rawStatus !== '301' && rawStatus !== '302')
                     return fail(`The status "${rawStatus.slice(0, 20)}" must be 301 or 302.`)

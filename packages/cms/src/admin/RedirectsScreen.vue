@@ -7,7 +7,8 @@ import FieldSelect from '@opulonjs/ui/components/Field/Select'
 import FieldText from '@opulonjs/ui/components/Field/Text'
 import PageHeader from '@opulonjs/ui/components/PageHeader'
 import { computed, ref, shallowRef, useId } from 'vue'
-import type { Redirect, RedirectImportResult, RedirectInput } from '../api.ts'
+import { CmsInvalid, type Redirect, type RedirectImportResult, type RedirectInput } from '../api.ts'
+import { maxPathLength } from '../document-rules.ts'
 import { failureMessage, useRedirects } from './use-cms.ts'
 
 interface RedirectForm {
@@ -58,6 +59,9 @@ const statuses = computed(() => [
   { label: t('cms.redirects.temporary'), value: 302 },
 ])
 
+const refusal = (reason: string | undefined, message: string) =>
+  reason === 'not_a_path' ? t('cms.redirects.notAPath', { max: maxPathLength }) : message
+
 function show(form: RedirectForm | undefined) {
   status.value = undefined
   editing.value = form
@@ -83,7 +87,13 @@ async function run(action: () => Promise<unknown>, done: string) {
     status.value = { kind: 'ok', message: done }
     table.value?.refresh()
   } catch (error) {
-    status.value = { kind: 'error', message: failureMessage(error, t('cms.errors.failed')) }
+    status.value = {
+      kind: 'error',
+      message: refusal(
+        error instanceof CmsInvalid ? error.reason : undefined,
+        failureMessage(error, t('cms.errors.failed')),
+      ),
+    }
   } finally {
     pending.value = false
   }
@@ -161,7 +171,12 @@ async function importFile(event: Event) {
       </p>
       <ul v-if="imported.errors.length > 0" class="mt-2 list-disc ps-5 text-error">
         <li v-for="error in imported.errors" :key="error.row">
-          {{ t('cms.redirects.row', { row: error.row, message: error.message }) }}
+          {{
+            t('cms.redirects.row', {
+              row: error.row,
+              message: refusal(error.reason, error.message),
+            })
+          }}
         </li>
       </ul>
     </div>
@@ -206,7 +221,7 @@ async function importFile(event: Event) {
             :help="t('cms.redirects.pathHelp')"
             :disabled="pending"
             required
-            :maxlength="1024"
+            :maxlength="maxPathLength"
           />
           <FieldText
             v-model="editing.input.to"
@@ -215,7 +230,7 @@ async function importFile(event: Event) {
             :help="t('cms.redirects.targetHelp')"
             :disabled="pending"
             required
-            :maxlength="1024"
+            :maxlength="maxPathLength"
           />
           <FieldSelect
             v-model="editing.input.status"

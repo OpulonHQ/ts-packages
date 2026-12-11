@@ -289,10 +289,12 @@ export const MenuPreview = Schema.Struct({
 })
 export type MenuPreview = typeof MenuPreview.Type
 
-/** The document failed validation against the definitions; `message` is for the editor. */
+/** The document failed validation against the definitions; `message` is for the editor, in
+ *  English. `reason` is set when a redirect's `from` or `to` is not a path, so a client can show
+ *  its own text. */
 export class CmsInvalid extends Schema.TaggedError<CmsInvalid>()(
   'CmsInvalid',
-  { message: Schema.String },
+  { message: Schema.String, reason: Schema.optionalKey(Schema.Literal('not_a_path')) },
   { httpApiStatus: 400 },
 ) {}
 
@@ -347,11 +349,18 @@ export type Redirect = typeof Redirect.Type
 /** Upper bounds of a CSV import: characters of the file and data rows. */
 export const redirectImportLimits = { maxChars: 1_000_000, maxRows: 5000 } as const
 
-/** What a CSV import did. `row` counts the header as row 1, like a spreadsheet. */
+/** What a CSV import did. `row` counts the header as row 1, like a spreadsheet; `reason` is
+ *  that of `CmsInvalid`. */
 export const RedirectImportResult = Schema.Struct({
   created: Schema.Number,
   skipped: Schema.Number,
-  errors: Schema.Array(Schema.Struct({ row: Schema.Number, message: Schema.String })),
+  errors: Schema.Array(
+    Schema.Struct({
+      row: Schema.Number,
+      message: Schema.String,
+      reason: Schema.optionalKey(Schema.Literal('not_a_path')),
+    }),
+  ),
 })
 export type RedirectImportResult = typeof RedirectImportResult.Type
 

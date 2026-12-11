@@ -110,6 +110,8 @@ export default {
     to: 'Al percorso',
     pathHelp: 'Senza il prefisso della lingua, ad es. /vecchia-pagina.',
     targetHelp: 'Un percorso, facoltativamente con parametri, ad es. /prenota?tema=cittadinanza.',
+    notAPath:
+      'Non è un percorso: deve iniziare con "/", non contenere spazi, "#" o "\\" e avere al massimo {max} caratteri. Solo la destinazione può avere parametri: "?" e almeno un carattere dopo il percorso.',
     status: 'Tipo',
     locale: 'Lingua',
     permanent: '301 permanente',
