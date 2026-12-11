@@ -29,12 +29,6 @@ export const adminLink = (route: 'accept-invitation' | 'reset-password', token: 
     (baseUrl) => `${new URL(baseUrl).origin}/admin/${route}#token=${encodeURIComponent(token)}`,
   )
 
-/**
- * Creates an invitation for `email` (lowercase) with the given roles, replacing that address's
- * pending invitation, and records `action` (`users.invited` unless given). Run it in the caller's
- * transaction, after `lockAccessWrites` and the caller's checks.
- * Returns the one-time token; only its hash is stored.
- */
 export const createInvitation = Effect.fn('Users.createInvitation')(function* (o: {
   readonly email: string
   readonly roleIds: ReadonlyArray<string>
