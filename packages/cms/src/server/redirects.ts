@@ -48,19 +48,37 @@ export const canonicalPath = (path: string) => {
  * trimmed, percent-escapes decoded once (`/caf%C3%A9` is `/café`, as `resolve` decodes request
  * paths), then canonical (`/a//b/../c/` is `/a/c`). Undefined when it is not a path.
  */
-export const redirectPath = (raw: string) => {
+export const redirectPath = (raw: string) => decodedPath(raw.trim())
+
+const decodedPath = (raw: string) => {
   let decoded: string
   try {
-    decoded = decodeURIComponent(raw.trim())
+    decoded = decodeURIComponent(raw)
   } catch {
     return undefined
   }
   return decoded.length > maxPathLength ? undefined : canonicalPath(decoded)
 }
 
+export const splitTarget = (to: string): { path: string; query: string | undefined } => {
+  const at = to.indexOf('?')
+  return at === -1
+    ? { path: to, query: undefined }
+    : { path: to.slice(0, at), query: to.slice(at + 1) }
+}
+
+export const withQuery = (path: string, query: string | undefined) =>
+  query === undefined ? path : `${path}?${query}`
+
+const badQuery = /^$|[\s#\\\p{Cc}]/u
+
+const withFallbackQuery = (target: string, fallback: string) =>
+  target.includes('?') ? target : withQuery(target, splitTarget(fallback).query)
+
 const notAPath = (raw: string) =>
-  `"${raw.slice(0, 200)}" is not a path: it must start with "/" and have no spaces, "?", "#" ` +
-  `or "\\" (at most ${maxPathLength} characters).`
+  `"${raw.slice(0, 200)}" is not a path: it must start with "/" and have no spaces, "#" or "\\" ` +
+  `(at most ${maxPathLength} characters). Only a target may have a query: "?" and at least one ` +
+  `character after its path.`
 
 interface Rule {
   readonly id: string
@@ -117,7 +135,7 @@ const plan = (rows: ReadonlyArray<Rule>, published: ReadonlySet<string>) => {
     /** Adds or replaces (same id, same from) a redirect; checks everything before mutating. */
     put: (rule: Omit<Rule, 'createdAt' | 'updatedAt'>): CmsConflict | Rule => {
       const { locale, from, to } = rule
-      if (from === to)
+      if (from === splitTarget(to).path)
         return conflict('redirect_loop', `A redirect from "${from}" to itself would loop.`)
       if (published.has(key(locale, from)))
         return conflict('path_taken', `"${from}" is the path of a published page.`)
@@ -125,12 +143,14 @@ const plan = (rows: ReadonlyArray<Rule>, published: ReadonlySet<string>) => {
       if (existing && existing.id !== rule.id)
         return conflict('redirect_taken', `"${from}" already redirects to "${existing.to}".`)
       // `to` may itself be redirected (one hop at most, as the set is flat).
-      const target = rules.get(key(locale, to))?.to ?? to
-      if (target === from)
+      const next = rules.get(key(locale, splitTarget(to).path))?.to
+      const target = next === undefined ? to : withFallbackQuery(next, to)
+      if (splitTarget(target).path === from)
         return conflict('redirect_loop', `"${from}" → "${to}" would loop back to "${from}".`)
       // ponytail: linear scan per write; index rules by target if imports grow past ~10k.
       for (const [k, r] of rules)
-        if (r.locale === locale && r.to === from) rules.set(k, { ...r, to: target, updatedAt: now })
+        if (r.locale === locale && splitTarget(r.to).path === from)
+          rules.set(k, { ...r, to: withFallbackQuery(target, r.to), updatedAt: now })
       const written: Rule = {
         ...rule,
         to: target,
@@ -260,10 +280,19 @@ export class Redirects extends Context.Service<
         raw: string,
         side: 'from' | 'to',
       ): { path: string } | { error: string } => {
-        const path = redirectPath(raw)
-        if (path === undefined) return { error: notAPath(raw) }
+        const written =
+          side === 'to' ? splitTarget(raw.trim()) : { path: raw.trim(), query: undefined }
+        const { query } = written
+        const path = decodedPath(written.path)
+        if (
+          path === undefined ||
+          (query !== undefined && badQuery.test(query)) ||
+          withQuery(path, query).length > maxPathLength
+        )
+          return { error: notAPath(raw) }
         const first = path.split('/')[1]!
-        if (locale !== defaultLocale || !locales.includes(first)) return { path }
+        if (locale !== defaultLocale || !locales.includes(first))
+          return { path: withQuery(path, query) }
         if (first === defaultLocale) {
           // Dropped once only: what remains under a locale prefix (`/en/en/x`, `/en/it/x`)
           // resolves elsewhere and could loop back.
@@ -271,10 +300,10 @@ export class Redirects extends Context.Service<
           const next = rest.split('/')[1]!
           return locales.includes(next)
             ? { error: `"${path}" has another locale prefix after "/${first}".` }
-            : { path: rest }
+            : { path: withQuery(rest, query) }
         }
         return side === 'to'
-          ? { path }
+          ? { path: withQuery(path, query) }
           : { error: `"${path}" starts with "/${first}", the prefix of ${first} pages.` }
       }
 

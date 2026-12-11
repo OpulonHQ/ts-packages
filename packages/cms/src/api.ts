@@ -324,7 +324,8 @@ export type RedirectStatus = typeof RedirectStatus.Type
 
 /** A redirect as an editor writes it. Paths are locale-relative URL paths (`/old`), stored
  *  decoded and canonical: percent-escapes decoded, dot segments resolved, repeated and trailing
- *  slashes dropped. */
+ *  slashes dropped. `to` may end with a query (`/booking?topic=visa`), stored as written and
+ *  answered unchanged; `from` is a path only. */
 export const RedirectInput = Schema.Struct({
   locale: Schema.String,
   from: Schema.String,
@@ -822,7 +823,8 @@ export const ResolvedItem = Schema.Struct({
 })
 export type ResolvedItem = typeof ResolvedItem.Type
 
-/** The host answers with `status` and a Location of `to` (a public path). */
+/** The host answers with `status` and a Location of `to` (a public path, with the query the
+ *  redirect's target has, if any). */
 export const ResolvedRedirect = Schema.Struct({
   kind: Schema.Literal('redirect'),
   locale: Schema.String,
