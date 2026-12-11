@@ -7,6 +7,7 @@ import {
   UButton,
   UCheckbox,
   UForm,
+  UInput,
   USlideover,
 } from '@opulonjs/ui'
 import DataTable from '@opulonjs/ui/components/DataTable'
@@ -31,7 +32,7 @@ const list = shallowRef<{
 }>()
 const blank = (): InviteForm => ({ email: null, roleIds: [] })
 const invite = ref<InviteForm>()
-const notice = ref<{ error: boolean; text: string }>()
+const notice = ref<{ error: boolean; text: string; link?: string }>()
 const busy = ref(false)
 const formId = useId()
 
@@ -94,16 +95,18 @@ const columns = computed(() => [
 ])
 
 const invitations = shallowRef<ReadonlyArray<InvitationInfo>>([])
+const reloadFailed = ref(false)
 let latestInvitations = 0
 const loadInvitations = () => {
   const ticket = ++latestInvitations
   return users((client) => client.invitations()).then(
     (result) => {
-      if (ticket === latestInvitations) invitations.value = result.invitations
+      if (ticket !== latestInvitations) return
+      invitations.value = result.invitations
+      reloadFailed.value = false
     },
     () => {
-      if (ticket === latestInvitations)
-        notice.value = { error: true, text: t('users.errors.failed') }
+      if (ticket === latestInvitations) reloadFailed.value = true
     },
   )
 }
@@ -126,18 +129,36 @@ const invitationColumns = computed(() => [
   { key: 'id', label: t('users.invitations.columns.actions'), nowrap: true },
 ])
 
-async function changeInvitation(invitation: InvitationInfo, action: 'resend' | 'revoke') {
+async function copied(link: string) {
+  try {
+    await navigator.clipboard.writeText(link)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function changeInvitation(invitation: InvitationInfo, action: 'resend' | 'link' | 'revoke') {
   busy.value = true
   notice.value = undefined
   const params = { id: invitation.id }
-  try {
-    if (action === 'resend') await users((c) => c.resendInvitation({ params }))
-    else await users((c) => c.revokeInvitation({ params }))
-    notice.value = {
+  const done = (key: string, link?: string) =>
+    (notice.value = {
       error: false,
-      text: t(action === 'resend' ? 'users.invitations.resent' : 'users.invitations.revoked', {
-        email: invitation.email,
-      }),
+      text: t(`users.invitations.${key}`, { email: invitation.email }),
+      ...(link === undefined ? {} : { link }),
+    })
+  try {
+    if (action === 'resend') {
+      await users((c) => c.resendInvitation({ params }))
+      done('resent')
+    } else if (action === 'link') {
+      const { link } = await users((c) => c.invitationLink({ params }))
+      if (await copied(link)) done('linkCopied')
+      else done('linkManual', link)
+    } else {
+      await users((c) => c.revokeInvitation({ params }))
+      done('revoked')
     }
   } catch (error) {
     notice.value = {
@@ -192,7 +213,7 @@ async function send() {
         <UButton
           icon="i-lucide-user-plus"
           :label="t('users.invite.open')"
-          :disabled="!list"
+          :disabled="!list || busy"
           @click="startInvite"
         />
       </template>
@@ -204,6 +225,16 @@ async function send() {
       class="text-sm"
     >
       {{ notice.text }}
+    </p>
+    <UInput
+      v-if="notice?.link && !invite"
+      :model-value="notice.link"
+      :aria-label="t('users.invitations.link')"
+      readonly
+      class="w-full"
+    />
+    <p v-if="reloadFailed && !invite" role="alert" class="text-sm text-error">
+      {{ t('users.errors.failed') }}
     </p>
     <DataTable
       :load="load"
@@ -239,6 +270,13 @@ async function send() {
             :label="t('users.invitations.resend')"
             :disabled="busy"
             @click="changeInvitation(row.original, 'resend')"
+          />
+          <UButton
+            size="xs"
+            variant="soft"
+            :label="t('users.invitations.copyLink')"
+            :disabled="busy"
+            @click="changeInvitation(row.original, 'link')"
           />
           <UButton
             size="xs"

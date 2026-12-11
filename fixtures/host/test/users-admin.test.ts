@@ -13,9 +13,9 @@ const db = useTestDatabase()
 const host = lifetime.track(makeHost(() => db.url, { buildId: 'b1' }))
 
 let unmountPrevious = () => {}
-function mountAdmin(path: string, jar = { cookie: '' }) {
+function mountAdmin(path: string, jar = { cookie: '' }, fetch = host.browserFetch(jar)) {
   unmountPrevious()
-  const text = lifetime.mount(path, { buildId: 'b1', fetch: host.browserFetch(jar) })
+  const text = lifetime.mount(path, { buildId: 'b1', fetch })
   unmountPrevious = text.unmount
   return { jar, text }
 }
@@ -265,6 +265,130 @@ test('the users screen lists open invitations, sends one again and revokes it', 
   await expect.poll(admin.text).toContain(`The invitation to ${email} is revoked.`)
   await expect.poll(() => row(email)).toBeUndefined()
   expect(await inspect(second)).toBe(400)
+})
+
+async function openInvitation(wrap = (send: typeof fetch) => send) {
+  const owner = await seedUser(db.url, { superAdmin: true })
+  const jar = { cookie: await host.signIn(owner.email, owner.password) }
+  const email = `link-${owner.id.slice(0, 8)}@example.test`
+  await host.request('POST', '/users/invitations', {
+    cookie: jar.cookie,
+    body: { email, roleIds: [] },
+  })
+  const admin = mountAdmin('/admin/users', jar, wrap(host.browserFetch(jar)))
+  await expect.poll(() => row(email)).toBeDefined()
+  return { admin, email, sent: host.mailer.sent.length }
+}
+const inspectLink = async (link: string) =>
+  (
+    await host.request('POST', '/users/invitations/inspect', {
+      body: { token: decodeURIComponent(link.split('#token=')[1]!) },
+    })
+  ).status
+
+test('the users screen copies an invitation link to the clipboard without sending an email', async () => {
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+  onTestFinished(() => writeText.mockRestore())
+  const { admin, email, sent } = await openInvitation()
+
+  button('Copy link', row(email))!.click()
+  await expect
+    .poll(admin.text)
+    .toContain(`A new link for ${email} is on the clipboard. No email was sent`)
+  expect(writeText).toHaveBeenCalledTimes(1)
+  const link = writeText.mock.calls[0]![0]
+  expect(link).toContain('/admin/accept-invitation#token=')
+  expect(await inspectLink(link)).toBe(200)
+  expect(host.mailer.sent).toHaveLength(sent)
+  expect(document.querySelector('input[aria-label="Invitation link"]')).toBeNull()
+})
+
+test('the users screen shows a copied invitation link once when the clipboard refuses it', async () => {
+  const writeText = vi
+    .spyOn(navigator.clipboard, 'writeText')
+    .mockRejectedValue(new Error('denied'))
+  onTestFinished(() => writeText.mockRestore())
+  const { admin, email } = await openInvitation()
+  const shown = () =>
+    document.querySelector<HTMLInputElement>('input[aria-label="Invitation link"]')
+
+  button('Copy link', row(email))!.click()
+  await expect.poll(admin.text).toContain(`A new link for ${email} is ready below.`)
+  expect(shown()!.readOnly).toBe(true)
+  expect(await inspectLink(shown()!.value)).toBe(200)
+
+  await expect.poll(() => button('Revoke', row(email))?.disabled).toBe(false)
+  button('Revoke', row(email))!.click()
+  await expect.poll(admin.text).toContain(`The invitation to ${email} is revoked.`)
+  expect(shown()).toBeNull()
+})
+
+function reloadFailsAfter(action: string) {
+  const state = { refused: false }
+  let acted = false
+  const wrap =
+    (send: typeof fetch): typeof fetch =>
+    async (input, init) => {
+      const request = new Request(input, init)
+      if (acted && request.method === 'GET' && request.url.endsWith('/users/invitations')) {
+        state.refused = true
+        return new Response(null, { status: 503 })
+      }
+      const response = await send(request)
+      if (request.url.endsWith(action)) acted = true
+      return response
+    }
+  return { state, wrap }
+}
+
+test('the users screen keeps the copy result and says so when the list cannot be reloaded', async () => {
+  const writeText = vi
+    .spyOn(navigator.clipboard, 'writeText')
+    .mockRejectedValue(new Error('denied'))
+  onTestFinished(() => writeText.mockRestore())
+  const { state, wrap } = reloadFailsAfter('/link')
+  const { admin, email } = await openInvitation(wrap)
+
+  button('Copy link', row(email))!.click()
+  await expect
+    .poll(() => state.refused && button('Copy link', row(email))?.disabled === false)
+    .toBe(true)
+  expect(admin.text()).toContain(`A new link for ${email} is ready below.`)
+  expect(admin.text()).toContain('Something went wrong. Try again.')
+  const shown = document.querySelector<HTMLInputElement>('input[aria-label="Invitation link"]')
+  expect(await inspectLink(shown!.value)).toBe(200)
+})
+
+test('the users screen shows a failed list reload next to the result of sending again', async () => {
+  const { state, wrap } = reloadFailsAfter('/resend')
+  const { admin, email } = await openInvitation(wrap)
+
+  button('Send again', row(email))!.click()
+  await expect
+    .poll(() => state.refused && button('Send again', row(email))?.disabled === false)
+    .toBe(true)
+  expect(admin.text()).toContain(`A new invitation to ${email} is on its way.`)
+  expect(admin.text()).toContain('Something went wrong. Try again.')
+})
+
+test('the users screen keeps Invite closed while an invitation action is pending', async () => {
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+  onTestFinished(() => writeText.mockRestore())
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  onTestFinished(() => release())
+  const { admin, email } = await openInvitation((send) => async (input, init) => {
+    const request = new Request(input, init)
+    if (request.url.endsWith('/link')) await held
+    return send(request)
+  })
+  await expect.poll(() => button('Invite')?.disabled).toBe(false)
+
+  button('Copy link', row(email))!.click()
+  await expect.poll(() => button('Invite')?.disabled).toBe(true)
+  release()
+  await expect.poll(admin.text).toContain(`A new link for ${email} is on the clipboard.`)
+  await expect.poll(() => button('Invite')?.disabled).toBe(false)
 })
 
 test('the role editor deletes a role nobody holds and says why a held role stays', async () => {

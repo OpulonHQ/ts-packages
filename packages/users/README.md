@@ -104,19 +104,22 @@ createAdmin({
 
 ## Manage staff
 
-| Action                       | Endpoint under `<apiPrefix>/users` | Needs                | Audit event                |
-| ---------------------------- | ---------------------------------- | -------------------- | -------------------------- |
-| Edit a user's name and email | `PUT /users/:id`                   | `users.manage`       | `users.updated`            |
-| List open invitations        | `GET /invitations`                 | `users.manage`       |                            |
-| Send an invitation again     | `POST /invitations/:id/resend`     | `users.manage`       | `users.invited`            |
-| Revoke an invitation         | `DELETE /invitations/:id`          | `users.manage`       | `users.invitation_revoked` |
-| Delete a role                | `DELETE /roles/:id`                | `users.roles.manage` | `users.role_deleted`       |
-| Change the own password      | `PUT /password`                    | a session            | `users.password_changed`   |
+| Action                       | Endpoint under `<apiPrefix>/users` | Needs                | Audit event                    |
+| ---------------------------- | ---------------------------------- | -------------------- | ------------------------------ |
+| Edit a user's name and email | `PUT /users/:id`                   | `users.manage`       | `users.updated`                |
+| List open invitations        | `GET /invitations`                 | `users.manage`       |                                |
+| Send an invitation again     | `POST /invitations/:id/resend`     | `users.manage`       | `users.invited`                |
+| Copy an invitation's link    | `POST /invitations/:id/link`       | `users.manage`       | `users.invitation_link_copied` |
+| Revoke an invitation         | `DELETE /invitations/:id`          | `users.manage`       | `users.invitation_revoked`     |
+| Delete a role                | `DELETE /roles/:id`                | `users.roles.manage` | `users.role_deleted`           |
+| Change the own password      | `PUT /password`                    | a session            | `users.password_changed`       |
 
 A changed email must be free (409 otherwise) and one sign-in accepts (400 otherwise). It ends that
 user's sessions and cancels the password reset links already sent to the old address; the old
 address gets no notice. An invitation sent
-again keeps its roles and gets a new link; the old link stops working. A manager cannot send again
+again keeps its roles and gets a new link; the old link stops working. Copying a link does the same
+without an email: `{ "id": "...", "link": "..." }` carries the new link once, to hand over by
+another channel, and the list never shows it. A manager cannot send again, copy the link of
 or revoke an invitation that grants a role they may not grant. A role is deleted only when no
 user holds it, deactivated users included (409 otherwise); Super admin is never deleted.
 

@@ -29,16 +29,11 @@ export const adminLink = (route: 'accept-invitation' | 'reset-password', token: 
     (baseUrl) => `${new URL(baseUrl).origin}/admin/${route}#token=${encodeURIComponent(token)}`,
   )
 
-/**
- * Creates an invitation for `email` (lowercase) with the given roles, replacing that address's
- * pending invitation, and records `users.invited`. Run it in the caller's transaction, after
- * `lockAccessWrites` and the caller's checks.
- * Returns the one-time token; only its hash is stored.
- */
 export const createInvitation = Effect.fn('Users.createInvitation')(function* (o: {
   readonly email: string
   readonly roleIds: ReadonlyArray<string>
   readonly invitedBy: string | null
+  readonly action?: 'users.invited' | 'users.invitation_link_copied'
 }) {
   const sql = yield* SqlClient
   const token = base64Url(crypto.getRandomValues(new Uint8Array(32)))
@@ -50,7 +45,7 @@ export const createInvitation = Effect.fn('Users.createInvitation')(function* (o
       ${yield* hashToken(token)}, ${o.invitedBy},
       now() + make_interval(days => ${invitationDays}))`
   yield* Audit.record({
-    action: 'users.invited',
+    action: o.action ?? 'users.invited',
     subject: { type: 'invitation', id, label: o.email },
     context: { roleIds: o.roleIds },
   })
