@@ -269,6 +269,10 @@ test('a redirect target may carry a query string, stored as written after its pa
   })
   expect(edited.body).toMatchObject({ to: '/booking?next=/a?b', status: 302 })
 
+  expect((await create({ from: '/spaced', to: '/booking ?topic=a' })).body).toMatchObject({
+    to: '/booking?topic=a',
+  })
+
   const fits = `/fits?${'x'.repeat(1024 - '/fits?'.length)}`
   expect((await create({ from: '/long', to: fits })).body).toMatchObject({ to: fits })
 
@@ -286,6 +290,7 @@ test('a redirect target may carry a query string, stored as written after its pa
     'en /book -> /booking?next=/a?b 302',
     'en /csv -> /booking?topic=citizenship&step=consultant 301',
     `en /long -> ${fits} 301`,
+    'en /spaced -> /booking?topic=a 301',
   ])
 })
 
@@ -295,7 +300,6 @@ test('a target with an empty or malformed query, a fragment or too many characte
     '/a?x=1#top',
     '/a#top',
     '/a?x y',
-    '/a ?x=1',
     '/a?x\\y',
     '/a?x\ny',
     '/a%3Fb',

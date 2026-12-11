@@ -48,12 +48,10 @@ export const canonicalPath = (path: string) => {
  * trimmed, percent-escapes decoded once (`/caf%C3%A9` is `/café`, as `resolve` decodes request
  * paths), then canonical (`/a//b/../c/` is `/a/c`). Undefined when it is not a path.
  */
-export const redirectPath = (raw: string) => decodedPath(raw.trim())
-
-const decodedPath = (raw: string) => {
+export const redirectPath = (raw: string) => {
   let decoded: string
   try {
-    decoded = decodeURIComponent(raw)
+    decoded = decodeURIComponent(raw.trim())
   } catch {
     return undefined
   }
@@ -283,7 +281,7 @@ export class Redirects extends Context.Service<
         const written =
           side === 'to' ? splitTarget(raw.trim()) : { path: raw.trim(), query: undefined }
         const { query } = written
-        const path = decodedPath(written.path)
+        const path = redirectPath(written.path)
         if (
           path === undefined ||
           (query !== undefined && badQuery.test(query)) ||
