@@ -1,5 +1,11 @@
 # @opulonjs/ui
 
+## 0.8.0
+
+### Patch Changes
+
+- 0abc228: The rich text editor's toolbar stays in view while a long text scrolls, and wraps instead of running off a narrow column. On the cms page editor, the inputs column next to the preview can be dragged wider; the width is remembered in the browser.
+
 ## 0.7.0
 
 ### Minor Changes

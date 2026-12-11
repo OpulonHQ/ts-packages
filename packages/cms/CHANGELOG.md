@@ -1,5 +1,20 @@
 # @opulonjs/cms
 
+## 0.8.0
+
+### Minor Changes
+
+- 3567e49: A redirect target can carry a query string: `/book` → `/booking?topic=citizenship&step=consultant`, in the admin Redirects screen, the CSV import and the redirects API. `from` stays an exact path. The query is stored as written (no decoding or re-encoding) after the canonical path, in the same column, so there is no migration; it must not be empty or hold whitespace, a control character, `#` or `\`, and path plus query stay within 1,024 characters. A fragment is still refused. Loops and chains compare the path only: `/a` → `/a?x=1` is a loop, and a chain keeps the query of its end, or the earlier one when the end has none (`/a` → `/b?x=1` with `/b` → `/c` is `/a` → `/c?x=1`). A write that would leave any redirect of a chain with a target longer than 1,024 characters is refused with the new `CmsConflict` reason `redirect_too_long`, naming that redirect's `from`: creating or editing a redirect, a CSV row (a row error), and publishing a page whose path change would do it (nothing is published). A redirect to a page keeps its query when the page's path changes. A `from` or `to` that is not a path is refused with `reason: 'not_a_path'` and `value` (what was written, at most 200 characters) on `CmsInvalid` and on the CSV import's row errors, next to the English `message`; the Redirects screen shows that refusal, with the value, in the admin's language (`cms.redirects.notAPath`, in en, it and sk). The Read API's `resolve` answers `to` with the locale prefix on the path and the query unchanged. The visitor's own query is not merged in: a host that wants to pass it on merges it with the target's when it sends the redirect.
+
+### Patch Changes
+
+- 0abc228: The rich text editor's toolbar stays in view while a long text scrolls, and wraps instead of running off a narrow column. On the cms page editor, the inputs column next to the preview can be dragged wider; the width is remembered in the browser.
+- Updated dependencies [0abc228]
+  - @opulonjs/ui@0.8.0
+  - @opulonjs/admin@0.8.0
+  - @opulonjs/media@0.8.0
+  - @opulonjs/core@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes
