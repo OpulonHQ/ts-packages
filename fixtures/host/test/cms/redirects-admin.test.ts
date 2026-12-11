@@ -94,6 +94,31 @@ test('a CSV import reports what it did, row by row', async () => {
   await expect.poll(() => row('/wp/about')).toBeDefined()
 })
 
+test('the target field takes a query string, in the form and in a CSV import', async () => {
+  const text = mountAdmin('/admin/cms/redirects')
+  await expect.poll(() => button('Nové presmerovanie')).toBeDefined()
+  button('Nové presmerovanie')!.click()
+  await expect.poll(() => document.querySelector('[name="from"]')).toBeTruthy()
+  expect(text()).toContain('Cesta, voliteľne s parametrami, napr. /rezervacia?tema=obcianstvo.')
+  type('from', '/book')
+  type('to', '/booking?topic=citizenship&step=consultant')
+  button('Uložiť')!.click()
+  await expect.poll(text).toContain('Presmerovanie uložené.')
+  await expect.poll(() => row('/book')?.textContent).toContain('/booking?topic=citizenship')
+
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+  const csv = new File(['from,to\n/csv,/booking?step=consultant\n'], 'redirects.csv', {
+    type: 'text/csv',
+  })
+  Object.defineProperty(input, 'files', { value: [csv], configurable: true })
+  input.dispatchEvent(new Event('change'))
+  await expect.poll(text).toContain('Import dokončený: vytvorené 1, preskočené 0, s chybou 0.')
+  expect((await stored()).map((r) => `${r.from} -> ${r.to}`).sort()).toEqual([
+    '/book -> /booking?topic=citizenship&step=consultant',
+    '/csv -> /booking?step=consultant',
+  ])
+})
+
 const discardDialog = () =>
   [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((d) =>
     d.textContent?.includes('Zahodiť neuložené zmeny?'),

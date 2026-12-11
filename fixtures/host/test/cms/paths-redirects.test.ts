@@ -255,3 +255,102 @@ test('a path still under a locale prefix after the default prefix is dropped is 
   })
   expect(await rules()).toEqual([])
 })
+
+test('a redirect target may carry a query string, stored as written after its path', async () => {
+  const made = await create({
+    from: '/book',
+    to: '  /caf%C3%A9//x/?topic=a%20b&step=consultant ',
+  })
+  expect(made.status).toBe(200)
+  expect(made.body.to).toBe('/café/x?topic=a%20b&step=consultant')
+
+  const edited = await host.call<Redirect>('PUT', `/redirects/${made.body.id}`, {
+    body: { locale: 'en', from: '/book', to: '/en/booking?next=/a?b', status: 302 },
+  })
+  expect(edited.body).toMatchObject({ to: '/booking?next=/a?b', status: 302 })
+
+  const fits = `/fits?${'x'.repeat(1024 - '/fits?'.length)}`
+  expect((await create({ from: '/long', to: fits })).body).toMatchObject({ to: fits })
+
+  const imported = await importCsv(
+    ['from,to', '/csv,/booking?topic=citizenship&step=consultant', '/csv-bad,/booking?'].join(
+      '\r\n',
+    ),
+  )
+  expect(imported.body).toEqual({
+    created: 1,
+    skipped: 0,
+    errors: [{ row: 3, message: expect.stringContaining('query') }],
+  })
+  expect(await rules()).toEqual([
+    'en /book -> /booking?next=/a?b 302',
+    'en /csv -> /booking?topic=citizenship&step=consultant 301',
+    `en /long -> ${fits} 301`,
+  ])
+})
+
+test('a target with an empty or malformed query, a fragment or too many characters is refused', async () => {
+  for (const to of [
+    '/a?',
+    '/a?x=1#top',
+    '/a#top',
+    '/a?x y',
+    '/a ?x=1',
+    '/a?x\\y',
+    '/a?x\ny',
+    '/a%3Fb',
+    '/a%3Fb?x=1',
+    `/fits?${'x'.repeat(1025 - '/fits?'.length)}`,
+  ]) {
+    const refused = await create({ from: '/refused', to })
+    expect(refused.status, to).toBe(400)
+    expect(refused.body, to).toMatchObject({ message: expect.stringContaining('query') })
+  }
+  expect((await create({ from: '/x?y=1', to: '/z?y=1' })).status).toBe(400)
+  expect(await rules()).toEqual([])
+})
+
+test('loops and chains compare the path of a target; a chain keeps the query of its end', async () => {
+  expect((await create({ from: '/self', to: '/self?x=1' })).body).toMatchObject({
+    reason: 'redirect_loop',
+  })
+
+  await create({ from: '/b', to: '/c' })
+  await create({ from: '/a', to: '/b?x=1' })
+  await create({ from: '/e', to: '/f?y=2' })
+  await create({ from: '/d', to: '/e?x=1' })
+  await create({ from: '/g', to: '/h?x=1' })
+  await create({ from: '/h', to: '/i' })
+  await create({ from: '/j', to: '/k?x=1' })
+  await create({ from: '/k', to: '/l?y=2' })
+  expect(await rules()).toEqual([
+    'en /a -> /c?x=1 301',
+    'en /b -> /c 301',
+    'en /d -> /f?y=2 301',
+    'en /e -> /f?y=2 301',
+    'en /g -> /i?x=1 301',
+    'en /h -> /i 301',
+    'en /j -> /l?y=2 301',
+    'en /k -> /l?y=2 301',
+  ])
+
+  expect((await create({ from: '/c', to: '/a?z=3' })).body).toMatchObject({
+    reason: 'redirect_loop',
+  })
+  expect((await create({ from: '/i', to: '/g?z=3' })).body).toMatchObject({
+    reason: 'redirect_loop',
+  })
+})
+
+test('a redirect to a page keeps its query when the page moves', async () => {
+  const created = (await host.create(page({ en: '/offer' }))).body
+  await host.publish(created.id)
+  await create({ from: '/promo', to: '/offer?utm_source=flyer' })
+
+  await host.save(created.id, page({ en: '/deal' }))
+  await host.publish(created.id)
+  expect(await rules()).toEqual([
+    'en /offer -> /deal 301 auto',
+    'en /promo -> /deal?utm_source=flyer 301',
+  ])
+})
