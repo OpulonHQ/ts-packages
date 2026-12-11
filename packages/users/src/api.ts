@@ -20,6 +20,7 @@ export const usersAuditActions = [
   { key: 'users.password_confirmation_failed', subject: 'user' },
   { key: 'users.invited', subject: 'invitation' },
   { key: 'users.invitation_revoked', subject: 'invitation' },
+  { key: 'users.invitation_link_copied', subject: 'invitation' },
   { key: 'users.invitation_accepted', subject: 'user' },
   { key: 'users.imported', subject: 'user' },
   { key: 'users.password_reset_requested', subject: 'user' },
@@ -245,6 +246,13 @@ export const UsersGroup = HttpApiGroup.make('users')
     HttpApiEndpoint.post('resendInvitation', '/invitations/:id/resend', {
       params: { id: Schema.String },
       success: Schema.Struct({ id: Schema.String }),
+      error: [NotFound, Conflict, Forbidden, Refused],
+    }).annotate(Policy, 'users.manage'),
+  )
+  .add(
+    HttpApiEndpoint.post('invitationLink', '/invitations/:id/link', {
+      params: { id: Schema.String },
+      success: Schema.Struct({ id: Schema.String, link: Schema.String }),
       error: [NotFound, Conflict, Forbidden, Refused],
     }).annotate(Policy, 'users.manage'),
   )

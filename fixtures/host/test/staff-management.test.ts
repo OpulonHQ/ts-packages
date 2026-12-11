@@ -1,6 +1,14 @@
 import { expect, test } from 'vitest'
 import { useTestDatabase } from '../../../test/postgres/index.ts'
-import { makeHost, randomIp, seedRole, seedUser, sqlQuery, tokenFrom } from './support/users.ts'
+import {
+  makeHost,
+  origin,
+  randomIp,
+  seedRole,
+  seedUser,
+  sqlQuery,
+  tokenFrom,
+} from './support/users.ts'
 
 const db = useTestDatabase()
 const host = makeHost(() => db.url)
@@ -243,6 +251,7 @@ test('invitations are managed with users.manage, within the manager own permissi
     ['GET', '/users/invitations'],
     ['DELETE', `/users/invitations/${id}`],
     ['POST', `/users/invitations/${id}/resend`],
+    ['POST', `/users/invitations/${id}/link`],
   ] as const)
     expect((await host.request(method, path, { cookie: reader.cookie })).status).toBe(403)
 
@@ -253,7 +262,73 @@ test('invitations are managed with users.manage, within the manager own permissi
   expect(
     await host.request('POST', `/users/invitations/${id}/resend`, { cookie: manager.cookie }),
   ).toMatchObject(refused('escalation'))
+  expect(
+    await host.request('POST', `/users/invitations/${id}/link`, { cookie: manager.cookie }),
+  ).toMatchObject(refused('escalation'))
   expect((await invitations(manager.cookie)).map((i) => i.email)).toContain(email)
+})
+
+const copyLink = (cookie: string, id: string) =>
+  host.request('POST', `/users/invitations/${id}/link`, { cookie })
+
+test('copying an invitation link issues a new link without an email and the old link stops working', async () => {
+  const owner = await signedIn({ superAdmin: true })
+  const role = await seedRole(db.url, ['demo.notes.view'])
+  const email = `copied-${owner.id.slice(0, 8)}@example.test`
+  const { id } = (await invite(owner.cookie, email, [role])).body as { id: string }
+  const first = tokenFrom(host.mailer.sent.at(-1)!.html)
+  expect(await inspect(first)).toBe(200)
+
+  const sent = host.mailer.sent.length
+  const copied = await copyLink(owner.cookie, id)
+  expect(copied.status).toBe(200)
+  const body = copied.body as { id: string; link: string }
+  expect(Object.keys(body).sort()).toEqual(['id', 'link'])
+  const prefix = `${origin}/admin/accept-invitation#token=`
+  expect(body.link.startsWith(prefix)).toBe(true)
+  const token = decodeURIComponent(body.link.slice(prefix.length))
+  expect(token).not.toBe(first)
+  expect(await inspect(token)).toBe(200)
+  expect(await inspect(first)).toBe(400)
+  expect(host.mailer.sent).toHaveLength(sent)
+
+  const listed = await host.request('GET', '/users/invitations', { cookie: owner.cookie })
+  expect(JSON.stringify(listed.body)).not.toContain(token)
+  const mine = (listed.body as { invitations: Invitation[] }).invitations.filter(
+    (i) => i.email === email,
+  )
+  expect(mine).toEqual([expect.objectContaining({ id: body.id, roleIds: [role] })])
+  expect(mine[0]).not.toHaveProperty('link')
+  expect(body.id).not.toBe(id)
+
+  expect((await events(owner.id)).map((e) => e.action)).toEqual([
+    'users.invited',
+    'users.invitation_link_copied',
+  ])
+  const [row] = await sqlQuery<{ row: string }>(
+    db.url,
+    `select row_to_json(e)::text as row from core.audit_event e
+     where action = 'users.invitation_link_copied' and actor_id = $1`,
+    [owner.id],
+  )
+  expect(row!.row).toContain(body.id)
+  expect(row!.row).not.toContain(token)
+  expect((await copyLink(owner.cookie, id)).status).toBe(404)
+})
+
+test('a link is copied only for an open invitation, by a signed-in manager', async () => {
+  const owner = await signedIn({ superAdmin: true })
+  const email = `accepted-${owner.id.slice(0, 8)}@example.test`
+  const { id } = (await invite(owner.cookie, email)).body as { id: string }
+  expect((await host.request('POST', `/users/invitations/${id}/link`)).status).toBe(401)
+  expect((await copyLink(owner.cookie, crypto.randomUUID())).status).toBe(404)
+
+  const token = tokenFrom(host.mailer.sent.at(-1)!.html)
+  const accepted = await host.request('POST', '/users/invitations/accept', {
+    body: { token, name: 'Accepted', password: 'invitee password 1' },
+  })
+  expect(accepted.status).toBe(204)
+  expect((await copyLink(owner.cookie, id)).status).toBe(404)
 })
 
 const deleteRole = (cookie: string, id: string) =>

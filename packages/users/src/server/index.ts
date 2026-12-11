@@ -146,6 +146,7 @@ export const users = () =>
               .handle('invitations', () => users.invitations())
               .handle('revokeInvitation', ({ params }) => users.revokeInvitation(params.id))
               .handle('resendInvitation', ({ params }) => users.resendInvitation(params.id))
+              .handle('invitationLink', ({ params }) => users.invitationLink(params.id))
               .handle('updateUser', ({ params, payload }) => manage.updateUser(params.id, payload))
               .handle('users', ({ query }) => manage.users(query))
               .handle('assignRoles', ({ params, payload }) =>

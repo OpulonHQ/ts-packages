@@ -165,6 +165,18 @@ export class Users extends Context.Service<
       NotFound | Conflict | Forbidden | Refused,
       CurrentUser
     >
+    /**
+     * Issues a new link for the address of an open invitation with its roles and returns it once,
+     * for handing over without email: nothing is emailed and the old link stops working. Needs
+     * `users.manage`.
+     */
+    readonly invitationLink: (
+      id: string,
+    ) => Effect.Effect<
+      { readonly id: string; readonly link: string },
+      NotFound | Conflict | Forbidden | Refused,
+      CurrentUser
+    >
   }
 >()('@opulonjs/users/Users') {
   static readonly layer = Layer.effect(
@@ -301,19 +313,30 @@ export class Users extends Context.Service<
         return { email: open.email, roles: yield* rolesById(open.roleIds) }
       })
 
+      const issueInvitation = Effect.fn('Users.issueInvitation')(function* (
+        self: Access,
+        catalog: ReadonlyArray<string>,
+        email: string,
+        roles: ReadonlyArray<GrantedRole>,
+        action?: 'users.invitation_link_copied',
+      ) {
+        yield* grantable(self, roles, catalog)
+        if (yield* userIdByEmail(email)) return yield* new Conflict()
+        return yield* createInvitation({
+          email,
+          roleIds: roles.map((role) => role.id),
+          invitedBy: self.user.id,
+          ...(action ? { action } : {}),
+        })
+      })
+
       const sendInvitation = Effect.fn('Users.sendInvitation')(function* (
         self: Access,
         catalog: ReadonlyArray<string>,
         email: string,
         roles: ReadonlyArray<GrantedRole>,
       ) {
-        yield* grantable(self, roles, catalog)
-        if (yield* userIdByEmail(email)) return yield* new Conflict()
-        const invitation = yield* createInvitation({
-          email,
-          roleIds: roles.map((role) => role.id),
-          invitedBy: self.user.id,
-        })
+        const invitation = yield* issueInvitation(self, catalog, email, roles)
         yield* mail.send(invitationEmail, {
           to: email,
           vars: { link: invitation.link },
@@ -541,6 +564,22 @@ export class Users extends Context.Service<
             Effect.flatMap(openInvitation(id), (open) =>
               sendInvitation(self, catalog, open.email, open.roles),
             ),
+          )
+        }),
+
+        invitationLink: Effect.fn('Users.invitationLink')(function* (id) {
+          return yield* asManager((self, catalog) =>
+            Effect.gen(function* () {
+              const open = yield* openInvitation(id)
+              const invitation = yield* issueInvitation(
+                self,
+                catalog,
+                open.email,
+                open.roles,
+                'users.invitation_link_copied',
+              )
+              return { id: invitation.id, link: invitation.link }
+            }),
           )
         }),
       })
