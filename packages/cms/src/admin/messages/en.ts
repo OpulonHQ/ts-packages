@@ -108,7 +108,7 @@ export default {
     pathHelp: 'Without the language prefix, e.g. /old-page.',
     targetHelp: 'A path, optionally with a query, e.g. /booking?topic=citizenship.',
     notAPath:
-      'This is not a path: it must start with "/", have no spaces, "#" or "\\", and be at most {max} characters long. Only the target may have a query: "?" and at least one character after the path.',
+      '"{value}" is not a path: it must start with "/", have no spaces, "#" or "\\", and be at most {max} characters long. Only the target may have a query: "?" and at least one character after the path.',
     status: 'Type',
     locale: 'Language',
     permanent: '301 permanent',

@@ -59,8 +59,10 @@ const statuses = computed(() => [
   { label: t('cms.redirects.temporary'), value: 302 },
 ])
 
-const refusal = (reason: string | undefined, message: string) =>
-  reason === 'not_a_path' ? t('cms.redirects.notAPath', { max: maxPathLength }) : message
+const refusal = (error: { reason?: string; value?: string }, message: string) =>
+  error.reason === 'not_a_path'
+    ? t('cms.redirects.notAPath', { value: error.value ?? '', max: maxPathLength })
+    : message
 
 function show(form: RedirectForm | undefined) {
   status.value = undefined
@@ -90,7 +92,7 @@ async function run(action: () => Promise<unknown>, done: string) {
     status.value = {
       kind: 'error',
       message: refusal(
-        error instanceof CmsInvalid ? error.reason : undefined,
+        error instanceof CmsInvalid ? error : {},
         failureMessage(error, t('cms.errors.failed')),
       ),
     }
@@ -174,7 +176,7 @@ async function importFile(event: Event) {
           {{
             t('cms.redirects.row', {
               row: error.row,
-              message: refusal(error.reason, error.message),
+              message: refusal(error, error.message),
             })
           }}
         </li>

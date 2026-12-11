@@ -177,7 +177,7 @@ const plan = (rows: ReadonlyArray<Rule>, published: ReadonlySet<string>) => {
 type Plan = ReturnType<typeof plan>
 
 type Failure = Forbidden | CmsInvalid | CmsConflict
-type Refusal = { message: string; reason?: 'not_a_path' }
+type Refusal = { message: string; reason?: 'not_a_path'; value?: string }
 
 /**
  * Exact-path redirects per content locale (TSPACK-11 decision 10). Editor methods check the
@@ -295,7 +295,7 @@ export class Redirects extends Context.Service<
           (query !== undefined && badQuery.test(query)) ||
           withQuery(path, query).length > maxPathLength
         )
-          return { message: notAPath(raw), reason: 'not_a_path' }
+          return { message: notAPath(raw), reason: 'not_a_path', value: raw.slice(0, 200) }
         const first = path.split('/')[1]!
         if (locale !== defaultLocale || !locales.includes(first))
           return { path: withQuery(path, query) }

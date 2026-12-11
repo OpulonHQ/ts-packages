@@ -289,12 +289,17 @@ export const MenuPreview = Schema.Struct({
 })
 export type MenuPreview = typeof MenuPreview.Type
 
+const redirectRefusal = {
+  reason: Schema.optionalKey(Schema.Literal('not_a_path')),
+  value: Schema.optionalKey(Schema.String),
+}
+
 /** The document failed validation against the definitions; `message` is for the editor, in
- *  English. `reason` is set when a redirect's `from` or `to` is not a path, so a client can show
- *  its own text. */
+ *  English. `reason` and `value` (what was written, at most 200 characters) are set when a
+ *  redirect's `from` or `to` is not a path, so a client can show its own text. */
 export class CmsInvalid extends Schema.TaggedError<CmsInvalid>()(
   'CmsInvalid',
-  { message: Schema.String, reason: Schema.optionalKey(Schema.Literal('not_a_path')) },
+  { message: Schema.String, ...redirectRefusal },
   { httpApiStatus: 400 },
 ) {}
 
@@ -350,8 +355,8 @@ export type Redirect = typeof Redirect.Type
 /** Upper bounds of a CSV import: characters of the file and data rows. */
 export const redirectImportLimits = { maxChars: 1_000_000, maxRows: 5000 } as const
 
-/** What a CSV import did. `row` counts the header as row 1, like a spreadsheet; `reason` is
- *  that of `CmsInvalid`. */
+/** What a CSV import did. `row` counts the header as row 1, like a spreadsheet; `reason` and
+ *  `value` are those of `CmsInvalid`. */
 export const RedirectImportResult = Schema.Struct({
   created: Schema.Number,
   skipped: Schema.Number,
@@ -359,7 +364,7 @@ export const RedirectImportResult = Schema.Struct({
     Schema.Struct({
       row: Schema.Number,
       message: Schema.String,
-      reason: Schema.optionalKey(Schema.Literal('not_a_path')),
+      ...redirectRefusal,
     }),
   ),
 })

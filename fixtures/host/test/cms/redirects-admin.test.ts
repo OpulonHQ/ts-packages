@@ -22,8 +22,8 @@ const type = (name: string, value: string) => {
   field.value = value
   field.dispatchEvent(new Event('input'))
 }
-const notAPath =
-  'Toto nie je cesta: musí sa začínať znakom „/“, nesmie obsahovať medzery, „#“ ani „\\“ a môže mať najviac 1024 znakov. Parametre môže mať iba cieľ: „?“ a aspoň jeden znak za cestou.'
+const notAPath = (value: string) =>
+  `„${value}“ nie je cesta: musí sa začínať znakom „/“, nesmie obsahovať medzery, „#“ ani „\\“ a môže mať najviac 1024 znakov. Parametre môže mať iba cieľ: „?“ a aspoň jeden znak za cestou.`
 const stored = async () =>
   (await host.call<{ rows: ReadonlyArray<Redirect> }>('GET', '/redirects')).body.rows
 
@@ -92,7 +92,7 @@ test('a CSV import reports what it did, row by row', async () => {
   Object.defineProperty(input, 'files', { value: [csv], configurable: true })
   input.dispatchEvent(new Event('change'))
   await expect.poll(text).toContain('Import dokončený: vytvorené 1, preskočené 0, s chybou 1.')
-  expect(text()).toContain(`Riadok 3: ${notAPath}`)
+  expect(text()).toContain(`Riadok 3: ${notAPath('broken')}`)
   await expect.poll(() => row('/wp/about')).toBeDefined()
 })
 
@@ -129,7 +129,7 @@ test('a target that is not a path is refused in the admin language, in the form 
   type('from', '/book')
   type('to', '/booking?')
   button('Uložiť')!.click()
-  await expect.poll(text).toContain(notAPath)
+  await expect.poll(text).toContain(notAPath('/booking?'))
   expect(text()).not.toContain('is not a path')
   button('Zrušiť')!.click()
 
@@ -138,7 +138,7 @@ test('a target that is not a path is refused in the admin language, in the form 
   Object.defineProperty(input, 'files', { value: [csv], configurable: true })
   input.dispatchEvent(new Event('change'))
   await expect.poll(text).toContain('Import dokončený: vytvorené 0, preskočené 0, s chybou 1.')
-  expect(text()).toContain(`Riadok 2: ${notAPath}`)
+  expect(text()).toContain(`Riadok 2: ${notAPath('/booking?')}`)
   expect(await stored()).toEqual([])
 })
 

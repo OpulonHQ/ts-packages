@@ -135,9 +135,19 @@ test('CSV import validates each row and reports created, skipped and errors', as
     created: 3,
     skipped: 2,
     errors: [
-      { row: 5, message: expect.stringContaining('"not-a-path"'), reason: 'not_a_path' },
+      {
+        row: 5,
+        message: expect.stringContaining('"not-a-path"'),
+        reason: 'not_a_path',
+        value: 'not-a-path',
+      },
       { row: 6, message: expect.stringContaining('published page') },
-      { row: 8, message: expect.stringContaining('"/quoted "path""'), reason: 'not_a_path' },
+      {
+        row: 8,
+        message: expect.stringContaining('"/quoted "path""'),
+        reason: 'not_a_path',
+        value: '/quoted "path"',
+      },
       { row: 10, message: expect.stringContaining('itself') },
     ],
   })
@@ -284,7 +294,14 @@ test('a redirect target may carry a query string, stored as written after its pa
   expect(imported.body).toEqual({
     created: 1,
     skipped: 0,
-    errors: [{ row: 3, message: expect.stringContaining('query'), reason: 'not_a_path' }],
+    errors: [
+      {
+        row: 3,
+        message: expect.stringContaining('query'),
+        reason: 'not_a_path',
+        value: '/booking?',
+      },
+    ],
   })
   expect(await rules()).toEqual([
     'en /book -> /booking?next=/a?b 302',
@@ -364,6 +381,7 @@ test('a refusal for not being a path carries the reason not_a_path; a locale pre
   expect(target.status).toBe(400)
   expect(target.body).toMatchObject({
     reason: 'not_a_path',
+    value: '/a?',
     message: expect.stringContaining('is not a path'),
   })
   expect((await create({ from: 'no-slash', to: '/x' })).body).toMatchObject({
@@ -375,7 +393,12 @@ test('a refusal for not being a path carries the reason not_a_path; a locale pre
 
   const imported = await importCsv(['from,to', '/csv,/a?', '/it/z,/y'].join('\r\n'))
   expect(imported.body.errors).toEqual([
-    { row: 2, message: expect.stringContaining('is not a path'), reason: 'not_a_path' },
+    {
+      row: 2,
+      message: expect.stringContaining('is not a path'),
+      reason: 'not_a_path',
+      value: '/a?',
+    },
     { row: 3, message: expect.stringContaining('prefix') },
   ])
   expect(imported.body.errors[1]).not.toHaveProperty('reason')
