@@ -1,0 +1,5 @@
+---
+'@opulonjs/cms': minor
+---
+
+A redirect target can carry a query string: `/book` → `/booking?topic=citizenship&step=consultant`, in the admin Redirects screen, the CSV import and the redirects API. `from` stays an exact path. The query is stored as written (no decoding or re-encoding) after the canonical path, in the same column, so there is no migration; it must not be empty or hold whitespace, a control character, `#` or `\`, and path plus query stay within 1,024 characters. A fragment is still refused. Loops and chains compare the path only: `/a` → `/a?x=1` is a loop, and a chain keeps the query of its end, or the earlier one when the end has none (`/a` → `/b?x=1` with `/b` → `/c` is `/a` → `/c?x=1`). A redirect to a page keeps its query when the page's path changes. The Read API's `resolve` answers `to` with the locale prefix on the path and the query unchanged. The visitor's own query is not merged in: a host that wants to pass it on merges it with the target's when it sends the redirect.
