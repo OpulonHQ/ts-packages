@@ -8,6 +8,7 @@ import {
 } from '@opulonjs/core/workers'
 import { workersCachePurge } from '@opulonjs/core/workers'
 import { AttachmentResolver, Mailer } from '@opulonjs/emails/server'
+import { smtpMailer } from '@opulonjs/emails/smtp'
 import {
   type R2BucketLike,
   R2MediaStorage,
@@ -31,6 +32,7 @@ export interface Env {
   /** Signs session cookies (a secret: `wrangler secret put`). */
   readonly USERS_AUTH_SECRET: string
   readonly DEMO_RESEND_STUB?: string
+  readonly EMAILS_SMTP_URL?: string
   readonly USERS_PASSWORD_CONFIRM_WINDOW?: string
   readonly USERS_TURNSTILE?: string
   readonly USERS_TURNSTILE_SECRET?: string
@@ -130,7 +132,11 @@ export const hostWorker = (mailer?: Layer.Layer<Mailer>) => {
         PgFromHyperdrive(env.HYPERDRIVE),
         R2MediaStorage(env.MEDIA_BUCKET),
         mailer ??
-          (env.DEMO_RESEND_STUB ? Layer.orDie(Mailer.resend({ fetch: resendStub })) : Mailer.log),
+          (env.DEMO_RESEND_STUB
+            ? Layer.orDie(Mailer.resend({ fetch: resendStub }))
+            : env.EMAILS_SMTP_URL
+              ? Layer.orDie(smtpMailer())
+              : Mailer.log),
         Layer.succeed(
           AttachmentResolver,
           AttachmentResolver.of({
