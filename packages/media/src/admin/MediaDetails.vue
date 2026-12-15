@@ -206,6 +206,7 @@ const restore = () => run(() => media.restore(props.item.id), t('media.details.r
         class="sr-only"
         tabindex="-1"
         :aria-label="t('media.details.replace')"
+        :disabled="cropping"
         :accept="accept(item.mime === 'application/pdf' ? 'pdf' : 'image')"
         @change="replace"
       />

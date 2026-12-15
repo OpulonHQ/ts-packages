@@ -130,8 +130,9 @@ export default async (ctx) => {
     'the pan stops with the image edge at the frame edge',
   )
   check(
-    await details.locator('button', { hasText: 'Replace file' }).isDisabled(),
-    'Replace file is disabled while cropping',
+    (await details.locator('button', { hasText: 'Replace file' }).isDisabled()) &&
+      (await details.getByLabel('Replace file').isDisabled()),
+    'Replace file and its file input are disabled while cropping',
   )
   const copied = posted()
   let uploads = 0
