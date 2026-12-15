@@ -34,15 +34,12 @@ const template = [
 let cropper: Cropper | undefined
 let image: CropperImage | null = null
 let selection: CropperSelection | null = null
-// Where the image is about to sit: its `change` event fires before the transform is applied.
-let incoming: Box | undefined
 
 const natural = (from: HTMLImageElement) => ({
   width: from.naturalWidth,
   height: from.naturalHeight,
 })
 const shown = (): Box | undefined => {
-  if (incoming) return incoming
   const canvas = cropper?.getCropperCanvas()?.getBoundingClientRect()
   const rect = image?.getBoundingClientRect()
   return canvas && rect
@@ -74,15 +71,9 @@ function imageChanged(event: Event) {
   const from = loaded.value
   if (!from || !selection) return
   const next = (event as CustomEvent<Box>).detail
-  const fitted = fitInside(boxOf(selection), next, false)
-  if (fitted.width < 1 || fitted.height < 1) return event.preventDefault()
-  incoming = next
-  try {
-    place(fitted)
-    crop.value = toCropRect(fitted, next, natural(from))
-  } finally {
-    incoming = undefined
-  }
+  const box = boxOf(selection)
+  if (differs(fitInside(box, next, false), box)) return event.preventDefault()
+  crop.value = toCropRect(box, next, natural(from))
 }
 
 function resize(size: { width?: number | null; height?: number | null }) {

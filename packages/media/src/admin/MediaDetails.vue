@@ -169,7 +169,7 @@ const restore = () => run(() => media.restore(props.item.id), t('media.details.r
           variant="outline"
           icon="i-lucide-replace"
           :label="t('media.details.replace')"
-          :disabled="pending"
+          :disabled="pending || cropping"
           @click="fileInput?.click()"
         />
         <UButton

@@ -107,6 +107,15 @@ export default async (ctx) => {
     'typed size is kept: 400 × 300',
   )
   await shot('crop-400x300')
+  await drag({ x: canvas.x + canvas.width - 30, y: canvas.y + canvas.height - 30 }, -600, -400)
+  check(
+    (await width.inputValue()) === '400' && (await height.inputValue()) === '300',
+    `panning past the image edge keeps the typed size (${await width.inputValue()} × ${await height.inputValue()})`,
+  )
+  check(
+    await details.locator('button', { hasText: 'Replace file' }).isDisabled(),
+    'Replace file is disabled while cropping',
+  )
   const copied = posted()
   let uploads = 0
   const countUpload = (r) => {
