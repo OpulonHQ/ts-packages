@@ -73,6 +73,16 @@ export default async (ctx) => {
   const after = await details.locator('cropper-selection').boundingBox()
   check(after.x < before.x, `Shift+ArrowLeft moves the frame (${before.x} -> ${after.x})`)
   await shot('crop-zoomed')
+  await type(width, 800)
+  await type(height, 600)
+  const zoomedIn = await details.locator('cropper-image').boundingBox()
+  await details.getByRole('button', { name: 'Zoom out' }).click()
+  await page.waitForFunction(
+    ([el, before]) => el.getBoundingClientRect().width < before,
+    [await details.locator('cropper-image').elementHandle(), zoomedIn.width],
+  )
+  check((await width.inputValue()) === '800', 'Zoom out works with the whole image selected')
+  await details.getByRole('button', { name: 'Zoom in' }).click()
 
   await type(width, 400)
   await type(height, 300)
@@ -108,9 +118,16 @@ export default async (ctx) => {
   )
   await shot('crop-400x300')
   await drag({ x: canvas.x + canvas.width - 30, y: canvas.y + canvas.height - 30 }, -600, -400)
+  const edge = await image.boundingBox()
+  const stopped = await details.locator('cropper-selection').boundingBox()
   check(
     (await width.inputValue()) === '400' && (await height.inputValue()) === '300',
     `panning past the image edge keeps the typed size (${await width.inputValue()} × ${await height.inputValue()})`,
+  )
+  check(
+    Math.abs(edge.x + edge.width - (stopped.x + stopped.width)) < 1.5 &&
+      Math.abs(edge.y + edge.height - (stopped.y + stopped.height)) < 1.5,
+    'the pan stops with the image edge at the frame edge',
   )
   check(
     await details.locator('button', { hasText: 'Replace file' }).isDisabled(),

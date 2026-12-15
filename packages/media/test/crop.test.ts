@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cropOutput, fitInside, toCropRect, toSelection } from '../src/admin/crop.ts'
+import { cropOutput, fitInside, panInside, toCropRect, toSelection } from '../src/admin/crop.ts'
 
 const natural = { width: 800, height: 600 }
 const shown = { x: 30, y: 12, width: 320, height: 240 }
@@ -69,4 +69,16 @@ test('the output keeps the type and name, and AVIF becomes WebP', () => {
 test('an animation or a PDF cannot be cropped', () => {
   expect(cropOutput({ filename: 'spin.gif', mime: 'image/gif' }, false)).toBeUndefined()
   expect(cropOutput({ filename: 'menu.pdf', mime: 'application/pdf' }, true)).toBeUndefined()
+})
+
+test('a pan stops at the frame edge on each axis on its own', () => {
+  const frame = { x: 100, y: 0, width: 100, height: 240 }
+  expect(panInside({ x: -50, y: 9, width: 320, height: 240 }, frame)).toEqual({
+    x: -50,
+    y: 0,
+    width: 320,
+    height: 240,
+  })
+  expect(panInside({ x: -400, y: 0, width: 320, height: 240 }, frame).x).toBe(-120)
+  expect(panInside({ x: 150, y: 0, width: 320, height: 240 }, frame).x).toBe(100)
 })

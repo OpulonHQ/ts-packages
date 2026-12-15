@@ -5,7 +5,15 @@ import FieldNumber from '@opulonjs/ui/components/Field/Number'
 import Cropper, { type CropperImage, type CropperSelection } from 'cropperjs'
 import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
 import type { MediaItem } from '../api.ts'
-import { type Box, type CropRect, cropOutput, fitInside, toCropRect, toSelection } from './crop.ts'
+import {
+  type Box,
+  type CropRect,
+  cropOutput,
+  fitInside,
+  panInside,
+  toCropRect,
+  toSelection,
+} from './crop.ts'
 
 const props = defineProps<{ item: MediaItem; pending: boolean; copyBlocked: boolean }>()
 const emit = defineEmits<{ save: [file: File]; copy: [file: File]; cancel: []; failed: [] }>()
@@ -34,12 +42,16 @@ const template = [
 let cropper: Cropper | undefined
 let image: CropperImage | null = null
 let selection: CropperSelection | null = null
+// cropperjs fires the image's `change` before it applies the transform, so the frame placed in
+// that handler has to measure against where the image is about to sit.
+let incoming: Box | undefined
 
 const natural = (from: HTMLImageElement) => ({
   width: from.naturalWidth,
   height: from.naturalHeight,
 })
 const shown = (): Box | undefined => {
+  if (incoming) return incoming
   const canvas = cropper?.getCropperCanvas()?.getBoundingClientRect()
   const rect = image?.getBoundingClientRect()
   return canvas && rect
@@ -69,11 +81,29 @@ function selectionChanged(event: Event) {
 
 function imageChanged(event: Event) {
   const from = loaded.value
-  if (!from || !selection) return
+  const current = shown()
+  if (!from || !selection || !image || !current) return
   const next = (event as CustomEvent<Box>).detail
   const box = boxOf(selection)
-  if (differs(fitInside(box, next, false), box)) return event.preventDefault()
-  crop.value = toCropRect(box, next, natural(from))
+  if (!differs({ ...next, x: 0, y: 0 }, { ...current, x: 0, y: 0 })) {
+    const allowed = panInside(next, box)
+    if (differs(allowed, next)) {
+      event.preventDefault()
+      if (differs(allowed, current)) image.$move(allowed.x - current.x, allowed.y - current.y)
+      return
+    }
+    crop.value = toCropRect(box, next, natural(from))
+    return
+  }
+  const fitted = fitInside(box, next, false)
+  if (fitted.width < 1 || fitted.height < 1) return event.preventDefault()
+  incoming = next
+  try {
+    place(fitted)
+    crop.value = toCropRect(fitted, next, natural(from))
+  } finally {
+    incoming = undefined
+  }
 }
 
 function resize(size: { width?: number | null; height?: number | null }) {

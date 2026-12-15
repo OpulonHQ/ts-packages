@@ -52,6 +52,13 @@ export const fitInside = (box: Box, bounds: Box, moved: boolean): Box => {
   }
 }
 
+/** The image moved no further than keeps the whole frame on it; the frame fits the image. */
+export const panInside = (image: Box, frame: Box): Box => ({
+  ...image,
+  x: clamp(image.x, frame.x + frame.width - image.width, frame.x),
+  y: clamp(image.y, frame.y + frame.height - image.height, frame.y),
+})
+
 const outputTypes: Record<string, string> = {
   'image/jpeg': 'image/jpeg',
   'image/png': 'image/png',
