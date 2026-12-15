@@ -2,7 +2,6 @@ import { expect, test } from 'vitest'
 import { cropOutput, fitInside, toCropRect, toSelection } from '../src/admin/crop.ts'
 
 const natural = { width: 800, height: 600 }
-// An 800 × 600 image shown at 40% and panned to (30, 12) on the crop canvas.
 const shown = { x: 30, y: 12, width: 320, height: 240 }
 
 test('a selection on the canvas is a rectangle in source pixels', () => {
