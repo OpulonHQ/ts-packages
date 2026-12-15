@@ -14,6 +14,7 @@ const { t } = useI18n()
 const source = useTemplateRef<HTMLImageElement>('source')
 const loaded = shallowRef<HTMLImageElement>()
 const crop = ref<CropRect>()
+const encoding = ref(false)
 
 const template = [
   '<cropper-canvas background style="height:100%">',
@@ -128,11 +129,14 @@ async function output(copy: boolean) {
   const out = cropOutput(props.item, copy)
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('2d')
+  if (encoding.value) return
   if (!from || !rect || !out || !context) return emit('failed')
+  encoding.value = true
   canvas.width = rect.width
   canvas.height = rect.height
   context.drawImage(from, rect.x, rect.y, rect.width, rect.height, 0, 0, rect.width, rect.height)
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, out.type, 0.92))
+  encoding.value = false
   if (!blob) return emit('failed')
   const file = new File([blob], out.name, { type: out.type })
   if (copy) emit('copy', file)
@@ -213,7 +217,7 @@ onBeforeUnmount(() => cropper?.destroy())
     <div class="flex flex-wrap gap-2">
       <UButton
         :label="t('media.crop.save')"
-        :loading="pending"
+        :loading="pending || encoding"
         :disabled="!crop"
         @click="output(false)"
       />
@@ -221,7 +225,7 @@ onBeforeUnmount(() => cropper?.destroy())
         color="neutral"
         variant="outline"
         :label="t('media.crop.saveCopy')"
-        :disabled="pending || copyBlocked || !crop"
+        :disabled="pending || encoding || copyBlocked || !crop"
         @click="output(true)"
       />
       <UButton

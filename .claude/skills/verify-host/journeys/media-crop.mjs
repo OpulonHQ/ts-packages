@@ -108,9 +108,16 @@ export default async (ctx) => {
   )
   await shot('crop-400x300')
   const copied = posted()
-  await details.getByRole('button', { name: 'Save as copy' }).click()
+  let uploads = 0
+  const countUpload = (r) => {
+    if (r.url().endsWith('/api/media/items') && r.method() === 'POST') uploads += 1
+  }
+  page.on('request', countUpload)
+  await details.getByRole('button', { name: 'Save as copy' }).dblclick()
   check((await copied).status() === 200, 'Save as copy: POST /api/media/items 200')
   await details.getByText('400 × 300 px').waitFor()
+  page.off('request', countUpload)
+  check(uploads === 1, `a double click on Save as copy uploads once (${uploads})`)
   await details.getByText(`${stem}-cropped.png`).waitFor()
   const copy = await original()
   check(copy.status === 200 && copy.size === '400 × 300', `GET ${copy.href} ${copy.status}, PNG is ${copy.size}`)
