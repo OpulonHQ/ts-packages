@@ -5,9 +5,12 @@ import ConfirmDialog from '@opulonjs/ui/components/ConfirmDialog'
 import FieldText from '@opulonjs/ui/components/Field/Text'
 import FieldTextarea from '@opulonjs/ui/components/Field/Textarea'
 import LocaleTabs from '@opulonjs/ui/components/LocaleTabs'
-import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref, useTemplateRef, watch } from 'vue'
 import type { MediaItem } from '../api.ts'
+import { cropOutput } from './crop.ts'
 import { accept, failureMessage, formatSize, useMedia } from './use-media.ts'
+
+const MediaCrop = defineAsyncComponent(() => import('./MediaCrop.vue'))
 
 const props = defineProps<{ item: MediaItem }>()
 const emit = defineEmits<{ changed: [item: MediaItem] }>()
@@ -24,6 +27,7 @@ const text = reactive<{
 const pending = ref(false)
 const status = ref<{ kind: 'ok' | 'error'; message: string }>()
 const confirming = ref(false)
+const cropping = ref(false)
 const fileInput = ref<HTMLInputElement>()
 const root = useTemplateRef<HTMLElement>('root')
 const locked = computed(() => !media.can('media.upload') || pending.value)
@@ -86,6 +90,12 @@ function replace(event: Event) {
   input.value = ''
   if (file) run(() => media.replace(props.item.id, file), t('media.details.replaced'))
 }
+async function saveCrop(action: () => Promise<MediaItem>, done: string) {
+  if (await run(action, done)) cropping.value = false
+}
+const cropFailed = () => {
+  status.value = { kind: 'error', message: t('media.errors.failed') }
+}
 const archive = () => run(() => media.archive(props.item.id), t('media.details.archived'))
 const restore = () => run(() => media.restore(props.item.id), t('media.details.restored'))
 </script>
@@ -96,7 +106,17 @@ const restore = () => run(() => media.restore(props.item.id), t('media.details.r
       v-if="media.can('media.upload') || media.can('media.archive')"
       :pending="pending"
     />
-    <figure class="space-y-2">
+    <MediaCrop
+      v-if="cropping"
+      :item="item"
+      :pending="pending"
+      :copy-blocked="changes.dirty.value"
+      @save="saveCrop(() => media.replace(item.id, $event), t('media.crop.saved'))"
+      @copy="saveCrop(() => media.upload($event), t('media.crop.copied'))"
+      @cancel="cropping = false"
+      @failed="cropFailed"
+    />
+    <figure v-else class="space-y-2">
       <img
         v-if="item.mime !== 'application/pdf'"
         :src="item.url"
@@ -151,6 +171,15 @@ const restore = () => run(() => media.restore(props.item.id), t('media.details.r
           :label="t('media.details.replace')"
           :disabled="pending"
           @click="fileInput?.click()"
+        />
+        <UButton
+          v-if="media.can('media.upload') && cropOutput(item, false)"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-crop"
+          :label="t('media.crop.open')"
+          :disabled="pending || cropping"
+          @click="cropping = true"
         />
         <UButton
           v-if="media.can('media.archive') && !item.archivedAt"

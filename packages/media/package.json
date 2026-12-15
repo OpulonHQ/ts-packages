@@ -47,6 +47,7 @@
     "@opulonjs/admin": "workspace:*",
     "@opulonjs/core": "workspace:*",
     "@opulonjs/ui": "workspace:*",
+    "cropperjs": "2.3.1",
     "image-size": "2.0.4"
   },
   "peerDependencies": {

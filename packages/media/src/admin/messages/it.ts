@@ -45,6 +45,22 @@ export default {
     open: 'Apri l’originale',
     archivedBadge: 'Archiviato',
   },
+  crop: {
+    open: 'Ritaglia',
+    area: 'Area di ritaglio. I tasti freccia spostano la cornice.',
+    help: 'Trascina la cornice per scegliere l’area da tenere. Trascina fuori dalla cornice per spostare l’immagine; scorri o pizzica per lo zoom.',
+    width: 'Larghezza (px)',
+    height: 'Altezza (px)',
+    zoomIn: 'Ingrandisci',
+    zoomOut: 'Riduci',
+    save: 'Salva il ritaglio',
+    saveCopy: 'Salva come copia',
+    cancel: 'Annulla',
+    saved:
+      'Ritaglio salvato. Le pagine che usano questo elemento mostrano ora la versione ritagliata.',
+    copied: 'Il ritaglio è stato salvato come nuovo elemento.',
+    copyBlocked: 'Salva le modifiche al testo prima di salvare una copia.',
+  },
   picker: {
     choose: 'Scegli un file multimediale',
     change: 'Cambia',
