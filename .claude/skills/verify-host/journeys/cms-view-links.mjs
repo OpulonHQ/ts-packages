@@ -58,4 +58,24 @@ export default async (ctx) => {
   await live.waitFor({ state: 'detached' })
   check(true, 'unpublished: View live gone')
   await shot('unpublished')
+
+  const made = await page.request.post(`${base}/api/cms/collections/posts/items`, {
+    headers: { origin: base },
+    data: { locales: {}, data: { title: { en: `Post ${run}` } } },
+  })
+  check(made.status() === 200, `create post: POST .../collections/posts/items ${made.status()}`)
+  const post = await made.json()
+  await page.goto(`${base}/admin/cms/items/${post.id}`)
+  await draft.waitFor()
+  const postOpened = page.waitForEvent('popup')
+  await draft.click()
+  const postTab = await postOpened
+  await postTab.getByRole('heading', { name: `Post ${run}` }).waitFor()
+  check(
+    postTab.url() === `${base}/site/?preview=${post.id}&locale=en&collection=posts`,
+    `post View draft rendered the saved draft at ${postTab.url()}`,
+  )
+  await postTab.screenshot({ path: `${process.env.EVIDENCE_DIR ?? '.'}/post-draft-tab.png` })
+  await postTab.close()
+  await shot('post-header')
 }

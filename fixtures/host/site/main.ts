@@ -1,6 +1,7 @@
 import {
   CmsSections,
   createCmsClient,
+  type ItemPreview,
   type PagePreview,
   type PublicData,
   type SectionData,
@@ -50,6 +51,28 @@ const components = sectionComponents<typeof definitions>({ hero: Hero, stats: St
 const params = new URLSearchParams(location.search)
 const cms = createCmsClient({ fetch: (input, init) => fetch(input, init) })
 
+const failure = () =>
+  h(
+    'p',
+    { role: 'alert' },
+    'This page preview could not be loaded. Sign in to the admin and reload.',
+  )
+
+const ItemApp = defineComponent(() => {
+  const item = shallowRef<ItemPreview>()
+  const failed = shallowRef(false)
+  cms.previewItem(params.get('preview') ?? '', params.get('locale') ?? undefined).then(
+    (preview) => (item.value = preview),
+    () => (failed.value = true),
+  )
+  return () =>
+    item.value
+      ? h('article', [h('h1', text(item.value.data['title']))])
+      : failed.value
+        ? failure()
+        : null
+})
+
 const App = defineComponent(() => {
   const initial = shallowRef<PagePreview>()
   const failed = shallowRef(false)
@@ -62,12 +85,8 @@ const App = defineComponent(() => {
     preview.value
       ? h(CmsSections, { sections: preview.value.sections, components })
       : failed.value
-        ? h(
-            'p',
-            { role: 'alert' },
-            'This page preview could not be loaded. Sign in to the admin and reload.',
-          )
+        ? failure()
         : null
 })
 
-createApp(App).mount('#app')
+createApp(params.has('collection') ? ItemApp : App).mount('#app')

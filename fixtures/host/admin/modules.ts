@@ -12,8 +12,9 @@ export const cmsOptions = {
     url: ({ path, locale }) => `/site${path}?locale=${encodeURIComponent(locale)}`,
   },
   preview: {
-    url: ({ id, locale }) =>
-      `/site/?preview=${encodeURIComponent(id)}&locale=${encodeURIComponent(locale)}`,
+    url: ({ id, locale, collection }) =>
+      `/site/?preview=${encodeURIComponent(id)}&locale=${encodeURIComponent(locale)}` +
+      (collection ? `&collection=${encodeURIComponent(collection)}` : ''),
   },
 } satisfies CmsAdminOptions
 
