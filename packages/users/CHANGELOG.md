@@ -1,5 +1,14 @@
 # @opulonjs/users
 
+## 0.9.0
+
+### Patch Changes
+
+- @opulonjs/admin@0.9.0
+  - @opulonjs/core@0.9.0
+  - @opulonjs/emails@0.9.0
+  - @opulonjs/ui@0.9.0
+
 ## 0.8.0
 
 ### Minor Changes
