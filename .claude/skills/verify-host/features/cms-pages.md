@@ -7,7 +7,7 @@ Editors create a page, set a path and availability per language, add sections, s
 - `create` New page opens a picker (`Blank page` plus each host template, with its description and section types) when the host defines templates; the choice creates the page at once and opens `/admin/cms/pages/<id>`. Without templates it creates an empty page in one click.
 - `draft` Save draft -> `Draft saved.` (`PUT /api/cms/pages/<id>/draft`).
 - `publish` Publish saves the draft, then publishes -> `Published.`; `More actions` -> Unpublish -> `Unpublished. The page is no longer on the website.` Delete sits in the same menu.
-- `view-links` the header has `View draft` (the frame's URL, new tab) and, while the content language is published, `View live` (`/site<path>?locale=<locale>`; the fixture serves no public page there).
+- `view-links` (`journeys/cms-view-links.mjs`) the header has `View draft` (the frame's URL, new tab) and, while the content language is published, `View live` (`/site<path>?locale=<locale>`; the fixture serves no public page there).
 - `read-api` `GET /api/cms/resolve?path=<path>` 200, Cache-Tag containing `cms` and `cms:page:<id>`, `public, max-age=0, s-maxage=3600`.
 - `redirects` changing a published path adds a redirect.
 - `collection-filters` a collection's list offers one filter per field its definition's `filters` names (posts: Categories, Kind); collections without `filters` show only search.

@@ -26,7 +26,13 @@ const unpublish = () => {
 }
 const more = computed<DropdownMenuItem[]>(() => [
   ...(props.canPublish && props.published
-    ? [{ label: t('cms.page.unpublish'), onSelect: () => (unpublishing.value = true) }]
+    ? [
+        {
+          label: t('cms.page.unpublish'),
+          icon: 'i-lucide-eye-off',
+          onSelect: () => (unpublishing.value = true),
+        },
+      ]
     : []),
   ...(props.canEdit && props.deletable
     ? [
