@@ -4,6 +4,7 @@ import {
   type ItemPreview,
   type PagePreview,
   type PublicData,
+  type ResolveResult,
   type SectionData,
   sectionComponents,
   useCmsLivePreview,
@@ -89,4 +90,24 @@ const App = defineComponent(() => {
         : null
 })
 
-createApp(params.has('collection') ? ItemApp : App).mount('#app')
+const LiveApp = defineComponent(() => {
+  const resolved = shallowRef<ResolveResult>()
+  void cms
+    .resolve(location.pathname.replace(/^\/site/, '') || '/')
+    .then((result) => (resolved.value = result))
+  return () => {
+    const live = resolved.value
+    if (!live) return null
+    if (live.kind === 'page')
+      return h('main', { 'data-live': 'page' }, [
+        h(CmsSections, { sections: live.sections, components }),
+      ])
+    if (live.kind === 'item')
+      return h('main', { 'data-live': 'item' }, [h('h1', text(live.data['title']))])
+    return h('p', { role: 'alert' }, 'Nothing is published at this address.')
+  }
+})
+
+createApp(params.has('preview') ? (params.has('collection') ? ItemApp : App) : LiveApp).mount(
+  '#app',
+)

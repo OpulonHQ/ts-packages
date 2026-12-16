@@ -88,7 +88,6 @@ const more = computed<DropdownMenuItem[]>(() => [
       color="neutral"
       variant="ghost"
       :aria-label="t('cms.page.moreActions')"
-      :disabled="pending"
     />
   </UDropdownMenu>
   <ConfirmDialog

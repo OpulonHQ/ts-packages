@@ -36,6 +36,13 @@ export default async (ctx) => {
   )
   await shot('published')
 
+  const liveOpened = page.waitForEvent('popup')
+  await live.click()
+  const liveTab = await liveOpened
+  await liveTab.locator('main[data-live="page"]').waitFor({ state: 'attached' })
+  check(liveTab.url() === `${base}/site${path}?locale=en`, `View live rendered the published page at ${liveTab.url()}`)
+  await liveTab.close()
+
   const opened = page.waitForEvent('popup')
   await draft.click()
   const tab = await opened
