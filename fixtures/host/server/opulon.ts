@@ -3,7 +3,7 @@ import { composeServer, core } from '@opulonjs/core'
 import { emails } from '@opulonjs/emails/server'
 import { media } from '@opulonjs/media/server'
 import { users } from '@opulonjs/users/server'
-import { definitions } from '../cms/definitions.ts'
+import { contentLocales, definitions } from '../cms/definitions.ts'
 import { demo } from '../modules/demo/server.ts'
 import { hostPermissions } from './permissions.ts'
 
@@ -22,6 +22,6 @@ export const server = composeServer({
     cms({ definitions }),
     demo,
   ],
-  contentLocales: ['en', 'it'],
+  contentLocales,
   permissions: hostPermissions,
 })

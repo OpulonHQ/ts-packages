@@ -30,7 +30,7 @@ export default async (ctx) => {
   await page.getByRole('status').filter({ hasText: 'Published.' }).waitFor()
   await live.waitFor()
   check(
-    (await live.getAttribute('href')) === `${base}/site${path}?locale=en` &&
+    (await live.getAttribute('href')) === `${base}/site${path}` &&
       (await live.getAttribute('target')) === '_blank',
     `View live href ${await live.getAttribute('href')}, new tab`,
   )
@@ -40,7 +40,7 @@ export default async (ctx) => {
   await live.click()
   const liveTab = await liveOpened
   await liveTab.locator('main[data-live="page"]').waitFor({ state: 'attached' })
-  check(liveTab.url() === `${base}/site${path}?locale=en`, `View live rendered the published page at ${liveTab.url()}`)
+  check(liveTab.url() === `${base}/site${path}`, `View live rendered the published page at ${liveTab.url()}`)
   await liveTab.close()
 
   const opened = page.waitForEvent('popup')

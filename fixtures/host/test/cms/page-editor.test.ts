@@ -696,15 +696,29 @@ test('View live opens the published path of the content locale in a new tab', as
   await host.publish(created.id)
   await host.save(created.id, page({ en: `${path}-moved` }))
   mountAdmin(`/admin/cms/pages/${created.id}`)
-  await expect
-    .poll(() => hrefOf('Zobraziť na webe'))
-    .toBe(`${location.origin}/site${path}?locale=en`)
+  await expect.poll(() => hrefOf('Zobraziť na webe')).toBe(`${location.origin}/site${path}`)
   expect(link('Zobraziť na webe')!.target).toBe('_blank')
   expect(link('Zobraziť na webe')!.rel).toBe('noopener')
 
   chooseLanguage('Taliančina')
   await expect.poll(() => link('Zobraziť na webe')).toBeUndefined()
   expect(hrefOf('Zobraziť koncept')).toContain('locale=it')
+})
+
+test("View live of another content locale opens that locale's public path", async () => {
+  const id = crypto.randomUUID()
+  const created = (await host.create(page({ en: `/both-${id}`, it: `/entrambi-${id}` }))).body
+  await host.publish(created.id)
+  mountAdmin(`/admin/cms/pages/${created.id}`)
+  await expect.poll(() => link('Zobraziť na webe')).toBeDefined()
+  chooseLanguage('Taliančina')
+  const publicPath = `/it/entrambi-${id}`
+  await expect.poll(() => hrefOf('Zobraziť na webe')).toBe(`${location.origin}/site${publicPath}`)
+  const resolved = await host.call<{ kind: string; locale: string }>(
+    'GET',
+    `/resolve?path=${encodeURIComponent(publicPath)}`,
+  )
+  expect(resolved.body).toMatchObject({ kind: 'page', locale: 'it' })
 })
 
 test('a page that was never published has no View live', async () => {

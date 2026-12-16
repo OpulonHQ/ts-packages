@@ -151,3 +151,5 @@ export const definitions = defineCms({
     },
   },
 })
+
+export const contentLocales = ['en', 'it'] as const

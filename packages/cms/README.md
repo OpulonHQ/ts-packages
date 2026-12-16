@@ -279,7 +279,7 @@ path, and only while the document is published in the chosen content language.
 cmsAdmin({
   definitions,
   live: {
-    url: ({ path, locale }) => `https://www.example.com/${locale}${path}`,
+    url: ({ path, locale }) => `https://www.example.com${publicPath(contentLocales, locale, path)}`,
   },
   preview: {
     url: ({ id, path, locale, collection }) =>
@@ -290,7 +290,9 @@ cmsAdmin({
 ```
 
 Both functions get `{ id, path, locale, collection? }`. `collection` is the collection key of an
-item and unset for a page. A URL that is not `http(s)` shows no link, and so does a missing
+item and unset for a page. `path` is relative to the locale; `publicPath` from
+`@opulonjs/cms/api` adds the locale prefix the Read API resolves, given the host's content
+locales. A site that previews items separately from pages branches on `collection`. A URL that is not `http(s)` shows no link, and so does a missing
 option. Items of collections that are not routed have neither link.
 
 ## Hide a section
