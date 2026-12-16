@@ -10,7 +10,7 @@ import {
   type ShallowRef,
   watch,
 } from 'vue'
-import { cmsContextKey } from './context.ts'
+import { type CmsAdminContext, cmsContextKey, type CmsUrlTarget } from './context.ts'
 import { refusedLocale } from './refused-locale.ts'
 import {
   CmsConflict,
@@ -23,10 +23,12 @@ import {
   labelText,
   type MenuDocument,
   type PageDocument,
+  type PageLocale,
   type SettingsDocument,
   type PageSummary,
   type RedirectInput,
 } from '../api.ts'
+import { httpUrl } from '../site/live-preview.ts'
 
 /**
  * Props of a cms field widget: built-in or registered with `cmsAdmin({ widgets })`. A widget
@@ -146,6 +148,33 @@ export const firstControl = (root: Element) =>
 
 export const shownLocale = (locales: ReadonlyArray<string>, locale: string | undefined) =>
   locale !== undefined && locales.includes(locale) ? locale : (locales[0] ?? '')
+
+type Locales = { readonly locales: Readonly<Record<string, PageLocale>> }
+
+export const viewLinks = (
+  { live, preview }: Pick<CmsAdminContext, 'live' | 'preview'>,
+  document: { readonly id: string; readonly draft: Locales; readonly published: Locales | null },
+  locale: string,
+  collection?: string,
+) => {
+  const href = (url: ((target: CmsUrlTarget) => string) | undefined, path: string | undefined) =>
+    url && path !== undefined
+      ? httpUrl(
+          url({
+            id: document.id,
+            path,
+            locale,
+            ...(collection === undefined ? {} : { collection }),
+          }),
+          location.href,
+        )?.href
+      : undefined
+  const published = document.published?.locales[locale]
+  return {
+    liveUrl: href(live?.url, published?.available ? published.path : undefined),
+    draftUrl: href(preview?.url, document.draft.locales[locale]?.path ?? ''),
+  }
+}
 
 export const useLocaleHints = (locales: () => ReadonlyArray<string>) => {
   const { t, locale } = useI18n()

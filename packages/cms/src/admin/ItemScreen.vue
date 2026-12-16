@@ -25,6 +25,7 @@ import {
   useContentLocale,
   useDraftChanges,
   useFocusReturn,
+  viewLinks,
 } from './use-cms.ts'
 
 interface Draft {
@@ -34,7 +35,8 @@ interface Draft {
 
 const { t, locale } = useI18n()
 const content = useContent()
-const { definitions } = useCmsContext()
+const context = useCmsContext()
+const { definitions } = context
 const route = useRoute()
 const router = useRouter()
 const { pending, status, run, invalidate } = useAction(() => t('cms.errors.failed'))
@@ -57,6 +59,11 @@ useFocusReturn(
 )
 const collection = computed(() =>
   item.value ? definitions.collections[item.value.collection] : undefined,
+)
+const links = computed(() =>
+  item.value && collection.value?.routed
+    ? viewLinks(context, item.value, contentLocale.value, item.value.collection)
+    : {},
 )
 const collectionLabel = computed(() => labelText(collection.value?.label, locale.value))
 
@@ -165,6 +172,7 @@ useDraftChanges({
             :can-edit="canEdit"
             :can-publish="content.can('cms.collections.publish')"
             deletable
+            v-bind="links"
             @publish="publish"
             @unpublish="unpublish"
             @delete="confirming = true"

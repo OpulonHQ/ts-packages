@@ -2,15 +2,20 @@ import { cmsAdmin, type CmsAdminOptions } from '@opulonjs/cms/admin'
 import { emailsAdmin } from '@opulonjs/emails/admin'
 import { mediaAdmin } from '@opulonjs/media/admin'
 import { usersAdmin } from '@opulonjs/users/admin'
-import { definitions } from '../cms/definitions.ts'
+import { publicPath } from '@opulonjs/cms/api'
+import { contentLocales, definitions } from '../cms/definitions.ts'
 import { demoAdmin } from '../modules/demo/admin.ts'
 
 export const cmsOptions = {
   definitions,
   widgets: { color: () => import('../cms/ColorWidget.vue') },
+  live: {
+    url: ({ path, locale }) => `/site${publicPath(contentLocales, locale, path)}`,
+  },
   preview: {
-    url: ({ id, locale }) =>
-      `/site/?preview=${encodeURIComponent(id)}&locale=${encodeURIComponent(locale)}`,
+    url: ({ id, locale, collection }) =>
+      `/site/?preview=${encodeURIComponent(id)}&locale=${encodeURIComponent(locale)}` +
+      (collection ? `&collection=${encodeURIComponent(collection)}` : ''),
   },
 } satisfies CmsAdminOptions
 

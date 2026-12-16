@@ -1,8 +1,10 @@
 import {
   CmsSections,
   createCmsClient,
+  type ItemPreview,
   type PagePreview,
   type PublicData,
+  type ResolveResult,
   type SectionData,
   sectionComponents,
   useCmsLivePreview,
@@ -50,6 +52,28 @@ const components = sectionComponents<typeof definitions>({ hero: Hero, stats: St
 const params = new URLSearchParams(location.search)
 const cms = createCmsClient({ fetch: (input, init) => fetch(input, init) })
 
+const failure = () =>
+  h(
+    'p',
+    { role: 'alert' },
+    'This page preview could not be loaded. Sign in to the admin and reload.',
+  )
+
+const ItemApp = defineComponent(() => {
+  const item = shallowRef<ItemPreview>()
+  const failed = shallowRef(false)
+  cms.previewItem(params.get('preview') ?? '', params.get('locale') ?? undefined).then(
+    (preview) => (item.value = preview),
+    () => (failed.value = true),
+  )
+  return () =>
+    item.value
+      ? h('article', [h('h1', text(item.value.data['title']))])
+      : failed.value
+        ? failure()
+        : null
+})
+
 const App = defineComponent(() => {
   const initial = shallowRef<PagePreview>()
   const failed = shallowRef(false)
@@ -62,12 +86,28 @@ const App = defineComponent(() => {
     preview.value
       ? h(CmsSections, { sections: preview.value.sections, components })
       : failed.value
-        ? h(
-            'p',
-            { role: 'alert' },
-            'This page preview could not be loaded. Sign in to the admin and reload.',
-          )
+        ? failure()
         : null
 })
 
-createApp(App).mount('#app')
+const LiveApp = defineComponent(() => {
+  const resolved = shallowRef<ResolveResult>()
+  void cms
+    .resolve(location.pathname.replace(/^\/site/, '') || '/')
+    .then((result) => (resolved.value = result))
+  return () => {
+    const live = resolved.value
+    if (!live) return null
+    if (live.kind === 'page')
+      return h('main', { 'data-live': 'page' }, [
+        h(CmsSections, { sections: live.sections, components }),
+      ])
+    if (live.kind === 'item')
+      return h('main', { 'data-live': 'item' }, [h('h1', text(live.data['title']))])
+    return h('p', { role: 'alert' }, 'Nothing is published at this address.')
+  }
+})
+
+createApp(params.has('preview') ? (params.has('collection') ? ItemApp : App) : LiveApp).mount(
+  '#app',
+)

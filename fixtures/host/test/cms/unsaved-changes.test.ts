@@ -1,7 +1,7 @@
 import type { Item, Page } from '@opulonjs/cms/api'
 import { expect, test } from 'vitest'
 import { useAdminLifetime } from '../admin-lifetime.ts'
-import { page, useCmsHost } from './helpers.ts'
+import { moreAction, page, useCmsHost } from './helpers.ts'
 
 const admin = useAdminLifetime()
 const host = admin.track(useCmsHost())
@@ -118,7 +118,7 @@ test('Unpublish asks first and keeps the edits on screen', async () => {
   type('data.title.en', 'Live post, edited')
   await expect.poll(bar).toBeTruthy()
 
-  button('Zrušiť zverejnenie')!.click()
+  ;(await moreAction('Zrušiť zverejnenie')).click()
   await expect.poll(dialog).toBeTruthy()
   expect(dialog()!.textContent).toContain('Stiahnuť z webu?')
   button('Zrušiť zverejnenie', dialog()!)!.click()

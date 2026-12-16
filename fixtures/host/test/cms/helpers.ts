@@ -224,3 +224,17 @@ export const chooseLanguage = (language: string, root: ParentNode = document) =>
 
 export const shown = (name: string) =>
   document.querySelector<HTMLElement>(`[name="${name}"]`)?.checkVisibility() === true
+
+export const moreActions = () =>
+  document.querySelector<HTMLElement>('button[aria-label="Ďalšie akcie"]')
+
+export const moreAction = async (label: string) => {
+  const item = () =>
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (el) => el.textContent?.trim() === label,
+    )
+  await expect.poll(moreActions).toBeTruthy()
+  moreActions()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  await expect.poll(item).toBeDefined()
+  return item()!
+}
