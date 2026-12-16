@@ -1,4 +1,4 @@
-import type { Page, PagePreview } from '@opulonjs/cms/api'
+import type { Item, Page, PagePreview } from '@opulonjs/cms/api'
 import { cmsAdmin, type CmsAdminOptions } from '@opulonjs/cms/admin'
 import { defineComponent, h, nextTick } from 'vue'
 import { expect, onTestFinished, test, vi } from 'vitest'
@@ -9,6 +9,9 @@ import { useAdminLifetime } from '../admin-lifetime.ts'
 import {
   chooseLanguage,
   chosenLanguage,
+  locale,
+  moreAction,
+  moreActions,
   page,
   saveDraft,
   section,
@@ -675,4 +678,101 @@ test('every section has a Hide on the site switch; hiding marks the outline and 
   const sections = (await stored(created.id)).draft.sections
   expect(sections[0]).not.toHaveProperty('hidden')
   expect(sections[2]).not.toHaveProperty('hidden')
+})
+
+const link = (label: string) =>
+  [...document.querySelectorAll<HTMLAnchorElement>('a')].find(
+    (a) => a.textContent?.trim() === label,
+  )
+const hrefOf = (label: string) => link(label)?.getAttribute('href')
+const described = (kind: string) => ({
+  url: (target: { id: string; path: string; locale: string; collection?: string }) =>
+    `/${kind}${target.path}?${new URLSearchParams({ ...target, path: '' })}`,
+})
+
+test('View live opens the published path of the content locale in a new tab', async () => {
+  const path = `/live-${crypto.randomUUID()}`
+  const created = (await host.create(page({ en: path }))).body
+  await host.publish(created.id)
+  await host.save(created.id, page({ en: `${path}-moved` }))
+  mountAdmin(`/admin/cms/pages/${created.id}`)
+  await expect
+    .poll(() => hrefOf('Zobraziť na webe'))
+    .toBe(`${location.origin}/site${path}?locale=en`)
+  expect(link('Zobraziť na webe')!.target).toBe('_blank')
+  expect(link('Zobraziť na webe')!.rel).toBe('noopener')
+
+  chooseLanguage('Taliančina')
+  await expect.poll(() => link('Zobraziť na webe')).toBeUndefined()
+  expect(hrefOf('Zobraziť koncept')).toContain('locale=it')
+})
+
+test('a page that was never published has no View live', async () => {
+  const created = (await host.create(page({ en: `/draft-only-${crypto.randomUUID()}` }))).body
+  mountAdmin(`/admin/cms/pages/${created.id}`)
+  await expect.poll(() => link('Zobraziť koncept')).toBeDefined()
+  expect(link('Zobraziť na webe')).toBeUndefined()
+})
+
+test('View draft opens the host preview of the saved draft in a new tab', async () => {
+  const path = `/saved-${crypto.randomUUID()}`
+  const created = (await host.create(page({ en: path }))).body
+  mountAdmin(`/admin/cms/pages/${created.id}`, withCms({ preview: described('draft') }))
+  const href = `${location.origin}/draft${path}?id=${created.id}&path=&locale=en`
+  await expect.poll(() => hrefOf('Zobraziť koncept')).toBe(href)
+  expect(link('Zobraziť koncept')!.target).toBe('_blank')
+  type('locales.en.path', `${path}-typed`)
+  await nextTick()
+  expect(hrefOf('Zobraziť koncept')).toBe(href)
+})
+
+test('without a preview option there is no View draft', async () => {
+  const created = (await host.create(page({ en: `/no-preview-${crypto.randomUUID()}` }))).body
+  await host.publish(created.id)
+  mountAdmin(`/admin/cms/pages/${created.id}`, withCms({ preview: undefined }))
+  await expect.poll(() => link('Zobraziť na webe')).toBeDefined()
+  expect(link('Zobraziť koncept')).toBeUndefined()
+})
+
+test('a routed item gets both links with its collection; an unrouted item gets neither', async () => {
+  const create = async (collection: string, body: Item['draft']) => {
+    const made = (await host.call<Item>('POST', `/collections/${collection}/items`, { body })).body
+    await host.publishDraft(`/items/${made.id}`)
+    return made
+  }
+  const path = `/blog/${crypto.randomUUID()}`
+  const post = await create('posts', {
+    locales: { en: locale(path) },
+    data: { title: { en: 'Linked post' } },
+  })
+  const category = await create('categories', { locales: {}, data: { name: { en: 'Unlinked' } } })
+  const modules = withCms({ preview: described('draft'), live: described('live') })
+
+  const text = mountAdmin(`/admin/cms/items/${post.id}`, modules)
+  const query = `?id=${post.id}&path=&locale=en&collection=posts`
+  await expect.poll(() => hrefOf('Zobraziť na webe')).toBe(`${location.origin}/live${path}${query}`)
+  expect(hrefOf('Zobraziť koncept')).toBe(`${location.origin}/draft${path}${query}`)
+  text.unmount()
+
+  mountAdmin(`/admin/cms/items/${category.id}`, modules)
+  await expect.poll(() => input('data.name.en')?.value).toBe('Unlinked')
+  await expect.poll(moreActions).toBeTruthy()
+  expect(link('Zobraziť na webe')).toBeUndefined()
+  expect(link('Zobraziť koncept')).toBeUndefined()
+})
+
+test('Unpublish and Delete sit in the More actions menu', async () => {
+  const created = (await host.create(page({ en: `/more-${crypto.randomUUID()}` }))).body
+  await host.publish(created.id)
+  mountAdmin(`/admin/cms/pages/${created.id}`)
+  await expect.poll(moreActions).toBeTruthy()
+  expect(button('Zrušiť zverejnenie')).toBeUndefined()
+  expect(button('Vymazať')).toBeUndefined()
+
+  const remove = await moreAction('Vymazať')
+  expect(remove.closest('[role="menu"]')!.textContent).toContain('Zrušiť zverejnenie')
+  remove.click()
+  await expect
+    .poll(() => document.querySelector('[role="dialog"]')?.textContent)
+    .toContain('Vymazať túto stránku?')
 })

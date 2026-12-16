@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { useI18n } from '@opulonjs/admin'
-import { UButton } from '@opulonjs/ui'
+import { type DropdownMenuItem, UButton, UDropdownMenu } from '@opulonjs/ui'
 import ConfirmDialog from '@opulonjs/ui/components/ConfirmDialog'
 import StatusBadge from '@opulonjs/ui/components/StatusBadge'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { PageStatus } from '../api.ts'
 
-defineProps<{
+const props = defineProps<{
   status: PageStatus
   published: boolean
   pending: boolean
   canEdit: boolean
   canPublish: boolean
   deletable?: boolean
+  liveUrl?: string
+  draftUrl?: string
 }>()
 const emit = defineEmits<{ publish: []; unpublish: []; delete: [] }>()
 
@@ -22,6 +24,21 @@ const unpublish = () => {
   unpublishing.value = false
   emit('unpublish')
 }
+const more = computed<DropdownMenuItem[]>(() => [
+  ...(props.canPublish && props.published
+    ? [{ label: t('cms.page.unpublish'), onSelect: () => (unpublishing.value = true) }]
+    : []),
+  ...(props.canEdit && props.deletable
+    ? [
+        {
+          label: t('cms.page.delete'),
+          icon: 'i-lucide-trash-2',
+          color: 'error' as const,
+          onSelect: () => emit('delete'),
+        },
+      ]
+    : []),
+])
 </script>
 
 <template>
@@ -31,29 +48,43 @@ const unpublish = () => {
     :color="status === 'changed' ? 'warning' : undefined"
   />
   <UButton
+    v-if="liveUrl"
+    :href="liveUrl"
+    external
+    target="_blank"
+    rel="noopener"
+    :label="t('cms.page.viewLive')"
+    trailing-icon="i-lucide-external-link"
+    color="neutral"
+    variant="outline"
+  />
+  <UButton
+    v-if="draftUrl"
+    :href="draftUrl"
+    external
+    target="_blank"
+    rel="noopener"
+    :label="t('cms.page.viewDraft')"
+    trailing-icon="i-lucide-external-link"
+    color="neutral"
+    variant="outline"
+  />
+  <UButton
     v-if="canEdit && canPublish"
     :label="t('cms.page.publish')"
     icon="i-lucide-globe"
     :loading="pending"
     @click="$emit('publish')"
   />
-  <UButton
-    v-if="canPublish && published"
-    :label="t('cms.page.unpublish')"
-    color="neutral"
-    variant="ghost"
-    :disabled="pending"
-    @click="unpublishing = true"
-  />
-  <UButton
-    v-if="canEdit && deletable"
-    :label="t('cms.page.delete')"
-    color="error"
-    variant="ghost"
-    icon="i-lucide-trash-2"
-    :disabled="pending"
-    @click="$emit('delete')"
-  />
+  <UDropdownMenu v-if="more.length" :items="more" :content="{ align: 'end' }" :disabled="pending">
+    <UButton
+      icon="i-lucide-ellipsis"
+      color="neutral"
+      variant="ghost"
+      :aria-label="t('cms.page.moreActions')"
+      :disabled="pending"
+    />
+  </UDropdownMenu>
   <ConfirmDialog
     v-model:open="unpublishing"
     :title="t('cms.unpublish.title')"

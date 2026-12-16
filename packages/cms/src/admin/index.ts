@@ -18,10 +18,10 @@ import {
   type FieldGroup,
   type Label,
 } from '../api.ts'
-import { cmsContextKey, type CmsPreviewOptions } from './context.ts'
+import { cmsContextKey, type CmsLiveOptions, type CmsPreviewOptions } from './context.ts'
 import EditorFailed from './EditorFailed.vue'
 
-export type { CmsPreviewOptions } from './context.ts'
+export type { CmsLiveOptions, CmsPreviewOptions, CmsUrlTarget } from './context.ts'
 export type { CmsWidgetProps } from './use-cms.ts'
 
 /** Widgets cms ships, named after their field kind. */
@@ -45,6 +45,8 @@ export interface CmsAdminOptions {
   readonly widgets?: Readonly<Record<string, Lazy<Component>>>
   /** The host site's page in preview mode, shown live beside the page editor. */
   readonly preview?: CmsPreviewOptions
+  /** The host site's public page, opened by View live in the page and routed item editors. */
+  readonly live?: CmsLiveOptions
 }
 
 /**
@@ -80,6 +82,7 @@ export const cmsAdmin = (options: CmsAdminOptions) => {
   const context = {
     definitions: options.definitions,
     preview: options.preview,
+    live: options.live,
     widgets: Object.fromEntries(
       Object.entries(registered).map(([name, load]) => [
         name,

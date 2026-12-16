@@ -268,6 +268,31 @@ The posted draft is cleaned as Save cleans it (rich text sanitized, URL links an
 trimmed, empty values dropped), whichever widget produced it. A URL link Save would refuse
 (not `https://`, `http://`, `mailto:`, `tel:`, `/` or `#`) is left out of the preview.
 
+### View live and View draft
+
+The header of the page editor and of a routed collection item's editor links to the site in a
+new tab. View draft opens `preview.url` with the saved draft's path; the site shows the draft
+through the editor's session, as in the frame. View live opens `live.url` with the published
+path, and only while the document is published in the chosen content language.
+
+```ts
+cmsAdmin({
+  definitions,
+  live: {
+    url: ({ path, locale }) => `https://www.example.com/${locale}${path}`,
+  },
+  preview: {
+    url: ({ id, path, locale, collection }) =>
+      `https://www.example.com${path}?preview=${id}&locale=${locale}` +
+      (collection ? `&collection=${collection}` : ''),
+  },
+})
+```
+
+Both functions get `{ id, path, locale, collection? }`. `collection` is the collection key of an
+item and unset for a page. A URL that is not `http(s)` shows no link, and so does a missing
+option. Items of collections that are not routed have neither link.
+
 ## Hide a section
 
 Each section in the page editor has a **Hide on the site** switch, whatever its type. A hidden

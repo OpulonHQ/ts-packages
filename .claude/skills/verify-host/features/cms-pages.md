@@ -6,7 +6,8 @@ Editors create a page, set a path and availability per language, add sections, s
 
 - `create` New page opens a picker (`Blank page` plus each host template, with its description and section types) when the host defines templates; the choice creates the page at once and opens `/admin/cms/pages/<id>`. Without templates it creates an empty page in one click.
 - `draft` Save draft -> `Draft saved.` (`PUT /api/cms/pages/<id>/draft`).
-- `publish` Publish saves the draft, then publishes -> `Published.`; Unpublish -> `Unpublished. The page is no longer on the website.`
+- `publish` Publish saves the draft, then publishes -> `Published.`; `More actions` -> Unpublish -> `Unpublished. The page is no longer on the website.` Delete sits in the same menu.
+- `view-links` the header has `View draft` (the frame's URL, new tab) and, while the content language is published, `View live` (`/site<path>?locale=<locale>`; the fixture serves no public page there).
 - `read-api` `GET /api/cms/resolve?path=<path>` 200, Cache-Tag containing `cms` and `cms:page:<id>`, `public, max-age=0, s-maxage=3600`.
 - `redirects` changing a published path adds a redirect.
 - `collection-filters` a collection's list offers one filter per field its definition's `filters` names (posts: Categories, Kind); collections without `filters` show only search.
@@ -49,5 +50,5 @@ Preconditions: a session with cms rights (smoke owner).
 - Every `Languages` box is off on a new page; without one the Read API does not serve the page in that locale.
 - Paths start with `/`, lowercase letters, digits and dashes.
 - Assert that Cache-Tag contains the tags, not equality: linked targets add tags and a large set collapses to `cms:routes`.
-- `getByRole('button', { name: 'Publish', exact: true })`; Unpublish also matches a substring search.
+- `getByRole('button', { name: 'Publish', exact: true })`. Unpublish and Delete: `getByRole('button', { name: 'More actions' })`, then `getByRole('menuitem', { name: 'Unpublish' })`.
 - Local Workers Cache is workerd's; edge purge timing is covered by `pnpm smoke` against the deployed host.

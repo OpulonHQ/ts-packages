@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { adminModules } from '../../admin/modules.ts'
 import { definitions as hostDefinitions } from '../../cms/definitions.ts'
 import { useAdminLifetime } from '../admin-lifetime.ts'
-import { page, saveDraft, section, useCmsHost } from './helpers.ts'
+import { moreAction, moreActions, page, saveDraft, section, useCmsHost } from './helpers.ts'
 
 // Runs in the `admin` vitest project (happy-dom); the admin's fetch goes into the test Worker.
 const admin = useAdminLifetime()
@@ -82,9 +82,9 @@ test('pages list system pages; an editor edits the draft in generated forms and 
   button('Zverejniť')!.click()
   await expect.poll(text).toContain('Zverejnené.')
   expect((await stored(created.id)).status).toBe('published')
-  expect(button('Zrušiť zverejnenie')).toBeDefined()
   // An editor's own page can be deleted; system pages offer no delete.
-  expect(button('Vymazať')).toBeDefined()
+  const unpublish = await moreAction('Zrušiť zverejnenie')
+  expect(unpublish.closest('[role="menu"]')!.textContent).toContain('Vymazať')
 })
 
 const choice = (label: string) =>
@@ -149,7 +149,7 @@ test('a system page offers no delete', async () => {
   const home = body.rows.find((r) => r.systemKey === 'home')!
   const text = mountAdmin(`/admin/cms/pages/${home.id}`)
   await expect.poll(text).toContain('Zverejniť')
-  expect(button('Vymazať')).toBeUndefined()
+  expect(moreActions()).toBeNull()
   await expect.poll(text).toContain('Zatiaľ žiadne publikované revízie.')
 })
 

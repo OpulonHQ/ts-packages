@@ -27,6 +27,7 @@ import {
   useDraftChanges,
   usePages,
   useFocusReturn,
+  viewLinks,
 } from './use-cms.ts'
 
 /** The draft as edited: plain mutable copies of the document's parts. */
@@ -37,7 +38,8 @@ interface Draft {
 
 const { t, locale } = useI18n()
 const pages = usePages()
-const { definitions, preview } = useCmsContext()
+const context = useCmsContext()
+const { definitions, preview } = context
 const route = useRoute()
 const router = useRouter()
 const { pending, status, run, invalidate } = useAction(() => t('cms.errors.failed'))
@@ -68,6 +70,9 @@ const contentLocale = useContentLocale(() => locales.value, status)
 useFocusReturn(
   () => pending.value || revisionPending.value,
   () => form.value,
+)
+const links = computed(() =>
+  page.value ? viewLinks(context, page.value, contentLocale.value) : {},
 )
 const title = computed(() => (page.value ? pageTitle(definitions, page.value, locale.value) : ''))
 const typeLabel = (type: string) => labelText(definitions.sections[type]?.label, locale.value)
@@ -202,6 +207,7 @@ useDraftChanges({
             :can-edit="canEdit"
             :can-publish="pages.can('cms.pages.publish')"
             :deletable="!page.systemKey"
+            v-bind="links"
             @publish="publish"
             @unpublish="unpublish"
             @delete="confirming = true"

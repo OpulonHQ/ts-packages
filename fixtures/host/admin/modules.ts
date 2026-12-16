@@ -8,6 +8,9 @@ import { demoAdmin } from '../modules/demo/admin.ts'
 export const cmsOptions = {
   definitions,
   widgets: { color: () => import('../cms/ColorWidget.vue') },
+  live: {
+    url: ({ path, locale }) => `/site${path}?locale=${encodeURIComponent(locale)}`,
+  },
   preview: {
     url: ({ id, locale }) =>
       `/site/?preview=${encodeURIComponent(id)}&locale=${encodeURIComponent(locale)}`,
