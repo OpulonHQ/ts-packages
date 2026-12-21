@@ -19,6 +19,9 @@ export const assignHeadingIds = (tr: Transaction, owners = new Map<number, strin
     kept.set(pos, id)
     taken.add(id)
   }
+  const uses = new Map<string | null, number>()
+  for (const { id } of headings) uses.set(id, (uses.get(id) ?? 0) + 1)
+  for (const { pos, id } of headings) if (uses.get(id) === 1) claim(pos, id)
   for (const { pos } of headings) claim(pos, owners.get(pos))
   for (const { pos, id } of headings) claim(pos, id)
   for (const { pos, id } of headings) {
