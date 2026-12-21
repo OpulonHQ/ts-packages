@@ -1,5 +1,16 @@
 # @opulonjs/ui
 
+## 0.10.0
+
+### Minor Changes
+
+- f08497d: A rich text heading keeps a stable `id`, and the editor's link dialog offers the headings of the text as link targets. The cms sanitizer now keeps `id` on `h2` and `h3` when it is 1 to 64 letters, digits, `-` or `_` and not already used in the field value; any other `id` is dropped. A link `href="#<id>"` is stored as before. In the cms admin the editor gives a new heading an id such as `h-3fa9c2d1`, keeps it when the heading is reworded, and gives older headings one when their field is next edited. `CmsRichText` outputs the stored ids, so the link scrolls with no host code. Stored content is not migrated and renders unchanged until then. `RichTextControl` and `FieldRichText` take a new `headingIds` prop, off by default, for hosts whose own sanitizer keeps `id` on headings; the kit text has a new `linkHeadings` string.
+- a378d29: A rich text link can open in a new tab: the link popover of `RichTextControl` has an "Open in new tab" switch (English, Slovak, Italian), and cms keeps `target="_blank"` on such a link when it saves, always with `rel="noopener noreferrer"`. Any other `target` and any `rel` sent with the HTML are dropped; a link without the option is stored as before. The editor no longer writes Tiptap's default `target` and `rel` on every link. `RichTextControl` takes `:new-tab-links="false"` to hide the switch; the email template editor does, since an email body keeps only `href`.
+
+### Patch Changes
+
+- ab3de1a: A rich text that ends in a heading, a list or a quote no longer shows unsaved changes as soon as the cursor is placed in it. The editor used to append an empty paragraph to such a text on the first click, which changed the value before anything was typed. Press Enter at the end of the last block to continue with a paragraph.
+
 ## 0.9.0
 
 No changes in this release.
