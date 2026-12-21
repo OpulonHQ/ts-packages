@@ -109,6 +109,7 @@ const select = computed({
     :help="help"
     :toolbar="toolbar"
     :disabled="disabled"
+    heading-ids
   />
   <FieldNumber
     v-else-if="field.widget === 'number'"

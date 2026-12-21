@@ -230,6 +230,191 @@ test('a colour tool shows a stored colour it allows and plain text for one it do
   )
 })
 
+const mountHeadings = (stored: string, headingIds = true) => {
+  const state = reactive<{ value: string | null }>({ value: stored })
+  let control: { insert: (content: string) => void } | null = null
+  const root = defineComponent(
+    () => () =>
+      h(UApp, null, {
+        default: () =>
+          h(RichTextControl, {
+            ref: (instance: unknown) => (control = instance as typeof control),
+            modelValue: state.value,
+            'onUpdate:modelValue': (value: string | null | undefined) =>
+              (state.value = value ?? null),
+            headingIds,
+          }),
+      }),
+  )
+  document.body.innerHTML = '<div id="rich-text-headings"></div>'
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/', component: defineComponent(() => () => h('div')) }],
+  })
+  const app = createApp(root).use(uiPlugin).use(router)
+  app.mount('#rich-text-headings')
+  onTestFinished(() => app.unmount())
+  return { state, insert: (content: string) => control?.insert(content) }
+}
+const select = (selector: string) => {
+  const node = editable()?.querySelector(selector)
+  if (!node) throw new Error(`the editor has no ${selector}`)
+  editable()?.focus()
+  document.getSelection()?.selectAllChildren(node)
+  document.dispatchEvent(new Event('selectionchange'))
+}
+
+test('a heading keeps its id when its text changes, and a heading without one gets one', async () => {
+  const { state, insert } = mountHeadings('<h2 id="fees">Fees</h2><h3>Old</h3><p>word</p>')
+  await expect.poll(() => editable()?.textContent).toBe('FeesOldword')
+
+  select('h2')
+  insert('What it costs')
+  await expect
+    .poll(() => state.value)
+    .toMatch(/^<h2 id="fees">What it costs<\/h2><h3 id="h-[0-9a-f]{8}">Old<\/h3><p>word<\/p>$/)
+})
+
+test('a new heading gets an id, and a second heading never repeats it', async () => {
+  const { state } = mountHeadings('<p>word</p><h2 id="a">One</h2><h3 id="a">Two</h3>')
+  await expect.poll(() => editable()?.textContent).toBe('wordOneTwo')
+
+  selectAll()
+  button('Heading 2')?.click()
+  await expect.poll(() => state.value).toContain('<h2 id="a">One</h2>')
+  const ids = [...(state.value ?? '').matchAll(/<h[23] id="([^"]+)">/g)].map((match) => match[1])
+  expect(ids).toHaveLength(3)
+  expect(new Set(ids).size).toBe(3)
+})
+
+test('the link dialog lists the headings of the text and links the selection to the chosen one', async () => {
+  const { state } = mountHeadings('<p>word</p><h2 id="fees">Fees</h2><h3>Terms</h3>')
+  await expect.poll(() => editable()?.textContent).toBe('wordFeesTerms')
+
+  selectAll()
+  button('Link')?.click()
+  await expect.poll(() => button('Fees')).toBeDefined()
+  button('Fees')?.click()
+  await expect.poll(() => state.value).toContain('href="#fees"')
+  expect(editable()?.querySelector('a')?.textContent).toBe('word')
+
+  selectAll()
+  button('Link')?.click()
+  await expect.poll(() => button('Terms')).toBeDefined()
+  button('Terms')?.click()
+  await expect.poll(() => state.value).toMatch(/href="#(h-[0-9a-f]{8})".*<h3 id="\1">Terms<\/h3>/)
+})
+
+test('without headingIds the editor writes no heading id and offers no headings to link', async () => {
+  const { state } = mountHeadings('<p>word</p><h2 id="fees">Fees</h2>', false)
+  await expect.poll(() => editable()?.textContent).toBe('wordFees')
+
+  selectAll()
+  button('Link')?.click()
+  await expect.poll(() => document.querySelector('input[type="url"]')).not.toBeNull()
+  expect(button('Fees')).toBeUndefined()
+  button('Bold')?.click()
+  await expect.poll(() => state.value).toContain('<strong>word</strong>')
+  expect(state.value).toContain('<h2>Fees</h2>')
+})
+
+type Commands = {
+  setTextSelection: (at: number | { from: number; to: number }) => boolean
+  insertContentAt: (at: number, html: string) => boolean
+  toggleHeading: (attrs: { level: 2 | 3 }) => boolean
+  undo: () => boolean
+  keyboardShortcut: (keys: string) => boolean
+  insertContent: (html: string) => boolean
+}
+const commands = () =>
+  (document.querySelector('.tiptap') as unknown as { editor: { commands: Commands } }).editor
+    .commands
+
+test.each<[string, string, (run: () => Commands) => void, RegExp]>([
+  [
+    'a copy pasted above a heading gets a new id and the heading keeps its own',
+    '<p>x</p><h2 id="fees">Fees</h2><p>y</p>',
+    (run) => run().insertContentAt(3, '<h2 id="fees">Fees</h2>'),
+    /^<p>x<\/p><h2 id="h-[0-9a-f]{8}">Fees<\/h2><h2 id="fees">Fees<\/h2><p>y<\/p>$/,
+  ],
+  [
+    'headings changed to another level together keep their ids',
+    '<h2 id="fees">Fees</h2><h2 id="terms">Terms</h2><p>y</p>',
+    (run) => {
+      run().setTextSelection({ from: 2, to: 9 })
+      run().toggleHeading({ level: 3 })
+    },
+    /^<h3 id="fees">Fees<\/h3><h3 id="terms">Terms<\/h3><p>y<\/p>$/,
+  ],
+  [
+    'two headings rewritten as one keep the id of the first',
+    '<p>x</p><h2 id="fees">Fees</h2><h3 id="terms">Terms</h3><p>y</p>',
+    (run) => {
+      run().setTextSelection({ from: 4, to: 15 })
+      run().keyboardShortcut('Backspace')
+      run().insertContent('Updated Fees')
+    },
+    /^<p>x<\/p><h2 id="fees">Updated Fees<\/h2><p>y<\/p>$/,
+  ],
+  [
+    'a pasted heading whose id Save would drop gets a new id',
+    '<p>x</p><p>y</p>',
+    (run) => run().insertContentAt(3, '<h2 id="h.fees:2026">Fees</h2>'),
+    /^<p>x<\/p><h2 id="h-[0-9a-f]{8}">Fees<\/h2><p>y<\/p>$/,
+  ],
+])('%s', async (_, stored, act, expected) => {
+  const { state } = mountHeadings(stored)
+  await expect.poll(() => editable()?.textContent).toContain('y')
+  act(commands)
+  await expect.poll(() => state.value).toMatch(expected)
+})
+
+test('a value set from outside, as Discard does, is not rewritten with heading ids', async () => {
+  const { state } = mountHeadings('<h2>Old</h2><p>word</p>')
+  await expect.poll(() => editable()?.textContent).toBe('Oldword')
+  selectAll()
+  button('Bold')?.click()
+  await expect.poll(() => state.value).toMatch(/^<h2 id="h-[0-9a-f]{8}">Old<\/h2>/)
+
+  state.value = '<h2>Old</h2><p>word</p>'
+  await expect.poll(() => editable()?.querySelector('strong')).toBeNull()
+  expect(state.value).toBe('<h2>Old</h2><p>word</p>')
+})
+
+test('undo gives a heading back the id it had', async () => {
+  const { state } = mountHeadings('<h2 id="fees">Fees</h2><p>y</p>')
+  await expect.poll(() => editable()?.textContent).toBe('Feesy')
+  select('h2')
+  button('Heading 2')?.click()
+  await expect.poll(() => state.value).toBe('<p>Fees</p><p>y</p>')
+  button('Heading 2')?.click()
+  await expect.poll(() => state.value).toMatch(/^<h2 id="h-[0-9a-f]{8}">Fees<\/h2><p>y<\/p>$/)
+  commands().undo()
+  await expect.poll(() => state.value).toBe('<h2 id="fees">Fees</h2><p>y</p>')
+})
+
+test('undoing the only edit of a text saved without heading ids gives back the saved value', async () => {
+  const { state } = mountHeadings('<h2>Fees</h2><p>word</p>')
+  await expect.poll(() => editable()?.textContent).toBe('Feesword')
+  selectAll()
+  button('Bold')?.click()
+  await expect.poll(() => state.value).toMatch(/^<h2 id="h-[0-9a-f]{8}">Fees<\/h2>/)
+  commands().undo()
+  await expect.poll(() => state.value).toBe('<h2>Fees</h2><p>word</p>')
+})
+
+test('linking a new-tab link to a heading makes it an in-page link', async () => {
+  const { state } = mountHeadings(
+    '<p><a target="_blank" rel="noopener noreferrer" href="https://example.test/x">word</a></p><h2 id="fees">Fees</h2><p>y</p>',
+  )
+  await expect.poll(() => editable()?.textContent).toBe('wordFeesy')
+  select('a')
+  button('Link')?.click()
+  await expect.poll(() => button('Fees')).toBeDefined()
+  button('Fees')?.click()
+  await expect.poll(() => state.value).toContain('<a href="#fees">word</a>')
+})
+
 const linkUrl = () => document.querySelector<HTMLInputElement>('input[type="url"]')
 const newTab = () => document.querySelector<HTMLButtonElement>('button[role="switch"]')
 const typeUrl = (url: string) => {

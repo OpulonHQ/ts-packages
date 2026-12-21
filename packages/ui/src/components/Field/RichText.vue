@@ -10,7 +10,7 @@ import { srOnlyHint, type FieldProps, type RichTextTool } from '../../fields.ts'
 
 const model = defineModel<string | null>()
 
-defineProps<FieldProps & { toolbar?: ReadonlyArray<RichTextTool> }>()
+defineProps<FieldProps & { toolbar?: ReadonlyArray<RichTextTool>; headingIds?: boolean }>()
 </script>
 
 <template>
@@ -24,6 +24,12 @@ defineProps<FieldProps & { toolbar?: ReadonlyArray<RichTextTool> }>()
     :required="required"
     :size="size"
   >
-    <RichTextControl v-model="model" :toolbar="toolbar" :disabled="disabled" :label="label" />
+    <RichTextControl
+      v-model="model"
+      :toolbar="toolbar"
+      :disabled="disabled"
+      :label="label"
+      :heading-ids="headingIds"
+    />
   </UFormField>
 </template>

@@ -299,6 +299,9 @@ importers:
       '@tiptap/extension-highlight':
         specifier: ^3
         version: 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))
+      '@tiptap/pm':
+        specifier: ^3
+        version: 3.31.4
       vue:
         specifier: ^3.5.0
         version: 3.5.43(typescript@6.0.3)
