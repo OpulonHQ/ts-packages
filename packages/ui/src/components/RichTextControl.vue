@@ -16,6 +16,7 @@ import Highlight from '@tiptap/extension-highlight'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { defaultRichTextToolbar, type RichTextButton, type RichTextTool } from '../fields.ts'
 import { colorFormats, colorMark } from '../rich-text-color.ts'
+import { assignHeadingIds, HeadingIds } from '../rich-text-heading-ids.ts'
 import { useKitText } from '../text.ts'
 
 type Editor = Parameters<NonNullable<EditorSlots['default']>>[0]['editor']
@@ -27,8 +28,13 @@ const props = withDefaults(
     disabled?: boolean
     /** The editable area's accessible name: a field's label cannot point at it. */
     label?: string
+    /**
+     * Headings keep a stable `id`, and the link dialog offers them as `#id` targets. Turn it on
+     * only where the stored HTML keeps `id` on h2/h3, as the cms sanitizer does.
+     */
+    headingIds?: boolean
   }>(),
-  { toolbar: () => defaultRichTextToolbar, disabled: false },
+  { toolbar: () => defaultRichTextToolbar, disabled: false, headingIds: false },
 )
 const text = useKitText()
 
@@ -105,6 +111,7 @@ const items = computed(() =>
   ),
 )
 const extensions = computed(() => [
+  ...(props.headingIds ? [HeadingIds] : []),
   ...colorTools.value.map(colorMark),
   ...(props.toolbar.includes('highlight') &&
   !colorTools.value.some((tool) => tool.format === 'highlight')
@@ -136,6 +143,27 @@ function applyLink(editor: Editor) {
   const href = linkUrl.value.trim()
   const chain = editor.chain().focus().extendMarkRange('link')
   ;(href === '' ? chain.unsetLink() : chain.setLink({ href })).run()
+  linkOpen.value = false
+}
+const headings = (editor: Editor) => {
+  const found: { pos: number; text: string }[] = []
+  if (props.headingIds)
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'heading' && node.textContent.trim() !== '')
+        found.push({ pos, text: node.textContent })
+    })
+  return found
+}
+function linkHeading(editor: Editor, pos: number) {
+  editor
+    .chain()
+    .focus()
+    .extendMarkRange('link')
+    .command(({ tr, commands }) => {
+      assignHeadingIds(tr)
+      return commands.setLink({ href: `#${String(tr.doc.nodeAt(pos)?.attrs.id)}` })
+    })
+    .run()
   linkOpen.value = false
 }
 function removeLink(editor: Editor) {
@@ -197,6 +225,25 @@ function removeLink(editor: Editor) {
                   @click="removeLink(editor)"
                 />
                 <UButton size="xs" :label="text.linkApply" @click="applyLink(editor)" />
+              </div>
+              <div
+                v-if="headings(editor).length > 0"
+                role="group"
+                :aria-label="text.linkHeadings"
+                class="flex max-h-48 flex-col gap-1 overflow-y-auto border-t border-default pt-2"
+              >
+                <p class="text-xs text-muted">{{ text.linkHeadings }}</p>
+                <UButton
+                  v-for="heading in headings(editor)"
+                  :key="heading.pos"
+                  size="xs"
+                  color="neutral"
+                  variant="ghost"
+                  icon="i-lucide-heading"
+                  :label="heading.text"
+                  class="justify-start text-left"
+                  @click="linkHeading(editor, heading.pos)"
+                />
               </div>
             </div>
           </template>

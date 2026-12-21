@@ -44,7 +44,8 @@
     "@iconify/vue": "5.0.3",
     "@nuxt/ui": "4.11.3",
     "@tiptap/core": "^3",
-    "@tiptap/extension-highlight": "^3"
+    "@tiptap/extension-highlight": "^3",
+    "@tiptap/pm": "^3"
   },
   "peerDependencies": {
     "vite": "^8.0.0",

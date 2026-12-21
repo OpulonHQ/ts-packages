@@ -35,6 +35,37 @@ test.each([
   expect(await stored(html)).toBe(clean)
 })
 
+const longId = 'a'.repeat(65)
+test.each([
+  [
+    'keeps a safe id on h2 and h3, and a link to it',
+    '<h2 id="intro">A</h2><h3 id="a_B-2">B</h3><p><a href="#intro">up</a></p>',
+    '<h2 id="intro">A</h2><h3 id="a_B-2">B</h3><p><a href="#intro">up</a></p>',
+  ],
+  [
+    'drops an id with characters outside letters, digits, - and _',
+    '<h2 id="a b">A</h2><h2 id="x&quot;onclick=&quot;y">B</h2><h3 id="č">C</h3><h3 id="">D</h3>',
+    '<h2>A</h2><h2>B</h2><h3>C</h3><h3>D</h3>',
+  ],
+  [
+    'drops an id over 64 characters',
+    `<h2 id="${longId}">A</h2><h2 id="${longId.slice(1)}">B</h2>`,
+    `<h2>A</h2><h2 id="${longId.slice(1)}">B</h2>`,
+  ],
+  [
+    'drops a repeated id, keeping the first',
+    '<h2 id="a">A</h2><h3 id="a">B</h3><h2 id="a">C</h2>',
+    '<h2 id="a">A</h2><h3>B</h3><h2>C</h2>',
+  ],
+  [
+    'drops an id on anything but h2 and h3',
+    '<p id="a">x <a id="b" href="#a">y</a></p><ul id="c"><li id="d"><p>z</p></li></ul>',
+    '<p>x <a href="#a">y</a></p><ul><li><p>z</p></li></ul>',
+  ],
+])('rich text %s', async (_, html, clean) => {
+  expect(await stored(html)).toBe(clean)
+})
+
 test('rich text that sanitizes to nothing is not stored', async () => {
   expect(await stored('<script>x</script>')).toBeUndefined()
 })

@@ -47,6 +47,25 @@ test('renders a resolved page’s sections in order, rich text as sanitized HTML
   expect(el.querySelector('script')).toBeNull()
 })
 
+test('a published link to a heading points at the heading the site renders', async () => {
+  const created = await host.create(
+    page({ en: '/anchors' }, [
+      section('rich_text', {
+        body: { en: '<p><a href="#fees">Fees</a></p><h2 id="fees">What it costs</h2>' },
+      }),
+    ]),
+  )
+  await host.publish(created.body.id)
+  const cms = createCmsClient({ fetch: host.publicFetch, baseUrl: 'https://host.test/api/cms' })
+  const resolved = await cms.resolve('/anchors')
+  if (resolved.kind !== 'page') throw new Error('expected a page')
+
+  const el = render(resolved.sections)
+  const target = el.querySelector('a')?.getAttribute('href')
+  expect(target).toBe('#fees')
+  expect(el.querySelector(target!)?.outerHTML).toBe('<h2 id="fees">What it costs</h2>')
+})
+
 test('an unknown section type is skipped with a warning', () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   onTestFinished(() => warn.mockRestore())

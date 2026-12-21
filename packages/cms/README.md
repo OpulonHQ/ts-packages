@@ -179,6 +179,28 @@ An unstyled `mark` shows the browser's default yellow. Removing a format or a co
 field does not clean stored content. The tag stays until that value is next saved, and that save
 drops it.
 
+## Link to a heading
+
+Every `h2` and `h3` of a rich text field has a stable `id`. The editor writes it when the heading
+is created and keeps it when the heading is reworded, so a link to it survives. A heading saved
+before this has no `id` until an editor next changes its field, or picks it as a link target. Until
+then it renders as it did.
+
+The link dialog lists the headings of the text being edited. Picking one stores `href="#<id>"`.
+`CmsRichText` and any `v-html` of the field output the stored `id`, so the link scrolls to the
+heading with no host code. Under a sticky header, offset the target in CSS:
+
+```css
+.cms-rich-text :is(h2, h3) {
+  scroll-margin-top: 5rem;
+}
+```
+
+Save keeps an `id` only on `h2` and `h3`, only when it is 1 to 64 letters, digits, `-` or `_`,
+and only the first time it appears in the field value. Any other `id` is dropped. Content written
+through the API can carry its own ids under the same rule. Ids are unique per field value, not per
+page: two rich text fields on one page can hold the same imported id.
+
 ## Publish in some languages
 
 A page or item is published in the content locales its `locales[<locale>].available` holds. The
