@@ -48,6 +48,10 @@ export const HeadingIds = Extension.create({
     new Plugin({
       appendTransaction: (transactions, oldState, state) => {
         if (!transactions.some((transaction) => transaction.docChanged)) return null
+        // Tiptap's setContent is the only command that sets this meta: a value loaded from
+        // outside (open, discard, language switch) is shown as stored, not rewritten.
+        if (transactions.some((transaction) => transaction.getMeta('preventUpdate') !== undefined))
+          return null
         const owners = new Map<number, string>()
         oldState.doc.descendants((node, pos) => {
           const id = node.type.name === 'heading' ? idOf(node.attrs) : null

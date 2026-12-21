@@ -342,3 +342,15 @@ test.each<[string, string, (run: Commands) => void, RegExp]>([
   act(commands())
   await expect.poll(() => state.value).toMatch(expected)
 })
+
+test('a value set from outside, as Discard does, is not rewritten with heading ids', async () => {
+  const { state } = mountHeadings('<h2>Old</h2><p>word</p>')
+  await expect.poll(() => editable()?.textContent).toBe('Oldword')
+  selectAll()
+  button('Bold')?.click()
+  await expect.poll(() => state.value).toMatch(/^<h2 id="h-[0-9a-f]{8}">Old<\/h2>/)
+
+  state.value = '<h2>Old</h2><p>word</p>'
+  await expect.poll(() => editable()?.querySelector('strong')).toBeNull()
+  expect(state.value).toBe('<h2>Old</h2><p>word</p>')
+})
