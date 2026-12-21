@@ -266,6 +266,7 @@ function insertComponent(locale: string) {
                 :ref="(el) => (editors[l.locale] = el as { insert: (c: string) => void } | null)"
                 v-model="drafts[l.locale]!.body"
                 :disabled="busy"
+                :new-tab-links="false"
               />
               <div
                 class="flex flex-wrap items-end gap-2"

@@ -37,6 +37,7 @@ const en = {
   link: 'Link',
   linkApply: 'Apply',
   linkRemove: 'Remove',
+  linkNewTab: 'Open in new tab',
   colorRemove: 'Remove colour',
   contentLanguage: 'Content language',
   tools: {
@@ -91,6 +92,7 @@ const sk: KitText = {
   link: 'Odkaz',
   linkApply: 'Použiť',
   linkRemove: 'Odstrániť',
+  linkNewTab: 'Otvoriť na novej karte',
   colorRemove: 'Odstrániť farbu',
   contentLanguage: 'Jazyk obsahu',
   tools: {
@@ -143,6 +145,7 @@ const it: KitText = {
   link: 'Link',
   linkApply: 'Applica',
   linkRemove: 'Rimuovi',
+  linkNewTab: 'Apri in una nuova scheda',
   colorRemove: 'Rimuovi colore',
   contentLanguage: 'Lingua del contenuto',
   tools: {
