@@ -1,5 +1,15 @@
 # @opulonjs/admin
 
+## 0.10.0
+
+### Patch Changes
+
+- Updated dependencies [f08497d]
+- Updated dependencies [a378d29]
+- Updated dependencies [ab3de1a]
+  - @opulonjs/ui@0.10.0
+  - @opulonjs/core@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes
