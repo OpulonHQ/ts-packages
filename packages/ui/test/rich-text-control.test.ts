@@ -74,6 +74,14 @@ test('a rich text field names its editable area by the label and describes it by
   await expect.poll(() => editable()?.getAttribute('aria-label')).toBe('Text')
   const ids = editable()!.getAttribute('aria-describedby')?.split(' ') ?? []
   expect(ids.map((id) => document.getElementById(id)?.textContent?.trim())).toContain('Italian')
+
+  document.querySelector<HTMLButtonElement>('button[aria-label="Link"]')?.click()
+  const toggle = () => document.querySelector<HTMLButtonElement>('button[role="switch"]')
+  await expect.poll(toggle).not.toBeNull()
+  expect(document.querySelectorAll(`[id="${toggle()!.id}"]`)).toHaveLength(1)
+  expect(document.querySelector(`label[for="${toggle()!.id}"]`)?.textContent.trim()).toBe(
+    'Open in new tab',
+  )
 })
 
 test.each<[string, ReadonlyArray<RichTextButton> | undefined, boolean]>([
@@ -119,7 +127,11 @@ const colors: RichTextColorTool['colors'] = [
   { name: 'secondary', label: 'Secondary', preview: 'rgb(180, 83, 9)' },
 ]
 
-const mountColors = (stored: string, toolbar: ReadonlyArray<RichTextTool>) => {
+const mountColors = (
+  stored: string,
+  toolbar: ReadonlyArray<RichTextTool>,
+  props: { newTabLinks?: boolean } = {},
+) => {
   const state = reactive<{ value: string | null }>({ value: stored })
   const root = defineComponent(
     () => () =>
@@ -130,6 +142,7 @@ const mountColors = (stored: string, toolbar: ReadonlyArray<RichTextTool>) => {
             'onUpdate:modelValue': (value: string | null | undefined) =>
               (state.value = value ?? null),
             toolbar,
+            ...props,
           }),
       }),
   )
@@ -366,4 +379,87 @@ test('undo gives a heading back the id it had', async () => {
   await expect.poll(() => state.value).toMatch(/^<h2 id="h-[0-9a-f]{8}">Fees<\/h2><p>y<\/p>$/)
   commands().undo()
   await expect.poll(() => state.value).toBe('<h2 id="fees">Fees</h2><p>y</p>')
+})
+
+test('linking a new-tab link to a heading makes it an in-page link', async () => {
+  const { state } = mountHeadings(
+    '<p><a target="_blank" rel="noopener noreferrer" href="https://example.test/x">word</a></p><h2 id="fees">Fees</h2><p>y</p>',
+  )
+  await expect.poll(() => editable()?.textContent).toBe('wordFeesy')
+  select('a')
+  button('Link')?.click()
+  await expect.poll(() => button('Fees')).toBeDefined()
+  button('Fees')?.click()
+  await expect.poll(() => state.value).toContain('<a href="#fees">word</a>')
+})
+
+const linkUrl = () => document.querySelector<HTMLInputElement>('input[type="url"]')
+const newTab = () => document.querySelector<HTMLButtonElement>('button[role="switch"]')
+const typeUrl = (url: string) => {
+  const input = linkUrl()
+  if (!input) throw new Error('the link popover is closed')
+  input.value = url
+  input.dispatchEvent(new Event('input'))
+}
+
+test('a link opens in a new tab only when the switch is on, and turning it off removes the target', async () => {
+  const state = mountColors('<p>word</p>', defaultRichTextToolbar)
+  await expect.poll(() => editable()?.textContent).toBe('word')
+
+  selectAll()
+  button('Link')?.click()
+  await expect.poll(linkUrl).not.toBeNull()
+  expect(newTab()?.getAttribute('aria-checked')).toBe('false')
+  expect(newTab()?.closest('div')?.parentElement?.textContent).toContain('Open in new tab')
+  typeUrl('https://example.test/x')
+  button('Apply')?.click()
+  await expect.poll(() => state.value).toBe('<p><a href="https://example.test/x">word</a></p>')
+
+  selectAll()
+  button('Link')?.click()
+  await expect.poll(linkUrl).not.toBeNull()
+  newTab()?.click()
+  await expect.poll(() => newTab()?.getAttribute('aria-checked')).toBe('true')
+  button('Apply')?.click()
+  await expect
+    .poll(() => state.value)
+    .toBe(
+      '<p><a target="_blank" rel="noopener noreferrer" href="https://example.test/x">word</a></p>',
+    )
+
+  selectAll()
+  button('Link')?.click()
+  await expect.poll(() => newTab()?.getAttribute('aria-checked')).toBe('true')
+  expect(linkUrl()?.value).toBe('https://example.test/x')
+  newTab()?.click()
+  await expect.poll(() => newTab()?.getAttribute('aria-checked')).toBe('false')
+  button('Apply')?.click()
+  await expect.poll(() => state.value).toBe('<p><a href="https://example.test/x">word</a></p>')
+})
+
+test('a stored link without a target is shown and written back unchanged', async () => {
+  const state = mountColors('<p><a href="https://example.test/x">word</a> more</p>', [
+    ...defaultRichTextToolbar,
+  ])
+  await expect.poll(() => editable()?.textContent).toBe('word more')
+  expect(editable()?.querySelector('a')?.outerHTML).toBe(
+    '<a href="https://example.test/x">word</a>',
+  )
+  selectAll()
+  button('Bold')?.click()
+  await expect
+    .poll(() => state.value)
+    .toBe('<p><a href="https://example.test/x"><strong>word</strong></a><strong> more</strong></p>')
+})
+
+test('a control with new-tab links off has no switch and writes a plain link', async () => {
+  const state = mountColors('<p>word</p>', defaultRichTextToolbar, { newTabLinks: false })
+  await expect.poll(() => editable()?.textContent).toBe('word')
+  selectAll()
+  button('Link')?.click()
+  await expect.poll(linkUrl).not.toBeNull()
+  expect(newTab()).toBeNull()
+  typeUrl('https://example.test/x')
+  button('Apply')?.click()
+  await expect.poll(() => state.value).toBe('<p><a href="https://example.test/x">word</a></p>')
 })

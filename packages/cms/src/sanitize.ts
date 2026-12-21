@@ -34,7 +34,16 @@ const formatRules: Record<RichTextFormatName, { readonly tag: string; readonly b
 }
 const headingId = /^[A-Za-z0-9_-]{1,64}$/
 const options: sanitizeHtml.IOptions = {
-  allowedAttributes: { a: ['href'], h2: ['id'], h3: ['id'] },
+  allowedAttributes: { a: ['href', 'target', 'rel'], h2: ['id'], h3: ['id'] },
+  transformTags: {
+    a: (tagName, { href, target }) => ({
+      tagName,
+      attribs: {
+        ...(target === '_blank' ? { target, rel: 'noopener noreferrer' } : {}),
+        ...(href === undefined ? {} : { href }),
+      },
+    }),
+  },
   allowedSchemes: ['http', 'https', 'mailto', 'tel'],
   allowProtocolRelative: false,
   // Text of dropped tags stays, except for these, whose content is never text.
@@ -60,7 +69,7 @@ const sanitize = (html: string, formats: ReadonlyArray<RichTextFormat>): string 
   }
   const clean = sanitizeHtml(html, {
     ...options,
-    transformTags: { h2: heading, h3: heading },
+    transformTags: { ...options.transformTags, h2: heading, h3: heading },
     allowedTags: [...allowedTags, ...formats.map((entry) => formatRules[formatName(entry)].tag)],
     allowedAttributes: {
       ...options.allowedAttributes,

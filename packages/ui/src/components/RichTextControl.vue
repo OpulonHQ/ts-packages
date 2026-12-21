@@ -12,8 +12,9 @@ import UEditor from '@nuxt/ui/components/Editor.vue'
 import UEditorToolbar from '@nuxt/ui/components/EditorToolbar.vue'
 import UInput from '@nuxt/ui/components/Input.vue'
 import UPopover from '@nuxt/ui/components/Popover.vue'
+import USwitch from '@nuxt/ui/components/Switch.vue'
 import Highlight from '@tiptap/extension-highlight'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, useId, useTemplateRef, watch } from 'vue'
 import { defaultRichTextToolbar, type RichTextButton, type RichTextTool } from '../fields.ts'
 import { colorFormats, colorMark } from '../rich-text-color.ts'
 import { assignHeadingIds, HeadingIds } from '../rich-text-heading-ids.ts'
@@ -33,8 +34,15 @@ const props = withDefaults(
      * only where the stored HTML keeps `id` on h2/h3, as the cms sanitizer does.
      */
     headingIds?: boolean
+    /** Offers "Open in new tab" in the link popover; turn it off where the stored HTML drops it. */
+    newTabLinks?: boolean
   }>(),
-  { toolbar: () => defaultRichTextToolbar, disabled: false, headingIds: false },
+  {
+    toolbar: () => defaultRichTextToolbar,
+    disabled: false,
+    headingIds: false,
+    newTabLinks: true,
+  },
 )
 const text = useKitText()
 
@@ -136,13 +144,20 @@ const handlers = {
 
 const linkOpen = ref(false)
 const linkUrl = ref('')
+const linkNewTab = ref(false)
+const linkNewTabId = useId()
 function openLink(editor: Editor) {
-  linkUrl.value = String(editor.getAttributes('link').href ?? '')
+  const { href, target } = editor.getAttributes('link')
+  linkUrl.value = String(href ?? '')
+  linkNewTab.value = target === '_blank'
 }
 function applyLink(editor: Editor) {
   const href = linkUrl.value.trim()
   const chain = editor.chain().focus().extendMarkRange('link')
-  ;(href === '' ? chain.unsetLink() : chain.setLink({ href })).run()
+  const target = linkNewTab.value
+    ? { target: '_blank', rel: 'noopener noreferrer' }
+    : { target: null, rel: null }
+  ;(href === '' ? chain.unsetLink() : chain.setLink({ href, ...target })).run()
   linkOpen.value = false
 }
 const headings = (editor: Editor) => {
@@ -161,7 +176,11 @@ function linkHeading(editor: Editor, pos: number) {
     .extendMarkRange('link')
     .command(({ tr, commands }) => {
       assignHeadingIds(tr)
-      return commands.setLink({ href: `#${String(tr.doc.nodeAt(pos)?.attrs.id)}` })
+      return commands.setLink({
+        href: `#${String(tr.doc.nodeAt(pos)?.attrs.id)}`,
+        target: null,
+        rel: null,
+      })
     })
     .run()
   linkOpen.value = false
@@ -179,7 +198,11 @@ function removeLink(editor: Editor) {
     v-model="html"
     content-type="html"
     :editable="!disabled"
-    :starter-kit="{ heading: { levels: [2, 3] }, codeBlock: false }"
+    :starter-kit="{
+      heading: { levels: [2, 3] },
+      codeBlock: false,
+      link: { HTMLAttributes: { target: null, rel: null } },
+    }"
     :image="false"
     :mention="false"
     :extensions="extensions"
@@ -215,6 +238,13 @@ function removeLink(editor: Editor) {
                 :aria-label="text.link"
                 class="w-full"
                 @keydown.enter.prevent="applyLink(editor)"
+              />
+              <USwitch
+                v-if="newTabLinks"
+                :id="linkNewTabId"
+                v-model="linkNewTab"
+                size="sm"
+                :label="text.linkNewTab"
               />
               <div class="flex justify-end gap-1">
                 <UButton
