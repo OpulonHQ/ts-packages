@@ -15,17 +15,18 @@ export default async (ctx) => {
   const created = await api('POST', '/pages', {
     locales: { en: { path, available: true, seo: { title: `Anchors ${run}`, description: '', image: null, noindex: false } } },
     sections: [
-      { id: crypto.randomUUID(), type: 'rich_text', data: { body: { en: `${old}<h3 id="x y">bad</h3><h3 id="dup">one</h3><h3 id="dup">two</h3><p>end</p>` } } },
+      { id: crypto.randomUUID(), type: 'rich_text', data: { body: { en: `${old}<h3 id="x y">bad</h3><h3 id="dup">one</h3><h3 id="dup">two</h3>` } } },
     ],
   })
   const storedOld = created.draft.sections[0].data.body.en
-  check(storedOld === `${old}<h3>bad</h3><h3 id="dup">one</h3><h3>two</h3><p>end</p>`, `Save keeps a heading without an id as it was, drops an invalid id and a repeated one: ...${storedOld.slice(-90)}`)
+  check(storedOld === `${old}<h3>bad</h3><h3 id="dup">one</h3><h3>two</h3>`, `Save keeps a heading without an id as it was, drops an invalid id and a repeated one: ...${storedOld.slice(-90)}`)
 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`${base}/admin/cms/pages/${created.id}`)
   const body = page.locator('.ProseMirror[aria-label="Text"]').first()
   await body.waitFor()
   const toolbar = body.locator('xpath=ancestor::*[.//button[@aria-label="Link"]][1]')
+  check((await body.locator('> *').last().evaluate((el) => el.tagName)) === 'H3', 'a text that ends in a heading opens without an added empty paragraph')
   await body.locator('p').first().click()
   await page.keyboard.press('Home')
   await page.keyboard.press('Shift+End')
@@ -50,6 +51,12 @@ export default async (ctx) => {
     check((await done).status() === 200, 'Publish: POST .../publish 200')
     await page.getByRole('status').filter({ hasText: 'Published.' }).waitFor()
   }
+  await body.locator('h3').last().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('tail')
+  await body.locator('p').filter({ hasText: /^tail$/ }).waitFor()
+  check((await body.locator('> *').last().evaluate((el) => el.tagName)) === 'P', 'Enter at the end of the last heading starts a paragraph below it')
   await publish()
 
   await body.locator('h2').click()
