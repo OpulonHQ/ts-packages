@@ -304,3 +304,41 @@ test('without headingIds the editor writes no heading id and offers no headings 
   await expect.poll(() => state.value).toContain('<strong>word</strong>')
   expect(state.value).toContain('<h2>Fees</h2>')
 })
+
+type Commands = {
+  setTextSelection: (at: number | { from: number; to: number }) => boolean
+  insertContentAt: (at: number, html: string) => boolean
+  toggleHeading: (attrs: { level: 2 | 3 }) => boolean
+}
+const commands = () =>
+  (document.querySelector('.tiptap') as unknown as { editor: { commands: Commands } }).editor
+    .commands
+
+test.each<[string, string, (run: Commands) => void, RegExp]>([
+  [
+    'a copy pasted above a heading gets a new id and the heading keeps its own',
+    '<p>x</p><h2 id="fees">Fees</h2><p>y</p>',
+    (run) => run.insertContentAt(3, '<h2 id="fees">Fees</h2>'),
+    /^<p>x<\/p><h2 id="h-[0-9a-f]{8}">Fees<\/h2><h2 id="fees">Fees<\/h2><p>y<\/p>$/,
+  ],
+  [
+    'headings changed to another level together keep their ids',
+    '<h2 id="fees">Fees</h2><h2 id="terms">Terms</h2><p>y</p>',
+    (run) => {
+      run.setTextSelection({ from: 2, to: 9 })
+      run.toggleHeading({ level: 3 })
+    },
+    /^<h3 id="fees">Fees<\/h3><h3 id="terms">Terms<\/h3><p>y<\/p>$/,
+  ],
+  [
+    'a pasted heading whose id Save would drop gets a new id',
+    '<p>x</p><p>y</p>',
+    (run) => run.insertContentAt(3, '<h2 id="h.fees:2026">Fees</h2>'),
+    /^<p>x<\/p><h2 id="h-[0-9a-f]{8}">Fees<\/h2><p>y<\/p>$/,
+  ],
+])('%s', async (_, stored, act, expected) => {
+  const { state } = mountHeadings(stored)
+  await expect.poll(() => editable()?.textContent).toContain('y')
+  act(commands())
+  await expect.poll(() => state.value).toMatch(expected)
+})
