@@ -309,6 +309,7 @@ type Commands = {
   setTextSelection: (at: number | { from: number; to: number }) => boolean
   insertContentAt: (at: number, html: string) => boolean
   toggleHeading: (attrs: { level: 2 | 3 }) => boolean
+  undo: () => boolean
 }
 const commands = () =>
   (document.querySelector('.tiptap') as unknown as { editor: { commands: Commands } }).editor
@@ -353,4 +354,16 @@ test('a value set from outside, as Discard does, is not rewritten with heading i
   state.value = '<h2>Old</h2><p>word</p>'
   await expect.poll(() => editable()?.querySelector('strong')).toBeNull()
   expect(state.value).toBe('<h2>Old</h2><p>word</p>')
+})
+
+test('undo gives a heading back the id it had', async () => {
+  const { state } = mountHeadings('<h2 id="fees">Fees</h2><p>y</p>')
+  await expect.poll(() => editable()?.textContent).toBe('Feesy')
+  select('h2')
+  button('Heading 2')?.click()
+  await expect.poll(() => state.value).toBe('<p>Fees</p><p>y</p>')
+  button('Heading 2')?.click()
+  await expect.poll(() => state.value).toMatch(/^<h2 id="h-[0-9a-f]{8}">Fees<\/h2><p>y<\/p>$/)
+  commands().undo()
+  await expect.poll(() => state.value).toBe('<h2 id="fees">Fees</h2><p>y</p>')
 })

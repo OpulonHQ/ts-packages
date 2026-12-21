@@ -18,6 +18,8 @@ export const assignHeadingIds = (tr: Transaction, owners = new Map<number, strin
     kept.set(pos, id)
     taken.add(id)
   }
+  const uses = Map.groupBy(headings, (heading) => heading.id)
+  for (const { pos, id } of headings) if (uses.get(id)?.length === 1) claim(pos, id)
   for (const { pos } of headings) claim(pos, owners.get(pos))
   for (const { pos, id } of headings) claim(pos, id)
   for (const { pos, id } of headings) {
