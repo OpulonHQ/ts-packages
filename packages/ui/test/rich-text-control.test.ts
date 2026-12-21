@@ -381,6 +381,16 @@ test('undo gives a heading back the id it had', async () => {
   await expect.poll(() => state.value).toBe('<h2 id="fees">Fees</h2><p>y</p>')
 })
 
+test('undoing the only edit of a text saved without heading ids gives back the saved value', async () => {
+  const { state } = mountHeadings('<h2>Fees</h2><p>word</p>')
+  await expect.poll(() => editable()?.textContent).toBe('Feesword')
+  selectAll()
+  button('Bold')?.click()
+  await expect.poll(() => state.value).toMatch(/^<h2 id="h-[0-9a-f]{8}">Fees<\/h2>/)
+  commands().undo()
+  await expect.poll(() => state.value).toBe('<h2>Fees</h2><p>word</p>')
+})
+
 test('linking a new-tab link to a heading makes it an in-page link', async () => {
   const { state } = mountHeadings(
     '<p><a target="_blank" rel="noopener noreferrer" href="https://example.test/x">word</a></p><h2 id="fees">Fees</h2><p>y</p>',
