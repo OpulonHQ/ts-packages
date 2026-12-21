@@ -113,6 +113,10 @@ answers 400 for a field `filters` does not name.
 A rich text field offers bold, italic, underline, strikethrough, links, lists, two heading levels
 and quotes. `formats` turns on extra formats for one field. Two ship: `highlight` and `textColor`.
 
+A link can open in a new tab: the editor's link popover has an "Open in new tab" switch. Such a
+link is stored as `<a target="_blank" rel="noopener noreferrer" href="...">`; any other `target`
+and any `rel` sent with the HTML are dropped on Save. Render the stored HTML as it is.
+
 ```ts
 import { fields, type RichTextColor } from '@opulonjs/cms/api'
 

@@ -33,7 +33,16 @@ const formatRules: Record<RichTextFormatName, { readonly tag: string; readonly b
   textColor: { tag: 'span', bare: false },
 }
 const options: sanitizeHtml.IOptions = {
-  allowedAttributes: { a: ['href'] },
+  allowedAttributes: { a: ['href', 'target', 'rel'] },
+  transformTags: {
+    a: (tagName, { href, target }) => ({
+      tagName,
+      attribs: {
+        ...(target === '_blank' ? { target, rel: 'noopener noreferrer' } : {}),
+        ...(href === undefined ? {} : { href }),
+      },
+    }),
+  },
   allowedSchemes: ['http', 'https', 'mailto', 'tel'],
   allowProtocolRelative: false,
   // Text of dropped tags stays, except for these, whose content is never text.

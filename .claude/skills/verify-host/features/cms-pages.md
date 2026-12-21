@@ -8,6 +8,7 @@ Editors create a page, set a path and availability per language, add sections, s
 - `draft` Save draft -> `Draft saved.` (`PUT /api/cms/pages/<id>/draft`).
 - `publish` Publish saves the draft, then publishes -> `Published.`; `More actions` -> Unpublish -> `Unpublished. The page is no longer on the website.` Delete sits in the same menu.
 - `view-links` (`journeys/cms-view-links.mjs`) the header has `View draft` (the frame's URL, new tab) and, while the content language is published, `View live` (`/site<public path>`, which the fixture site resolves through the Read API); a post's `View draft` adds `&collection=posts`.
+- `link-new-tab` (`journeys/cms-link-new-tab.mjs`) a Rich text section's link popover has an `Open in new tab` switch: on saves `target="_blank" rel="noopener noreferrer"`, a reload shows it on, off saves the plain link; another `target` or a sent `rel` posted through the API is dropped.
 - `read-api` `GET /api/cms/resolve?path=<path>` 200, Cache-Tag containing `cms` and `cms:page:<id>`, `public, max-age=0, s-maxage=3600`.
 - `redirects` changing a published path adds a redirect.
 - `collection-filters` a collection's list offers one filter per field its definition's `filters` names (posts: Categories, Kind); collections without `filters` show only search.

@@ -35,6 +35,36 @@ test.each([
   expect(await stored(html)).toBe(clean)
 })
 
+test.each([
+  [
+    'keeps a new-tab link and sets its rel',
+    '<p><a href="https://example.test/x" target="_blank">x</a></p>',
+    '<p><a target="_blank" rel="noopener noreferrer" href="https://example.test/x">x</a></p>',
+  ],
+  [
+    'replaces the rel an editor sent with a new-tab link',
+    '<p><a target="_blank" rel="opener nofollow" href="https://example.test/x">x</a></p>',
+    '<p><a target="_blank" rel="noopener noreferrer" href="https://example.test/x">x</a></p>',
+  ],
+  [
+    'drops any other target',
+    '<p><a href="https://example.test/x" target="_top">x</a></p>',
+    '<p><a href="https://example.test/x">x</a></p>',
+  ],
+  [
+    'drops a rel without a target',
+    '<p><a href="https://example.test/x" rel="opener">x</a></p>',
+    '<p><a href="https://example.test/x">x</a></p>',
+  ],
+  [
+    'still drops a javascript: href on a new-tab link',
+    '<p><a href="javascript:alert(1)" target="_blank">x</a></p>',
+    '<p><a target="_blank" rel="noopener noreferrer">x</a></p>',
+  ],
+])('rich text %s', async (_, html, clean) => {
+  expect(await stored(html)).toBe(clean)
+})
+
 test('rich text that sanitizes to nothing is not stored', async () => {
   expect(await stored('<script>x</script>')).toBeUndefined()
 })
