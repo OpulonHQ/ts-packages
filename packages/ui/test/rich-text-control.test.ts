@@ -485,3 +485,14 @@ test('a control with new-tab links off has no switch and writes a plain link', a
   button('Apply')?.click()
   await expect.poll(() => state.value).toBe('<p><a href="https://example.test/x">word</a></p>')
 })
+
+test.each([
+  ['a heading', '<p>a</p><h2>Fees</h2>'],
+  ['a list', '<p>a</p><ul><li><p>one</p></li></ul>'],
+  ['a quote', '<p>a</p><blockquote><p>q</p></blockquote>'],
+])('placing the cursor in a text that ends in %s leaves the value as stored', async (_, stored) => {
+  const { state } = mountHeadings(stored)
+  await expect.poll(() => editable()?.textContent).toContain('a')
+  commands().setTextSelection(1)
+  expect(state.value).toBe(stored)
+})

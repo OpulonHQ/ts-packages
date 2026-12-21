@@ -201,6 +201,7 @@ function removeLink(editor: Editor) {
     :starter-kit="{
       heading: { levels: [2, 3] },
       codeBlock: false,
+      trailingNode: false,
       link: { HTMLAttributes: { target: null, rel: null } },
     }"
     :image="false"
