@@ -101,6 +101,13 @@ test('a word repeated in another case counts once, in the order and in the word 
   expect(await search(spellings.join(' '), '', 'notes')).toEqual([])
 })
 
+test('a title in capitals is found by the same capitals, whatever the alphabet', async () => {
+  for (const heading of ['ΚΟΣΜΟΣ', 'İstanbul', 'ČERSTVÉ']) {
+    const id = await publish({ locales: {}, data: { heading: { en: heading } } }, 'notes')
+    expect(await search(heading, '', 'notes'), heading).toEqual([id])
+  }
+})
+
 test('an item without a title comes after one with the term in its title', async () => {
   const titled = await publish({ locales: {}, data: { heading: { en: 'Parking' } } }, 'notes')
   const untitled = await publish(

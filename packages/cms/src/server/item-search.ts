@@ -8,8 +8,8 @@ const maxTerms = 10
 export const searchRule = `1 to ${maxTerms} words in at most ${maxLength} characters`
 
 export const parseSearch = (search: string): ReadonlyArray<string> | undefined => {
-  const words = search.toLowerCase().split(/[\s\0]+/)
-  const terms = [...new Set(words.filter((word) => word !== ''))]
+  const words = search.split(/[\s\0]+/).filter((word) => word !== '')
+  const terms = [...new Map(words.map((word) => [word.toLowerCase(), word])).values()]
   return search.length > maxLength || terms.length === 0 || terms.length > maxTerms
     ? undefined
     : terms
@@ -63,7 +63,7 @@ export const itemSearch = (
   const titleField =
     title !== undefined && Object.hasOwn(visible.fields, title) ? visible.fields[title] : undefined
   const titleText = title !== undefined && titleField ? textOf(title, titleField, data) : sql`null`
-  const holds = (text: Fragment) => (term: string) => sql`strpos(${text}, ${term}) > 0`
+  const holds = (text: Fragment) => (term: string) => sql`strpos(${text}, lower(${term})) > 0`
   return {
     from: sql`cross join lateral (
       select lower(coalesce(${titleText}, '')) as title,
