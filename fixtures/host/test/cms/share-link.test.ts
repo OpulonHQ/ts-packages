@@ -193,3 +193,34 @@ test('an address that keeps guessing is held back; a working link from it still 
   expect((await from('203.0.113.9', token)).status).toBe(200)
   expect((await from('203.0.113.10', 'guess')).status).toBe(401)
 })
+
+test('a share link shows no private field of its page or item, by name or value', async () => {
+  const cards = section('cards', {
+    heading: { en: 'Open heading' },
+    cards: [
+      {
+        id: crypto.randomUUID(),
+        data: { title: { en: 'Open card' }, supplier: { en: 'secret-supplier' } },
+      },
+    ],
+  })
+  const { id } = (await host.create(page({ en: `/private-${crypto.randomUUID()}` }, [cards]))).body
+  const post = await host.call<Item>('POST', '/collections/posts/items', {
+    body: {
+      locales: { en: locale(`/blog/${crypto.randomUUID()}`) },
+      data: { title: { en: 'Open post' }, internalNote: { en: 'secret-note' } },
+    },
+  })
+  for (const [document, shown, name, value] of [
+    [`/pages/${id}`, 'Open card', 'supplier', 'secret-supplier'],
+    [`/items/${post.body.id}`, 'Open post', 'internalNote', 'secret-note'],
+  ] as const) {
+    expect(JSON.stringify((await host.call('GET', document)).body)).toContain(value)
+    const { status, body } = await open(document, (await share(document)).token)
+    expect(status).toBe(200)
+    const answer = JSON.stringify(body)
+    expect(answer).toContain(shown)
+    expect(answer).not.toContain(name)
+    expect(answer).not.toContain(value)
+  }
+})
