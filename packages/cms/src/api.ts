@@ -265,11 +265,13 @@ export const Menu = Schema.Struct({
 })
 export type Menu = typeof Menu.Type
 
-/** A menu entry in one locale: label resolved (with fallback), link resolved to an href
- *  (locale-relative path, or the URL; null when the target is not published there). */
+/** A menu entry in one locale: label resolved (with fallback; `translated` is false when the
+ *  default locale's label was used), link resolved to an href (locale-relative path, or the URL;
+ *  null when the target is not published there). */
 export interface ResolvedMenuItem {
   readonly id: string
   readonly label: string
+  readonly translated: boolean
   readonly link: Link
   readonly href: string | null
   readonly children: ReadonlyArray<ResolvedMenuItem>
@@ -277,6 +279,7 @@ export interface ResolvedMenuItem {
 export const ResolvedMenuItem = Schema.Struct({
   id: Schema.String,
   label: Schema.String,
+  translated: Schema.Boolean,
   link: Link,
   href: Schema.NullOr(Schema.String),
   children: Schema.Array(Schema.suspend((): Schema.Codec<ResolvedMenuItem> => ResolvedMenuItem)),

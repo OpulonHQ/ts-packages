@@ -103,6 +103,7 @@ export const resolveMenuItems = (
   items.map((item) => ({
     id: item.id,
     label: item.label[locale] ?? item.label[fallback] ?? '',
+    translated: item.label[locale] !== undefined,
     link: item.link,
     href: href(item.link),
     children: resolveMenuItems(item.children, locale, fallback, href),

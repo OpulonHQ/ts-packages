@@ -220,6 +220,29 @@ lists the items available in Italian.
 Publishing needs each required localized field filled in every available locale, or in the
 default locale, which the Read API falls back to.
 
+## Hide untranslated menu entries
+
+A menu entry without a label in the requested locale answers with the default locale's label.
+Each entry, nested ones included, says which one it got: `translated` is `true` when `label` is
+in the requested locale and `false` when it is the default locale's. The public site answer and
+the menu preview both carry it.
+
+The Read API keeps untranslated entries, so a site that does not want them filters its menu:
+
+```ts
+import type { ResolvedMenuItem } from '@opulonjs/cms/api'
+import { menu } from '@opulonjs/cms/site'
+
+const translatedOnly = (items: ReadonlyArray<ResolvedMenuItem>): Array<ResolvedMenuItem> =>
+  items
+    .filter((item) => item.translated)
+    .map((item) => ({ ...item, children: translatedOnly(item.children) }))
+
+const entries = translatedOnly(menu(site, 'main'))
+```
+
+This also drops the children of an untranslated entry, translated or not.
+
 ## Live preview
 
 The page editor can show the host site's page in a frame and update it as the editor types,
