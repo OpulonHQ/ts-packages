@@ -1,6 +1,6 @@
 import { createAdmin, type AdminOptions } from '../src/createAdmin.ts'
 import { defineAdminModule } from '../src/module.ts'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, inject } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import { expect, onTestFinished, test, vi } from 'vitest'
 
@@ -43,6 +43,20 @@ test.each([false, true])(
     expect(document.body.textContent).not.toContain('original screen')
   },
 )
+
+test('what a module provides in install reaches a host override of its route', async () => {
+  const key = 'demo.context'
+  mount('/protected', {
+    modules: [auth, { ...demo, install: (app) => app.provide(key, 'module context') }],
+    overrides: {
+      'demo.protected': defineComponent(() => {
+        const context = inject(key)
+        return () => h('p', `host screen with ${context}`)
+      }),
+    },
+  })
+  await expect.poll(() => document.body.textContent).toContain('host screen with module context')
+})
 
 test.each([
   ['a VNode', () => h('p', 'functional host screen')],

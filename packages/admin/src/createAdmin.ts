@@ -652,6 +652,7 @@ export const createAdmin = (options: AdminOptions): App => {
     })
     .provide(adminStateKey, state)
     .provide(failedScreenKey, failedScreen)
+  for (const m of options.modules) m.install?.(app)
   const readAgain = () =>
     void ready
       .then(() => (me.value ? read() : undefined))

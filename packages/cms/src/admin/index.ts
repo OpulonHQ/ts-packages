@@ -1,15 +1,5 @@
 import { defineAdminModule, type Lazy } from '@opulonjs/admin'
-import {
-  type App,
-  type Component,
-  defineAsyncComponent,
-  defineComponent,
-  getCurrentInstance,
-  h,
-  provide,
-  type Ref,
-  ref,
-} from 'vue'
+import { type Component, defineAsyncComponent, ref } from 'vue'
 import {
   allFields,
   cmsAuditActions,
@@ -93,71 +83,50 @@ export const cmsAdmin = (options: CmsAdminOptions) => {
       ]),
     ),
   }
-  const contentLocales = new WeakMap<App, Ref<string | undefined>>()
-  const contentLocale = (app: App) => {
-    const known = contentLocales.get(app)
-    if (known) return known
-    const created = ref<string>()
-    contentLocales.set(app, created)
-    return created
-  }
-  const screen =
-    (load: Lazy<Component>): Lazy<Component> =>
-    async () => {
-      const { default: inner } = await load()
-      return {
-        default: defineComponent({
-          setup() {
-            const app = getCurrentInstance()!.appContext.app
-            provide(cmsContextKey, { ...context, contentLocale: contentLocale(app) })
-            return () => h(inner)
-          },
-        }),
-      }
-    }
 
   return defineAdminModule({
     id: 'cms',
     permissions: cmsPermissions,
     auditActions: cmsAuditActions,
+    install: (app) => app.provide(cmsContextKey, { ...context, contentLocale: ref() }),
     routes: [
       {
         name: 'cms.pages',
         path: '/cms/pages',
         permission: 'cms.pages.view',
-        component: screen(() => import('./PagesScreen.vue')),
+        component: () => import('./PagesScreen.vue'),
       },
       {
         name: 'cms.page',
         path: '/cms/pages/:id',
         permission: 'cms.pages.view',
         nav: 'cms.pages',
-        component: screen(() => import('./PageScreen.vue')),
+        component: () => import('./PageScreen.vue'),
       },
       {
         name: 'cms.collections',
         path: '/cms/collections/:collection?',
         permission: 'cms.collections.view',
-        component: screen(() => import('./CollectionsScreen.vue')),
+        component: () => import('./CollectionsScreen.vue'),
       },
       {
         name: 'cms.item',
         path: '/cms/items/:id',
         permission: 'cms.collections.view',
         nav: 'cms.collections',
-        component: screen(() => import('./ItemScreen.vue')),
+        component: () => import('./ItemScreen.vue'),
       },
       {
         name: 'cms.settings',
         path: '/cms/settings',
         permission: 'cms.site.view',
-        component: screen(() => import('./SettingsScreen.vue')),
+        component: () => import('./SettingsScreen.vue'),
       },
       {
         name: 'cms.menus',
         path: '/cms/menus/:key?',
         permission: 'cms.site.view',
-        component: screen(() => import('./MenusScreen.vue')),
+        component: () => import('./MenusScreen.vue'),
       },
       {
         name: 'cms.redirects',

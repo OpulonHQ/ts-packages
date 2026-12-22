@@ -101,16 +101,16 @@ export const opulonAdmin = (options: OpulonAdminOptions = {}): Array<PluginOptio
       name: '@opulonjs/admin',
       // Unbundled like the kit, since module screens import Nuxt UI too; Effect as well, or the
       // raw packages and the prebundled ones load two Effect instances.
-      config: (user) => ({
-        base: '/admin/',
-        optimizeDeps: {
-          exclude: [
-            'effect',
-            '@opulonjs/admin',
-            ...(hostPackages(resolve(user.root ?? '.'))?.names ?? []),
-          ],
-        },
-      }),
+      config: (user) => {
+        const names = hostPackages(resolve(user.root ?? '.'))?.names ?? []
+        return {
+          base: '/admin/',
+          optimizeDeps: {
+            exclude: ['effect', '@opulonjs/admin', ...names],
+            include: names.includes('@opulonjs/cms') ? ['@opulonjs/cms > sanitize-html'] : [],
+          },
+        }
+      },
       transformIndexHtml: () => [
         { tag: 'meta', attrs: { name: 'opulon-build-id', content: buildId }, injectTo: 'head' },
         { tag: 'meta', attrs: { name: 'opulon-api-prefix', content: apiPrefix }, injectTo: 'head' },

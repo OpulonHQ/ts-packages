@@ -33,6 +33,11 @@
       "types": "./dist/admin/index.d.mts",
       "default": "./dist/admin/index.mjs"
     },
+    "./admin/screens": {
+      "@opulonjs/source": "./src/admin/screens.ts",
+      "types": "./dist/admin/screens.d.mts",
+      "default": "./dist/admin/screens.mjs"
+    },
     "./site": {
       "@opulonjs/source": "./src/site/index.ts",
       "types": "./dist/site/index.d.mts",

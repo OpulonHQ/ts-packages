@@ -7,6 +7,7 @@ export default defineConfig({
     'src/api.ts',
     'src/server/index.ts',
     'src/admin/index.ts',
+    'src/admin/screens.ts',
     'src/site/index.ts',
     'src/site/nuxt.ts',
   ],

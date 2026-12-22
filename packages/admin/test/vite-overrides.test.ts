@@ -220,6 +220,27 @@ test.each(['dependencies', 'devDependencies', 'optionalDependencies', 'peerDepen
   },
 )
 
+test('dev starts without warnings for a host that does not install cms', async () => {
+  const fixture = host()
+  const messages: string[] = []
+  const logger = createLogger('silent')
+  logger.warn = logger.warnOnce = logger.error = (message) => void messages.push(message)
+  const server = await createServer(
+    fixture.config(
+      {},
+      {
+        server: { middlewareMode: true, ws: false },
+        optimizeDeps: { entries: ['entry.js'] },
+        customLogger: logger,
+      },
+    ),
+  )
+  onTestFinished(() => server.close())
+  await server.transformRequest('/entry.js')
+  await server.environments.client.depsOptimizer?.scanProcessing
+  expect(messages).toEqual([])
+})
+
 test('checks indirectly installed UI versions through the preset package', async () => {
   const fixture = host()
   rmSync(join(fixture.root, 'node_modules/@opulonjs/ui'), { recursive: true })
