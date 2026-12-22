@@ -1,13 +1,21 @@
 import type { PublicSite, ResolvedItem, ResolvedMedia, ResolvedPage } from '../api.ts'
 
+type HeadMeta =
+  | { name: string; property?: undefined; content: string }
+  | { property: string; name?: undefined; content: string }
+
+type HeadLink =
+  | { rel: 'canonical'; hreflang?: undefined; href: string }
+  | { rel: 'alternate'; hreflang: string; href: string }
+
 /** The `<head>` of a page or item, in the shape `useHead` (unhead) takes. */
 export interface CmsHead {
   readonly title: string
   readonly htmlAttrs: { readonly lang: string }
-  readonly meta: ReadonlyArray<{ name?: string; property?: string; content: string }>
-  readonly link: ReadonlyArray<{ rel: string; href: string; hreflang?: string }>
+  readonly meta: Array<HeadMeta>
+  readonly link: Array<HeadLink>
   /** Structured data: absent when neither the editor nor the host gave any. */
-  readonly script?: ReadonlyArray<{ type: 'application/ld+json'; innerHTML: string }>
+  readonly script?: Array<{ type: 'application/ld+json'; innerHTML: string }>
 }
 
 export interface HeadOptions {
@@ -61,7 +69,7 @@ export const buildHead = (
     ...jsonLd.map((data) => ldScript(JSON.stringify(data))),
   ]
 
-  const meta: Array<{ name?: string; property?: string; content: string }> = [
+  const meta: Array<HeadMeta> = [
     ...(seo.description ? [{ name: 'description', content: seo.description }] : []),
     ...(seo.keywords ? [{ name: 'keywords', content: seo.keywords }] : []),
     ...(seo.noindex ? [{ name: 'robots', content: 'noindex' }] : []),
@@ -95,11 +103,13 @@ export const buildHead = (
     link: [
       { rel: 'canonical', href: canonical },
       ...resolved.alternates.map((a) => ({
-        rel: 'alternate',
+        rel: 'alternate' as const,
         hreflang: a.locale,
         href: url(a.path),
       })),
-      ...(xDefault ? [{ rel: 'alternate', hreflang: 'x-default', href: url(xDefault.path) }] : []),
+      ...(xDefault
+        ? [{ rel: 'alternate' as const, hreflang: 'x-default', href: url(xDefault.path) }]
+        : []),
     ],
     ...(script.length > 0 ? { script } : {}),
   }
