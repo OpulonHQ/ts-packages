@@ -299,8 +299,8 @@ caching are those of the list without `search`, and only published items are fou
 - A search holds 1 to 10 different words in at most 200 characters. Anything else, a blank search
   included, answers 400, so do not send the request while the visitor's search box is empty.
 
-There is no search index: each search that is not cached reads the text of every published item of
-the collection.
+There is no search index. A search that is not cached reads the text of every published item the
+locale offers. `ids` and `ref` narrow the items first.
 
 ## Keep a field private
 

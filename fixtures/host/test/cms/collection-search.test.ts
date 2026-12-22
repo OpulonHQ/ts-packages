@@ -85,6 +85,22 @@ test('a search lists the items that hold every term, those with more terms in th
   expect(await search('lease contract')).toEqual([inTitle, inBoth, inBody])
 })
 
+test('a word repeated in another case counts once, in the order and in the word limit', async () => {
+  const orchard = await publish(
+    { locales: {}, data: { heading: { en: 'Orchard' }, body: { en: '<p>Pruning guide</p>' } } },
+    'notes',
+  )
+  const guide = await publish(
+    { locales: {}, data: { heading: { en: 'Pruning guide' }, body: { en: '<p>Orchard</p>' } } },
+    'notes',
+  )
+  const once = await search('orchard pruning guide', '', 'notes')
+  expect(once).toEqual([guide, orchard])
+  expect(await search('orchard ORCHARD Orchard pruning guide', '', 'notes')).toEqual(once)
+  const spellings = Array.from({ length: 11 }, (_, i) => `${'O'.repeat(i)}${'o'.repeat(11 - i)}`)
+  expect(await search(spellings.join(' '), '', 'notes')).toEqual([])
+})
+
 test('an item without a title comes after one with the term in its title', async () => {
   const titled = await publish({ locales: {}, data: { heading: { en: 'Parking' } } }, 'notes')
   const untitled = await publish(
