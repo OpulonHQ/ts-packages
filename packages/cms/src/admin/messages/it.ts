@@ -113,7 +113,7 @@ export default {
     from: 'Dal percorso',
     to: 'Al percorso',
     pathHelp:
-      'Senza il prefisso della lingua, ad es. /vecchia-pagina. Se termina con /*, reindirizza tutte le pagine sottostanti, ad es. /blog/*.',
+      'Senza il prefisso della lingua, ad es. /vecchia-pagina. Se termina con "/*", reindirizza tutte le pagine sottostanti, ad es. /blog/*.',
     targetHelp:
       'Un percorso, facoltativamente con parametri, ad es. /prenota?tema=cittadinanza. Con un’origine come /blog/*, una destinazione come /notizie/* mantiene il resto dell’indirizzo.',
     notAPath:

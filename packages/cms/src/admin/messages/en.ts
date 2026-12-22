@@ -109,7 +109,7 @@ export default {
     from: 'From path',
     to: 'To path',
     pathHelp:
-      'Without the language prefix, e.g. /old-page. End it with /* to redirect every page below it, e.g. /blog/*.',
+      'Without the language prefix, e.g. /old-page. End it with "/*" to redirect every page below it, e.g. /blog/*.',
     targetHelp:
       'A path, optionally with a query, e.g. /booking?topic=citizenship. After a source like /blog/*, a target like /news/* keeps the rest of the address.',
     notAPath:

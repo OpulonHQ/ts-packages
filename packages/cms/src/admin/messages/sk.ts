@@ -108,7 +108,7 @@ export default {
     from: 'Z cesty',
     to: 'Na cestu',
     pathHelp:
-      'Bez jazykovej predpony, napr. /stara-stranka. Ak ju ukončíte /*, presmerujú sa všetky stránky pod ňou, napr. /blog/*.',
+      'Bez jazykovej predpony, napr. /stara-stranka. Ak ju ukončíte „/*“, presmerujú sa všetky stránky pod ňou, napr. /blog/*.',
     targetHelp:
       'Cesta, voliteľne s parametrami, napr. /rezervacia?tema=obcianstvo. Ak je zdroj napr. /blog/*, cieľ /novinky/* zachová zvyšok adresy.',
     notAPath:
