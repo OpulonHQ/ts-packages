@@ -118,12 +118,13 @@ const select = computed({
     :resolve-image="resolveImage"
     heading-ids
   >
-    <template #image="{ insert, button }">
+    <template #image="{ insert, focus, button }">
       <MediaPicker
         :model-value="null"
         accept="image"
         :disabled="disabled"
         @update:model-value="(id) => id && insert(id)"
+        @picked-close="(event) => (event.preventDefault(), focus())"
       >
         <template #trigger="{ open }"><UButton v-bind="button" @click="open" /></template>
       </MediaPicker>

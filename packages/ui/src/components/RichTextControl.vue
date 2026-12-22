@@ -5,7 +5,7 @@
  * restricted to the toolbar's marks and nodes (no code blocks or mentions); the server still
  * sanitizes what it stores. The `image` tool needs `resolveImage` and the `image` slot, where
  * the caller renders its picker: `button` holds the toolbar button's props, `insert` takes the
- * picked id.
+ * picked id, `focus` puts the focus back at the cursor.
  */
 import type { EditorCustomHandlers, EditorSlots, EditorToolbarItem } from '@nuxt/ui'
 import UButton from '@nuxt/ui/components/Button.vue'
@@ -16,7 +16,7 @@ import UInput from '@nuxt/ui/components/Input.vue'
 import UPopover from '@nuxt/ui/components/Popover.vue'
 import USwitch from '@nuxt/ui/components/Switch.vue'
 import Highlight from '@tiptap/extension-highlight'
-import { NodeSelection, Selection } from '@tiptap/pm/state'
+import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state'
 import { computed, ref, useId, useTemplateRef, watch } from 'vue'
 import {
   defaultRichTextToolbar,
@@ -152,20 +152,29 @@ const imageButton = () =>
     disabled: props.disabled,
   }) as const
 function insertImage(id: string) {
-  editorRef.value?.editor
-    ?.chain()
+  const editor = editorRef.value?.editor
+  if (!editor) return
+  const { selection } = editor.state
+  const at = selection instanceof NodeSelection ? selection.to : selection
+  editor
+    .chain()
     .focus()
-    .insertContent({ type: 'image', attrs: { media: id } })
+    .insertContentAt(at, { type: 'image', attrs: { media: id } })
     .command(({ tr, state }) => {
-      const { selection } = tr
-      if (!(selection instanceof NodeSelection)) return true
-      const { to } = selection
-      if (!tr.doc.resolve(to).nodeAfter) tr.insert(to, state.schema.nodes.paragraph!.create())
-      tr.setSelection(Selection.near(tr.doc.resolve(to)))
+      if (tr.selection instanceof TextSelection) return true
+      const { to } = tr.selection
+      const after = tr.doc.resolve(to)
+      const next = after.nodeAfter && Selection.findFrom(after, 1)
+      if (next instanceof TextSelection) tr.setSelection(next)
+      else
+        tr.insert(to, state.schema.nodes.paragraph!.create()).setSelection(
+          TextSelection.create(tr.doc, to + 1),
+        )
       return true
     })
     .run()
 }
+const focusEditor = () => editorRef.value?.editor?.commands.focus()
 const colorOpen = ref<string | null>(null)
 const isColor = (format: string, color?: string) =>
   editorRef.value?.editor?.isActive(format, color === undefined ? {} : { color }) ?? false
@@ -323,7 +332,7 @@ function removeLink(editor: Editor) {
         </UPopover>
       </template>
       <template #image>
-        <slot name="image" :insert="insertImage" :button="imageButton()" />
+        <slot name="image" :insert="insertImage" :focus="focusEditor" :button="imageButton()" />
       </template>
       <template v-for="tool in colorTools" :key="tool.format" #[tool.format]>
         <UPopover
