@@ -56,10 +56,5 @@
     "tests/no-sleep": {
       "count": 7
     }
-  },
-  "packages/core/test/migrate.test.ts": {
-    "tests/no-sleep": {
-      "count": 1
-    }
   }
 }

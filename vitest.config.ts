@@ -1,6 +1,10 @@
 import vue from '@vitejs/plugin-vue'
+import { realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { defineConfig } from 'vitest/config'
 import { opulonUi } from './packages/ui/src/vite.ts'
+
+process.env.TMPDIR = realpathSync(tmpdir())
 
 // In-repo, packages resolve each other to src through the @opulonjs/source export condition.
 const source = '@opulonjs/source'

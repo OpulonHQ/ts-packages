@@ -11,7 +11,13 @@ const globals = globalThis as unknown as Record<string, unknown>
 for (const key of Object.getOwnPropertyNames(window)) {
   if (!(key in globals)) globals[key] = window[key as keyof Window]
 }
-Object.assign(globals, { window, document: window.document, location: window.location })
+Object.assign(globals, {
+  window,
+  document: window.document,
+  location: window.location,
+  Event: window.Event,
+  CustomEvent: window.CustomEvent,
+})
 Object.defineProperty(globalThis, 'navigator', { value: window.navigator })
 window.document.body.innerHTML = '<div id="app"></div>'
 

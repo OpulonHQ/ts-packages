@@ -1,4 +1,5 @@
 import { editorChunkGroup, opulonAdmin } from '@opulonjs/admin/vite'
+import { join } from 'node:path'
 import { defineConfig } from 'vite'
 import { brand } from './admin/brand.ts'
 import { components } from './admin/override-components.ts'
@@ -7,8 +8,11 @@ import { components } from './admin/override-components.ts'
 export default defineConfig({
   root: 'admin',
   plugins: [
-    // The @opulonjs packages' admin screens are found from package.json; no sources needed.
-    opulonAdmin({ brand, overrides: { components } }),
+    opulonAdmin({
+      brand,
+      sources: [join(import.meta.dirname, 'modules')],
+      overrides: { components },
+    }),
   ],
   build: {
     outDir: '../public/admin',

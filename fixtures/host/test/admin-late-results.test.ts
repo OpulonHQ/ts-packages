@@ -13,16 +13,20 @@ const host = lifetime.track(makeHost(() => db.url, { buildId: 'b1' }))
 
 const held = (matches: (request: Request) => boolean, at: 'request' | 'answer' = 'request') => {
   const gate = lifetime.gate()
-  let state: 'waiting' | 'reached' | 'done' = 'waiting'
+  let state: 'waiting' | 'claimed' | 'reached' | 'done' = 'waiting'
   const wrap =
     (fetch: typeof globalThis.fetch): typeof globalThis.fetch =>
     async (input, init) => {
       if (state !== 'waiting' || !matches(new Request(input, init))) return fetch(input, init)
-      state = 'reached'
+      const hold = () => {
+        state = 'reached'
+        return gate.park()
+      }
+      state = 'claimed'
       try {
-        if (at === 'request') await gate.park()
+        if (at === 'request') await hold()
         const response = await fetch(input, init)
-        if (at === 'answer') await gate.park()
+        if (at === 'answer') await hold()
         return response
       } finally {
         state = 'done'
@@ -30,7 +34,7 @@ const held = (matches: (request: Request) => boolean, at: 'request' | 'answer' =
     }
   return {
     wrap,
-    reached: () => state !== 'waiting',
+    reached: () => state === 'reached' || state === 'done',
     done: () => state === 'done',
     release: () => gate.resolve(),
   }

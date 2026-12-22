@@ -40,3 +40,13 @@ document.querySelector('#app').innerHTML = '<section aria-label="Dashboard"></se
     'assets/table.js',
   ])
 }, 30_000)
+
+test('a page can dispatch the events it constructs', async () => {
+  const root = dist({
+    'index.html': '<script type="module" src="/admin/assets/main.js"></script>',
+    'assets/main.js': `const app = document.querySelector('#app')
+app.addEventListener('ready', () => (app.innerHTML = '<section aria-label="Dashboard"></section>'))
+app.dispatchEvent(new CustomEvent('ready'))`,
+  })
+  expect(await firstRoute(root, {})).toEqual(['assets/main.js'])
+}, 30_000)
