@@ -107,8 +107,10 @@ export default {
     caption: 'Presmerovania',
     from: 'Z cesty',
     to: 'Na cestu',
-    pathHelp: 'Bez jazykovej predpony, napr. /stara-stranka.',
-    targetHelp: 'Cesta, voliteľne s parametrami, napr. /rezervacia?tema=obcianstvo.',
+    pathHelp:
+      'Bez jazykovej predpony, napr. /stara-stranka. Ak ju ukončíte /*, presmerujú sa všetky stránky pod ňou, napr. /blog/*.',
+    targetHelp:
+      'Cesta, voliteľne s parametrami, napr. /rezervacia?tema=obcianstvo. Ak je zdroj napr. /blog/*, cieľ /novinky/* zachová zvyšok adresy.',
     notAPath:
       '„{value}“ nie je cesta: musí sa začínať znakom „/“, nesmie obsahovať medzery, „#“ ani „\\“ a môže mať najviac {max} znakov. Parametre môže mať iba cieľ: „?“ a aspoň jeden znak za cestou.',
     status: 'Typ',

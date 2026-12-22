@@ -77,9 +77,42 @@ const notAPath = (raw: string) =>
   `(at most ${maxPathLength} characters). Only a target may have a query: "?" and at least one ` +
   `character after its path.`
 
+/**
+ * A prefix rule (`/blog/*`) is stored as its prefix with the trailing slash (`/blog/`), which no
+ * canonical path has. A stored literal `/blog/*`, accepted before prefix rules, stays exact.
+ */
+const isPrefix = (from: string) => from.length > 1 && from.endsWith('/')
+const shownFrom = (from: string) => (isPrefix(from) ? `${from}*` : from)
+
+const misplacedStar = (from: string, to: string) =>
+  `"${from}" → "${to}": a "*" may only be the whole last part of a path, as in "/blog/*". A target ` +
+  `may end in "/*" only when its source does, and a source needs a path before it.`
+
+/** The stored `from` of every rule that can match a canonical path: itself, then its prefixes. */
+const matching = (path: string) => {
+  const froms = [path]
+  for (let at = path.lastIndexOf('/'); at > 0; at = path.lastIndexOf('/', at - 1))
+    froms.push(path.slice(0, at + 1))
+  return froms
+}
+
+type Paths = { readonly from: string; readonly to: string }
+const keepsRest = ({ from, to }: Paths) => isPrefix(from) && splitTarget(to).path.endsWith('/*')
+
+/** Where a matching rule sends `path`: a target ending in `/*` receives the rest of it. */
+const targetFor = (rule: Paths, path: string) => {
+  if (!keepsRest(rule)) return rule.to
+  const target = splitTarget(rule.to)
+  return withQuery(target.path.slice(0, -1) + path.slice(rule.from.length), target.query)
+}
+
+/** Browsers stop following redirects after this many. */
+const maxHops = 20
+
 interface Rule {
   readonly id: string
   readonly locale: string
+  /** As stored: see `isPrefix`. */
   readonly from: string
   readonly to: string
   readonly status: RedirectStatus
@@ -104,28 +137,55 @@ const columns = 'id, locale, from_path, to_path, status, auto, created_at, updat
 const toRedirect = (rule: Rule): Redirect => ({
   id: rule.id,
   locale: rule.locale,
-  from: rule.from,
+  from: shownFrom(rule.from),
   to: rule.to,
   status: rule.status,
   auto: rule.auto,
   createdAt: rule.createdAt.toISOString(),
   updatedAt: rule.updatedAt.toISOString(),
 })
-const subject = (rule: Rule) => ({ type: 'redirect', id: rule.id, label: rule.from })
+const subject = (rule: Rule) => ({ type: 'redirect', id: rule.id, label: shownFrom(rule.from) })
 const conflict = (reason: CmsConflict['reason'], message: string) =>
   new CmsConflict({ reason, message })
 const key = (locale: string, path: string) => `${locale}\n${path}`
 
 /**
- * The redirects of some locales in memory, kept flat: every write that would make a chain
- * points the chain's start straight at its end, and writes that would loop, repeat a `from`
- * path, shadow a published path or leave a target longer than `maxPathLength` are refused.
+ * The redirects of some locales in memory. Exact ones are kept flat: every write that would make
+ * a chain of them points the chain's start straight at its end. Writes that would loop, repeat a
+ * `from` path, shadow a published path or leave a target longer than `maxPathLength` are refused.
  * `changes()` lists what to write back.
  */
 const plan = (rows: ReadonlyArray<Rule>, published: ReadonlySet<string>) => {
   const original = new Map(rows.map((r) => [r.id, r]))
   const rules = new Map(rows.map((r) => [key(r.locale, r.from), r]))
   const now = new Date()
+  /**
+   * Whether `rule` would open an endless walk. Follows every rule that matches, not only the one
+   * that wins, and no published page: deleting a redirect or a page later cannot open a loop.
+   */
+  const loops = (rule: Pick<Rule, 'locale' | 'from' | 'to'>) => {
+    const { locale } = rule
+    const at = (from: string) => (from === rule.from ? rule : rules.get(key(locale, from)))
+    const endless = (to: string) => {
+      let paths = new Set([splitTarget(to).path])
+      for (let hop = 0; hop < maxHops && paths.size > 0; hop++)
+        paths = new Set(
+          [...paths].flatMap((path) =>
+            matching(path).flatMap((from) => {
+              const next = at(from)
+              return next ? [splitTarget(targetFor(next, path)).path] : []
+            }),
+          ),
+        )
+      return paths.size > 0
+    }
+    // Every loop through a fixed target passes that target; one through a target that keeps the
+    // rest may show only from another rule's target.
+    return (
+      endless(rule.to) ||
+      (keepsRest(rule) && [...rules.values()].some((r) => r.locale === locale && endless(r.to)))
+    )
+  }
   return {
     get: (locale: string, from: string) => rules.get(key(locale, from)),
     byId: (id: string) => [...rules.values()].find((r) => r.id === id),
@@ -139,21 +199,29 @@ const plan = (rows: ReadonlyArray<Rule>, published: ReadonlySet<string>) => {
         return conflict('path_taken', `"${from}" is the path of a published page.`)
       const existing = rules.get(key(locale, from))
       if (existing && existing.id !== rule.id)
-        return conflict('redirect_taken', `"${from}" already redirects to "${existing.to}".`)
-      // `to` may itself be redirected (one hop at most, as the set is flat).
-      const next = rules.get(key(locale, splitTarget(to).path))?.to
+        return conflict(
+          'redirect_taken',
+          `"${shownFrom(from)}" already redirects to "${existing.to}".`,
+        )
+      // `to` may itself be redirected (one hop at most, as exact redirects are flat).
+      const next = isPrefix(from) ? undefined : rules.get(key(locale, splitTarget(to).path))?.to
       const target = next === undefined ? to : withFallbackQuery(next, to)
       if (splitTarget(target).path === from)
         return conflict('redirect_loop', `"${from}" → "${to}" would loop back to "${from}".`)
       // ponytail: linear scan per write; index rules by target if imports grow past ~10k.
       const repointed = [...rules.values()]
-        .filter((r) => r.locale === locale && splitTarget(r.to).path === from)
+        .filter((r) => r.locale === locale && !isPrefix(r.from) && splitTarget(r.to).path === from)
         .map((r) => ({ ...r, to: withFallbackQuery(target, r.to), updatedAt: now }))
       const long = [{ from, to: target }, ...repointed].find((r) => r.to.length > maxPathLength)
       if (long)
         return conflict(
           'redirect_too_long',
-          `"${long.from}" would redirect to a target longer than ${maxPathLength} characters.`,
+          `"${shownFrom(long.from)}" would redirect to a target longer than ${maxPathLength} characters.`,
+        )
+      if (loops({ ...rule, to: target }))
+        return conflict(
+          'redirect_loop',
+          `"${shownFrom(from)}" → "${to}" would loop through a prefix redirect.`,
         )
       for (const r of repointed) rules.set(key(locale, r.from), r)
       const written: Rule = {
@@ -180,7 +248,7 @@ type Failure = Forbidden | CmsInvalid | CmsConflict
 type Refusal = { message: string; reason?: 'not_a_path'; value?: string }
 
 /**
- * Exact-path redirects per content locale (TSPACK-11 decision 10). Editor methods check the
+ * Exact and prefix redirects per content locale (TSPACK-11 decision 10). Editor methods check the
  * actor's permission; `lookup` is the public read the Read API's `resolve` uses, and
  * `pathsChanged` is called by publishing inside its transaction.
  */
@@ -189,7 +257,8 @@ export class Redirects extends Context.Service<
   {
     /**
      * The redirect for a decoded, locale-relative request path (compared in canonical form:
-     * dot segments, repeated and trailing slashes ignored), if any.
+     * dot segments, repeated and trailing slashes ignored), if any. An exact redirect wins over
+     * a prefix one, a longer prefix over a shorter one.
      */
     readonly lookup: (
       locale: string,
@@ -313,15 +382,27 @@ export class Redirects extends Context.Service<
           : { message: `"${path}" starts with "/${first}", the prefix of ${first} pages.` }
       }
 
+      /** Both paths of a redirect, `from` as stored, or why they are refused. */
+      const rulePaths = (locale: string, raw: Paths) => {
+        const from = localePath(locale, raw.from, 'from')
+        if ('message' in from) return from
+        const to = localePath(locale, raw.to, 'to')
+        if ('message' in to) return to
+        const prefix = /^(.+\/)\*$/.exec(from.path)?.[1]
+        const target = splitTarget(to.path).path
+        const allowed = prefix === undefined ? target : target.replace(/\/\*$/, '')
+        return `${prefix ?? from.path}${allowed}`.includes('*')
+          ? { message: misplacedStar(from.path, to.path) }
+          : { from: prefix ?? from.path, to: to.path }
+      }
+
       const validate = (input: RedirectInput) =>
         Effect.gen(function* () {
           if (!locales.includes(input.locale))
             return yield* new CmsInvalid({ message: `"${input.locale}" is not a content locale.` })
-          const from = localePath(input.locale, input.from, 'from')
-          if ('message' in from) return yield* new CmsInvalid(from)
-          const to = localePath(input.locale, input.to, 'to')
-          if ('message' in to) return yield* new CmsInvalid(to)
-          return { locale: input.locale, from: from.path, to: to.path, status: input.status }
+          const paths = rulePaths(input.locale, input)
+          if ('message' in paths) return yield* new CmsInvalid(paths)
+          return { locale: input.locale, ...paths, status: input.status }
         })
 
       const find = (p: Plan, id: string) => {
@@ -337,14 +418,17 @@ export class Redirects extends Context.Service<
         lookup: Effect.fn('Redirects.lookup')(
           function* (locale: string, path: string) {
             // Already decoded by the caller: canonical only, never decoded twice.
-            const from = canonicalPath(path)
-            if (from === undefined) return Option.none()
-            const [row] = yield* sql<{ to_path: string; status: RedirectStatus }>`
-              select to_path, status from cms.redirect
-              where locale = ${locale} and from_path = ${from}`
-            return Option.fromNullishOr(row).pipe(
-              Option.map((r) => ({ to: r.to_path, status: r.status })),
-            )
+            const canonical = canonicalPath(path)
+            if (canonical === undefined) return Option.none()
+            const [rule] = yield* sql<{ from: string; to: string; status: RedirectStatus }>`
+              select from_path as "from", to_path as "to", status from cms.redirect
+              where locale = ${locale} and from_path in ${sql.in(matching(canonical))}
+              order by length(from_path) desc limit 1`
+            if (!rule) return Option.none()
+            const to = targetFor(rule, canonical)
+            return keepsRest(rule) && to.length > maxPathLength
+              ? Option.none()
+              : Option.some({ to, status: rule.status })
           },
           Effect.catchTag('SqlError', Effect.die),
           withSql,
@@ -406,7 +490,12 @@ export class Redirects extends Context.Service<
                 yield* Audit.record({
                   action: 'cms.redirect.updated',
                   subject: subject(before),
-                  changes: diffFields(before, rule, ['locale', 'from', 'to', 'status']),
+                  changes: diffFields(toRedirect(before), toRedirect(rule), [
+                    'locale',
+                    'from',
+                    'to',
+                    'status',
+                  ]),
                 })
                 return toRedirect(rule)
               }),
@@ -468,24 +557,21 @@ export class Redirects extends Context.Service<
                     result.errors.push({ row: index + 2, ...refusal })
                   const fail = (message: string) => refuse({ message })
                   const rowLocale = cell(locale) || defaultLocale
-                  const fromPath = localePath(rowLocale, cell(from), 'from')
-                  if ('message' in fromPath) return refuse(fromPath)
-                  const toPath = localePath(rowLocale, cell(to), 'to')
-                  if ('message' in toPath) return refuse(toPath)
+                  const paths = rulePaths(rowLocale, { from: cell(from), to: cell(to) })
+                  if ('message' in paths) return refuse(paths)
                   const rawStatus = cell(status) || '301'
                   if (rawStatus !== '301' && rawStatus !== '302')
                     return fail(`The status "${rawStatus.slice(0, 20)}" must be 301 or 302.`)
                   if (!locales.includes(rowLocale))
                     return fail(`"${rowLocale.slice(0, 20)}" is not a content locale.`)
-                  if (p.get(rowLocale, fromPath.path)) {
+                  if (p.get(rowLocale, paths.from)) {
                     result.skipped++
                     return
                   }
                   const outcome = p.put({
                     id: crypto.randomUUID(),
                     locale: rowLocale,
-                    from: fromPath.path,
-                    to: toPath.path,
+                    ...paths,
                     status: rawStatus === '302' ? 302 : 301,
                     auto: false,
                   })

@@ -336,7 +336,8 @@ export type RedirectStatus = typeof RedirectStatus.Type
 /** A redirect as an editor writes it. Paths are locale-relative URL paths (`/old`), stored
  *  decoded and canonical: percent-escapes decoded, dot segments resolved, repeated and trailing
  *  slashes dropped. `to` may end with a query (`/booking?topic=visa`), stored as written and
- *  answered unchanged; `from` is a path only. */
+ *  answered unchanged; `from` is a path only. A `from` ending in `/*` (`/blog/*`) matches every
+ *  path below it, and a `to` whose path then ends in `/*` receives the matched rest. */
 export const RedirectInput = Schema.Struct({
   locale: Schema.String,
   from: Schema.String,
@@ -345,7 +346,7 @@ export const RedirectInput = Schema.Struct({
 })
 export type RedirectInput = typeof RedirectInput.Type
 
-/** An exact-path redirect in one content locale. `auto`: created by a path change on publish. */
+/** A redirect in one content locale. `auto`: created by a path change on publish. */
 export const Redirect = Schema.Struct({
   id: Schema.String,
   ...RedirectInput.fields,

@@ -354,3 +354,26 @@ test.for([
     expect((await stored()).find((r) => r.from === '/later')?.to).toBe('/three')
   },
 )
+
+test('an editor adds a prefix redirect from the form, guided by the help text, and finds it by search', async () => {
+  await host.call('POST', '/redirects', {
+    body: { locale: 'en', from: '/old-team', to: '/team', status: 301 },
+  })
+  const text = mountAdmin('/admin/cms/redirects')
+  await expect.poll(() => row('/old-team')).toBeDefined()
+  button('Nové presmerovanie')!.click()
+  await expect.poll(() => document.querySelector('[name="from"]')).toBeTruthy()
+  expect(text()).toContain('/blog/*')
+  expect(text()).toContain('/novinky/*')
+  type('from', '/blog/*')
+  type('to', '/news/*')
+  button('Uložiť')!.click()
+  await expect.poll(text).toContain('Presmerovanie uložené.')
+  await expect.poll(() => row('/blog/*')?.textContent).toContain('/news/*')
+
+  const search = document.querySelector<HTMLInputElement>('input[placeholder="Hľadať…"]')!
+  search.value = '/blog/*'
+  search.dispatchEvent(new Event('input'))
+  await expect.poll(() => row('/old-team')).toBeUndefined()
+  expect(row('/blog/*')).toBeDefined()
+})
