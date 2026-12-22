@@ -2,7 +2,7 @@
 // module: the public site bundle must not load Effect or HttpApiClient.
 import type { ItemPreview, PagePreview, PublicItems, PublicSite, ResolveResult } from '../api.ts'
 
-/** A Read API answer that was not a success (4xx/5xx). */
+/** A Read API answer that was not a success (4xx/5xx). `url` leaves a share link's token out. */
 export class CmsRequestError extends Error {
   override readonly name = 'CmsRequestError'
   constructor(
@@ -41,12 +41,15 @@ export type CmsClient = ReturnType<typeof createCmsClient>
 
 export const createCmsClient = ({ fetch, baseUrl = '/api/cms' }: CmsClientOptions) => {
   const get = async <T>(path: string, query: Record<string, string | undefined> = {}) => {
-    const search = new URLSearchParams(
-      Object.entries(query).filter((e): e is [string, string] => e[1] !== undefined),
-    ).toString()
-    const url = `${baseUrl}${path}${search ? `?${search}` : ''}`
-    const response = await fetch(url, { headers: { accept: 'application/json' } })
-    if (!response.ok) throw new CmsRequestError(response.status, url)
+    const address = (parameters: typeof query) => {
+      const search = new URLSearchParams(
+        Object.entries(parameters).filter((e): e is [string, string] => e[1] !== undefined),
+      ).toString()
+      return `${baseUrl}${path}${search ? `?${search}` : ''}`
+    }
+    const response = await fetch(address(query), { headers: { accept: 'application/json' } })
+    if (!response.ok)
+      throw new CmsRequestError(response.status, address({ ...query, token: undefined }))
     return (await response.json()) as T
   }
   const key = encodeURIComponent
@@ -64,11 +67,13 @@ export const createCmsClient = ({ fetch, baseUrl = '/api/cms' }: CmsClientOption
         ref: q.ref,
         ids: q.ids?.join(','),
       }),
-    /** A page's draft; needs an editor session (cms.pages.view). Never cached. */
-    previewPage: (id: string, locale?: string) =>
-      get<PagePreview>(`/pages/${key(id)}/preview`, { locale }),
-    /** An item's draft; needs an editor session (cms.collections.view). Never cached. */
-    previewItem: (id: string, locale?: string) =>
-      get<ItemPreview>(`/items/${key(id)}/preview`, { locale }),
+    /** A page's draft; needs an editor session (cms.pages.view), or the `token` of the page's
+     *  share link. Never cached. */
+    previewPage: (id: string, locale?: string, token?: string) =>
+      get<PagePreview>(`/pages/${key(id)}/preview`, { locale, token }),
+    /** An item's draft; needs an editor session (cms.collections.view), or the `token` of the
+     *  item's share link. Never cached. */
+    previewItem: (id: string, locale?: string, token?: string) =>
+      get<ItemPreview>(`/items/${key(id)}/preview`, { locale, token }),
   }
 }

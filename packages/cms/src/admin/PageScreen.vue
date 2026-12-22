@@ -207,6 +207,7 @@ useDraftChanges({
             :can-edit="canEdit"
             :can-publish="pages.can('cms.pages.publish')"
             :deletable="!page.systemKey"
+            :share="{ kind: 'page', id: page.id }"
             v-bind="links"
             @publish="publish"
             @unpublish="unpublish"

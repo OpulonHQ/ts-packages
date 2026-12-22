@@ -15,5 +15,10 @@ const { data: site } = await useAsyncData('plain-site', () =>
 <template>
   <header>Fixture site</header>
   <p v-if="plain">Hello {{ name ?? 'guest' }} ({{ site?.locale }})</p>
-  <CmsPage v-else :path="url.pathname" :preview="url.searchParams.get('preview')" />
+  <CmsPage
+    v-else
+    :path="url.pathname"
+    :preview="url.searchParams.get('preview')"
+    :token="url.searchParams.get('token')"
+  />
 </template>

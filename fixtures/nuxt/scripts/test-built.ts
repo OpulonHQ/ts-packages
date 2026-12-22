@@ -139,6 +139,29 @@ try {
   const published = await call('POST', `/api/cms/pages/${id}/publish?version=${version}`)
   check(published.response.status === 200, `publish ${published.response.status}`)
 
+  const share = await call('POST', `/api/cms/pages/${id}/share-link`)
+  check(share.response.status === 200, `share-link ${share.response.status} ${share.text}`)
+  const { token } = JSON.parse(share.text) as { token: string }
+  cookie = ''
+  for (const [label, value, opens] of [
+    ['shared draft', token, true],
+    ['wrong token', 'wrong-token', false],
+  ] as const) {
+    const shared = await call('GET', `${path}?preview=${id}&token=${value}`)
+    const sent = Object.fromEntries(
+      ['cache-control', 'cache-tag', 'referrer-policy', 'x-robots-tag'].map((header) => [
+        header,
+        shared.response.headers.get(header),
+      ]),
+    )
+    check(shared.text.includes('Built page') === opens, `${label} body ${shared.text}`)
+    check(sent['cache-control'] === 'private, no-store', `${label} ${JSON.stringify(sent)}`)
+    check(sent['cache-tag'] === null, `${label} ${JSON.stringify(sent)}`)
+    check(sent['referrer-policy'] === 'no-referrer', `${label} ${JSON.stringify(sent)}`)
+    check(sent['x-robots-tag'] === 'noindex, nofollow', `${label} ${JSON.stringify(sent)}`)
+    console.log(`ok  ${label}, signed out: ${opens ? 'opens' : 'no draft'} ${JSON.stringify(sent)}`)
+  }
+
   // The personalized `send` route: no Cache-Control of its own, so the plugin's default.
   cookie = 'name=alice'
   const hello = await call('GET', '/hello')

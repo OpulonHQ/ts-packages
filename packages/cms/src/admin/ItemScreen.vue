@@ -172,6 +172,7 @@ useDraftChanges({
             :can-edit="canEdit"
             :can-publish="content.can('cms.collections.publish')"
             deletable
+            :share="{ kind: 'item', id: item.id }"
             v-bind="links"
             @publish="publish"
             @unpublish="unpublish"

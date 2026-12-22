@@ -1,4 +1,4 @@
-import { readCacheControl } from '@opulonjs/cms/api'
+import { readCacheControl, type ShareLink } from '@opulonjs/cms/api'
 import type { CmsClient } from '@opulonjs/cms/site'
 import {
   type CmsEvent,
@@ -155,6 +155,42 @@ test('?preview forwards the editor session to the cms and keeps even an opted-in
   await expect((await render(plain.event)).previewPage(created.body.id)).rejects.toMatchObject({
     status: 401,
   })
+})
+
+test('?preview&token reads the shared draft without the visitor session, private and without referrers', async () => {
+  const shared = (await host.create(page({ en: '/shared' }))).body
+  const other = (await host.create(page({ en: '/not-shared' }))).body
+  const link = await host.call<ShareLink>('POST', `/pages/${shared.id}/share-link`)
+  const { token } = link.body
+
+  const visit = request(
+    `https://example.com/shared?preview=${shared.id}&token=${token}`,
+    await host.cookie(),
+  )
+  const cms = await render(visit.event, { publicPage: true })
+  expect(await cms.previewPage(shared.id, 'en', token)).toMatchObject({ path: '/shared' })
+  await cms.site()
+  await expect(cms.previewPage(other.id, 'en', token)).rejects.toMatchObject({ status: 401 })
+  await expect(cms.previewPage(shared.id, 'en')).rejects.toMatchObject({ status: 401 })
+  expect(finish(visit)).toEqual({
+    ...privateNoStore,
+    'referrer-policy': 'no-referrer',
+    'x-robots-tag': 'noindex, nofollow',
+  })
+})
+
+test('wrong tokens count against the visitor who sent them, not against the whole site', async () => {
+  const { id } = (await host.create(page({ en: '/guessed' }))).body
+  const guess = async (ip: string) => {
+    const url = `https://example.com/guessed?preview=${id}&token=guess`
+    const event = workersEvent(url, host.env(), new Headers())
+    event.headers.set('cf-connecting-ip', ip)
+    hooks.request(event)
+    return (await event.context.cms!.fetch(`/api/cms/pages/${id}/preview?token=guess`)).status
+  }
+  for (let i = 0; i < 30; i++) await guess('203.0.113.20')
+  expect(await guess('203.0.113.20')).toBe(429)
+  expect(await guess('203.0.113.21')).toBe(401)
 })
 
 test('outside ?preview, credentials passed to the cms fetch are dropped and an uncacheable read keeps an opted-in page private', async () => {

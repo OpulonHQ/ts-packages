@@ -13,6 +13,7 @@ import { ResolvedMedia } from '@opulonjs/media/api'
 import { Schema } from 'effect'
 import * as HttpApiEndpoint from 'effect/http-api/HttpApiEndpoint'
 import * as HttpApiGroup from 'effect/http-api/HttpApiGroup'
+import * as HttpApiMiddleware from 'effect/http-api/HttpApiMiddleware'
 import * as HttpApiSchema from 'effect/http-api/HttpApiSchema'
 import { type Field, type FieldGroup, Link } from './definitions.ts'
 
@@ -43,10 +44,14 @@ export const cmsAuditActions = [
   { key: 'cms.page.published', subject: 'page' },
   { key: 'cms.page.unpublished', subject: 'page' },
   { key: 'cms.page.deleted', subject: 'page' },
+  { key: 'cms.page.shareLinkCreated', subject: 'page' },
+  { key: 'cms.page.shareLinkRevoked', subject: 'page' },
   { key: 'cms.item.restored', subject: 'item' },
   { key: 'cms.item.published', subject: 'item' },
   { key: 'cms.item.unpublished', subject: 'item' },
   { key: 'cms.item.deleted', subject: 'item' },
+  { key: 'cms.item.shareLinkCreated', subject: 'item' },
+  { key: 'cms.item.shareLinkRevoked', subject: 'item' },
   { key: 'cms.settings.restored', subject: 'settings' },
   { key: 'cms.settings.published', subject: 'settings' },
   { key: 'cms.settings.unpublished', subject: 'settings' },
@@ -414,11 +419,32 @@ export type SettingsRevision = typeof SettingsRevision.Type
 export const MenuRevision = Schema.Struct({ ...RevisionSummary.fields, document: MenuDocument })
 export type MenuRevision = typeof MenuRevision.Type
 
+/** A document's share link as the admin may read it back: never its token. */
+export const ShareLinkInfo = Schema.Struct({ expiresAt: Schema.String })
+export type ShareLinkInfo = typeof ShareLinkInfo.Type
+/** A new share link. The token is answered once: only its hash is stored. */
+export const ShareLink = Schema.Struct({ ...ShareLinkInfo.fields, token: Schema.String })
+export type ShareLink = typeof ShareLink.Type
+
+/** Too many preview requests with a wrong share token from one address. */
+export class PreviewRateLimited extends Schema.TaggedError<PreviewRateLimited>()(
+  'PreviewRateLimited',
+  { retryAfter: Schema.Number },
+  { httpApiStatus: 429 },
+) {}
+
+/** Lets a document's share link (`?token=`) stand in for the session on its preview endpoint. */
+export class PreviewToken extends HttpApiMiddleware.Service<PreviewToken>()(
+  '@opulonjs/cms/PreviewToken',
+  { error: PreviewRateLimited },
+) {}
+
 const id = { id: Schema.String }
 const collection = { collection: Schema.String }
 const key = { key: Schema.String }
 const loadedVersion = { version: Schema.NumberFromString.check(Schema.isInt()) }
 const localeQuery = { locale: Schema.optionalKey(Schema.String) }
+const previewQuery = { ...localeQuery, token: Schema.optionalKey(Schema.String) }
 
 export const CmsGroup = HttpApiGroup.make('cms')
   .add(
@@ -565,10 +591,13 @@ export const CmsGroup = HttpApiGroup.make('cms')
     // Preview: an admin session reads the draft; answered `private, no-store`.
     HttpApiEndpoint.get('previewPage', '/pages/:id/preview', {
       params: id,
-      query: { locale: Schema.optionalKey(Schema.String) },
+      query: previewQuery,
       success: PagePreview,
       error: CmsNotFound,
-    }).annotate(Policy, 'cms.pages.view'),
+    })
+      .annotate(Policy, 'cms.pages.view')
+      .middleware(Authorization)
+      .middleware(PreviewToken),
   )
   .add(
     HttpApiEndpoint.post('previewPageDraft', '/pages/:id/preview', {
@@ -635,10 +664,53 @@ export const CmsGroup = HttpApiGroup.make('cms')
   .add(
     HttpApiEndpoint.get('previewItem', '/items/:id/preview', {
       params: id,
-      query: localeQuery,
+      query: previewQuery,
       success: ItemPreview,
       error: CmsNotFound,
-    }).annotate(Policy, 'cms.collections.view'),
+    })
+      .annotate(Policy, 'cms.collections.view')
+      .middleware(Authorization)
+      .middleware(PreviewToken),
+  )
+  .add(
+    HttpApiEndpoint.get('getPageShareLink', '/pages/:id/share-link', {
+      params: id,
+      success: Schema.NullOr(ShareLinkInfo),
+      error: CmsNotFound,
+    }).annotate(Policy, 'cms.pages.edit'),
+  )
+  .add(
+    HttpApiEndpoint.post('createPageShareLink', '/pages/:id/share-link', {
+      params: id,
+      success: ShareLink,
+      error: CmsNotFound,
+    }).annotate(Policy, 'cms.pages.edit'),
+  )
+  .add(
+    HttpApiEndpoint.delete('revokePageShareLink', '/pages/:id/share-link', {
+      params: id,
+      error: CmsNotFound,
+    }).annotate(Policy, 'cms.pages.edit'),
+  )
+  .add(
+    HttpApiEndpoint.get('getItemShareLink', '/items/:id/share-link', {
+      params: id,
+      success: Schema.NullOr(ShareLinkInfo),
+      error: CmsNotFound,
+    }).annotate(Policy, 'cms.collections.edit'),
+  )
+  .add(
+    HttpApiEndpoint.post('createItemShareLink', '/items/:id/share-link', {
+      params: id,
+      success: ShareLink,
+      error: CmsNotFound,
+    }).annotate(Policy, 'cms.collections.edit'),
+  )
+  .add(
+    HttpApiEndpoint.delete('revokeItemShareLink', '/items/:id/share-link', {
+      params: id,
+      error: CmsNotFound,
+    }).annotate(Policy, 'cms.collections.edit'),
   )
   .add(
     HttpApiEndpoint.get('getSettings', '/settings', { success: SiteSettings }).annotate(

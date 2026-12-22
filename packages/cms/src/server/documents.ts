@@ -19,6 +19,7 @@ import {
 import { cacheTags } from './cache.ts'
 import { uuid } from '../document-rules.ts'
 import { Redirects } from './redirects.ts'
+import { hashShareToken, newShareToken, shareLinkDays } from './share-link.ts'
 
 /** What `cms.document.kind` holds; `key` names the system page, collection or menu. */
 export type DocumentKind = 'page' | 'item' | 'settings' | 'menu'
@@ -55,12 +56,15 @@ export interface DocumentSpec<D> {
     readonly published: string
     readonly unpublished: string
     readonly deleted?: string
+    readonly shareLinkCreated?: string
+    readonly shareLinkRevoked?: string
   }
   readonly subject: (row: DocumentRow<D>) => {
     readonly type: string
     readonly id: string
     readonly label: string
   }
+  readonly shareable?: (row: DocumentRow<D>) => boolean
   /** Cache-Tags purged when the published document changes. */
   readonly tags: (row: DocumentRow<D>) => ReadonlyArray<string>
   /** Validates and normalizes a draft; `key` is the document's key (an item's collection). */
@@ -220,6 +224,11 @@ export const makeDocuments = Effect.gen(function* () {
         )
       })
 
+    const requireShareable = (row: DocumentRow<D>) =>
+      spec.shareable?.(row) === false
+        ? Effect.fail(new CmsNotFound({ id: row.id }))
+        : Effect.succeed(row)
+
     const publishedPaths = (document: D): ReadonlyArray<PublishedPath> =>
       Object.entries(spec.routes?.(document) ?? {})
         .filter(([, l]) => l.available && l.path !== '')
@@ -320,6 +329,86 @@ export const makeDocuments = Effect.gen(function* () {
         function* (ref: string) {
           yield* requirePermission(spec.permissions.view)
           return yield* find(ref)
+        },
+        Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
+        withSql,
+      ),
+
+      getByShareToken: Effect.fn('Documents.getByShareToken')(
+        function* (ref: string, token: string) {
+          if (!uuid.test(ref)) return yield* new CmsNotFound({ id: ref })
+          const hash = yield* hashShareToken(token)
+          return yield* one(
+            sql`select ${sql.literal(columns)} from cms.document
+              where id = ${ref} and kind = ${spec.kind} and exists (
+                select 1 from cms.preview_link
+                where document_id = ${ref} and token_hash = ${hash} and expires_at > now())`,
+            ref,
+          ).pipe(Effect.flatMap(requireShareable))
+        },
+        Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
+        withSql,
+      ),
+
+      shareLink: Effect.fn('Documents.shareLink')(
+        function* (ref: string) {
+          yield* requirePermission(spec.permissions.edit)
+          const row = yield* find(ref)
+          const [link] = yield* sql<{ expires_at: Date }>`select expires_at from cms.preview_link
+            where document_id = ${row.id} and expires_at > now()`
+          return link ? { expiresAt: link.expires_at.toISOString() } : null
+        },
+        Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
+        withSql,
+      ),
+
+      createShareLink: Effect.fn('Documents.createShareLink')(
+        function* (ref: string) {
+          yield* requirePermission(spec.permissions.edit)
+          const actor = yield* CurrentActor
+          const token = newShareToken()
+          const hash = yield* hashShareToken(token)
+          return yield* withTransaction(
+            Effect.gen(function* () {
+              const row = yield* find(ref, true).pipe(Effect.flatMap(requireShareable))
+              yield* sql`delete from cms.preview_link where document_id = ${row.id}`
+              const [link] = yield* sql<{ expires_at: Date }>`insert into cms.preview_link
+                (id, document_id, token_hash, expires_at, created_by)
+                values (${crypto.randomUUID()}, ${row.id}, ${hash},
+                  now() + make_interval(days => ${shareLinkDays}),
+                  ${actor.kind === 'user' ? actor.id : null})
+                returning expires_at`
+              const expiresAt = link!.expires_at.toISOString()
+              if (spec.actions.shareLinkCreated)
+                yield* Audit.record({
+                  action: spec.actions.shareLinkCreated,
+                  subject: spec.subject(row),
+                  context: { expiresAt },
+                })
+              return { token, expiresAt }
+            }),
+          )
+        },
+        Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
+        withSql,
+      ),
+
+      revokeShareLink: Effect.fn('Documents.revokeShareLink')(
+        function* (ref: string) {
+          yield* requirePermission(spec.permissions.edit)
+          yield* withTransaction(
+            Effect.gen(function* () {
+              const row = yield* find(ref, true)
+              const [link] = yield* sql<{ expires_at: Date }>`delete from cms.preview_link
+                where document_id = ${row.id} returning expires_at`
+              if (link && spec.actions.shareLinkRevoked)
+                yield* Audit.record({
+                  action: spec.actions.shareLinkRevoked,
+                  subject: spec.subject(row),
+                  context: { expiresAt: link.expires_at.toISOString() },
+                })
+            }),
+          )
         },
         Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
         withSql,
