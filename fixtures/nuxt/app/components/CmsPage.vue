@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { buildHead } from '@opulonjs/cms/site'
 import { useCmsClient, useCmsPublicPage } from '@opulonjs/cms/site/nuxt'
 
 // Nothing here depends on the visitor (a preview stays private anyway): cache it publicly.
@@ -14,6 +15,9 @@ const { data } = await useAsyncData(`cms:${props.path}:${props.preview}`, async 
 // Nuxt's error page answers (through Nitro's error handler, past render:response).
 const page = data.value?.page
 if (page && 'kind' in page && page.kind === 'not_found') throw createError({ statusCode: 404 })
+if (data.value && page && 'kind' in page && (page.kind === 'page' || page.kind === 'item')) {
+  useHead(buildHead(page, data.value.site, { origin: useRequestURL().origin }))
+}
 </script>
 
 <template>
