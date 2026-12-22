@@ -22,14 +22,10 @@ watch(open, (now) => {
   loaded.value = false
   manual.value = undefined
   if (now)
-    void run(
-      async () => ({ current: await api.get() }),
-      '',
-      ({ current }) => {
-        link.value = current
-        loaded.value = true
-      },
-    )
+    void run(api.get, '', (current) => {
+      link.value = current
+      loaded.value = true
+    })
 })
 
 const withToken = (token: string) => {
@@ -55,14 +51,10 @@ const copy = async () => {
 }
 const revoke = async () => {
   manual.value = undefined
-  await run(
-    async () => {
-      await api.revoke()
-      return true
-    },
-    t('cms.share.revoked'),
-    () => (link.value = null),
-  )
+  await run(async (current) => {
+    await api.revoke()
+    if (current()) link.value = null
+  }, t('cms.share.revoked'))
 }
 </script>
 
