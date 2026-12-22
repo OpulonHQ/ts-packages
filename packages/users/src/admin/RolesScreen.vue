@@ -55,7 +55,7 @@ const label = (key: string) => t(`permissions.${key}`)
 const name = (role: RoleInfo) => (role.builtIn ? t('users.roles.superAdmin') : role.name)
 const heading = (id: string) => {
   const key = `permissionGroups.${id}`
-  return te(key) || te(key, 'en') ? t(key) : humanize(id)
+  return te(key) ? t(key) : humanize(id)
 }
 
 /** The composed catalog grouped by module id, in catalog order. */
