@@ -87,7 +87,7 @@ defineProps<{ data: SectionData<typeof definitions, 'cards'> }>()
 
 ## Filter a collection's admin list
 
-Name the reference and select fields editors filter a collection's list by:
+Name the reference, select and boolean fields editors filter a collection's list by:
 
 ```ts
 collections: {
@@ -103,10 +103,39 @@ collections: {
 ```
 
 The Collections screen shows one filter per named field above the table: a select offers its
-options, a reference the first 100 items of its collection by title. A list matches the items
-whose draft holds the chosen value (a many reference: among its items). The Admin API takes the
-same filter as `GET /collections/posts/items?filter=categories:<item id>`, repeatable, and
-answers 400 for a field `filters` does not name.
+options, a reference the first 100 items of its collection by title, a boolean Yes and No. A list
+matches the items whose draft holds the chosen value (a many reference: among its items). An item
+without a value for a boolean counts as No. The Admin API takes the same filter as
+`GET /collections/posts/items?filter=categories:<item id>`, or `filter=<field>:true` and
+`filter=<field>:false` for a boolean. It is repeatable, and answers 400 for a field `filters` does
+not name.
+
+## Open a collection's admin list in your own order
+
+A collection's list opens with the latest update first. Set `defaultSort` to open it in the order
+of one of its fields, for example booking topics by position:
+
+```ts
+collections: {
+  topics: {
+    label: 'Topics',
+    defaultSort: 'position:asc',
+    fields: {
+      name: fields.text({ label: 'Name' }),
+      position: fields.number({ label: 'Position' }),
+    },
+  },
+}
+```
+
+The value is `<field>:asc` or `<field>:desc`, with the same fields and order rules as
+[a public list](#sort-a-public-list-by-a-field), but the values come from the draft. `defineCms`
+refuses any other field. A click on a column header sorts by that column instead.
+
+`GET /collections/topics/items` in the Admin API uses the same default when the request has no
+`sort`. It also takes `sort=position:asc` and `sort=position:desc`, for the `defaultSort` field
+only. `direction` applies to the `title`, `path`, `status` and `updatedAt` sorts. The option does
+not change the public list.
 
 ## Sort a public list by a field
 

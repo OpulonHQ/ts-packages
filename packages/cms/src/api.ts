@@ -184,11 +184,19 @@ const ItemIds = Schema.String.check(
 )
 export const ItemQuery = Schema.Struct({
   ...ListQuery.fields,
-  sort: Schema.optionalKey(Schema.Literals(['title', 'path', 'status', 'updatedAt'])),
+  /** `<field>:asc` or `<field>:desc` takes the field of the collection's `defaultSort` only and
+   *  ignores `direction`. Without a sort the list has the collection's default order. */
+  sort: Schema.optionalKey(
+    Schema.Union([
+      Schema.Literals(['title', 'path', 'status', 'updatedAt']),
+      Schema.TemplateLiteral([Schema.String, ':', Schema.Literals(['asc', 'desc'])]),
+    ]),
+  ),
   /** Comma-separated UUIDs, at most listMaxPerPage, within the path's collection. */
   ids: Schema.optionalKey(ItemIds),
-  /** `field:value`, repeatable: items whose draft field holds the value (a reference's item id
-   *  or a select's option). Only fields the collection's `filters` name. */
+  /** `field:value`, repeatable: items whose draft field holds the value (a reference's item id,
+   *  a select's option, or a boolean's `true` or `false`, where no value counts as `false`).
+   *  Only fields the collection's `filters` name. */
   filter: Schema.optionalKey(
     Schema.Array(
       Schema.String.check(Schema.isMaxLength(300), Schema.isPattern(/^[^:]+:.+$/)),

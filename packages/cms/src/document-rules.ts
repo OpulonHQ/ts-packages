@@ -1,4 +1,4 @@
-import type { CmsDefinitions, Link } from './definitions.ts'
+import type { CmsDefinitions, FieldGroup, FieldKind, Link } from './definitions.ts'
 
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const maxSections = 200
@@ -7,6 +7,22 @@ export const maxSections = 200
 export const maxPathLength = 1024
 
 export const urlPattern = /^(?:https?:\/\/|mailto:|tel:|\/(?!\/)|#)\S*$/i
+
+const sortableKinds: ReadonlySet<FieldKind> = new Set(['text', 'number', 'select', 'custom'])
+
+export const fieldSortRule =
+  '"<field>:asc" or "<field>:desc" with a text, number, select or custom field that is not localized'
+
+export const parseFieldSort = (
+  { fields }: FieldGroup,
+  sort: string,
+): { readonly field: string; readonly direction: 'asc' | 'desc' } | undefined => {
+  const [, name = '', direction] = /^(.+):(asc|desc)$/.exec(sort) ?? []
+  const field = Object.hasOwn(fields, name) ? fields[name] : undefined
+  return field && !field.localized && sortableKinds.has(field.kind)
+    ? { field: name, direction: direction === 'asc' ? 'asc' : 'desc' }
+    : undefined
+}
 
 export const linkProblem = (
   definitions: Pick<CmsDefinitions, 'systemPages'>,

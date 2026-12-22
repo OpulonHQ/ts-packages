@@ -187,6 +187,36 @@ test('a collection list filters by the fields its definition names and by langua
   expect(filterControls()).toHaveLength(1)
 })
 
+test('a list opens in its default sort until a column header is clicked, and filters by yes and no', async () => {
+  for (const [name, position, online] of [
+    ['Alpha', 2, true],
+    ['Gamma', 1, false],
+    ['Beta', 3, undefined],
+  ] as const)
+    await host.call('POST', '/collections/topics/items', {
+      body: {
+        locales: {},
+        data: { name: { en: name }, position, ...(online === undefined ? {} : { online }) },
+      },
+    })
+
+  mountAdmin('/admin/cms/collections/topics')
+  const names = () =>
+    [...document.querySelectorAll('tbody tr')].flatMap(
+      (row) => /Alpha|Beta|Gamma/.exec(row.textContent ?? '')?.[0] ?? [],
+    )
+  await expect.poll(names).toEqual(['Gamma', 'Alpha', 'Beta'])
+  button('Názov')!.click()
+  await expect.poll(names).toEqual(['Alpha', 'Beta', 'Gamma'])
+  button('Názov')!.click()
+  await expect.poll(names).toEqual(['Gamma', 'Beta', 'Alpha'])
+
+  await pick('Online', 'Áno')
+  await expect.poll(names).toEqual(['Alpha'])
+  await pick('Online', 'Nie')
+  await expect.poll(names).toEqual(['Gamma', 'Beta'])
+})
+
 test('a collection field named language filters apart from the Language filter', async () => {
   for (const [author, language, it] of [
     ['Ann', 'en', true],

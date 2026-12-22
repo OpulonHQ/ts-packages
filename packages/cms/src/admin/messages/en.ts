@@ -134,6 +134,8 @@ export default {
     description: 'Edit an item, then publish it to show it on the website.',
     create: 'New item',
     empty: 'No items yet.',
+    yes: 'Yes',
+    no: 'No',
   },
   item: {
     details: 'Address and SEO',

@@ -121,6 +121,16 @@ export const definitions = defineCms({
         }),
       },
     },
+    topics: {
+      label: { en: 'Topics', sk: 'Témy' },
+      defaultSort: 'position:asc',
+      filters: ['online'],
+      fields: {
+        name: fields.text({ label: { en: 'Name', sk: 'Názov' }, required: true }),
+        position: fields.number({ label: { en: 'Position', sk: 'Poradie' } }),
+        online: fields.boolean({ label: { en: 'Online', sk: 'Online' } }),
+      },
+    },
   },
   settings: {
     phone: fields.text({ label: { en: 'Phone', sk: 'Telefón' }, localized: false }),

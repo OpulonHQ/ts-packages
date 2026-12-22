@@ -111,7 +111,7 @@ test('references must name a defined collection; title fields must be fields', (
   ).toThrow('the title field "name" of collection "team" is not a field')
 })
 
-test('list filters must name reference or select fields of their collection', () => {
+test('list filters must name reference, select or boolean fields of their collection', () => {
   const team = (filters: ReadonlyArray<string>) =>
     defineCms({
       sections: {},
@@ -127,17 +127,43 @@ test('list filters must name reference or select fields of their collection', ()
               options: [{ value: 'partner', label: 'Partner' }],
             }),
             mentor: fields.reference({ label: 'Mentor', collection: 'team' }),
+            active: fields.boolean({ label: 'Active' }),
           },
         },
       },
     })
-  expect(team(['role', 'mentor']).collections.team.filters).toEqual(['role', 'mentor'])
+  const all = ['role', 'mentor', 'active']
+  expect(team(all).collections.team.filters).toEqual(all)
   expect(() => team(['name'])).toThrow(
-    'the filter "name" of collection "team" is not a reference or select field',
+    'the filter "name" of collection "team" is not a reference, select or boolean field',
   )
   expect(() => team(['office'])).toThrow(
-    'the filter "office" of collection "team" is not a reference or select field',
+    'the filter "office" of collection "team" is not a reference, select or boolean field',
   )
+})
+
+test('a default sort must name a sortable field of its collection and a direction', () => {
+  const team = (defaultSort: string) =>
+    defineCms({
+      sections: {},
+      systemPages: {},
+      collections: {
+        team: {
+          label: 'Team',
+          defaultSort: defaultSort as 'position:asc',
+          fields: {
+            name: fields.text({ label: 'Name' }),
+            position: fields.number({ label: 'Position' }),
+            active: fields.boolean({ label: 'Active' }),
+          },
+        },
+      },
+    })
+  expect(team('position:desc').collections.team.defaultSort).toBe('position:desc')
+  for (const sort of ['office:asc', 'name:asc', 'active:asc', 'position', 'position:up'])
+    expect(() => team(sort)).toThrow(
+      `the default sort "${sort}" of collection "team" must be "<field>:asc" or "<field>:desc" with a text, number, select or custom field that is not localized`,
+    )
 })
 
 const hostSections: Record<string, SectionType> = {
