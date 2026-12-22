@@ -60,7 +60,7 @@ export const itemSearch = (
 
   const data = sql`d.published -> 'data'`
   const titleField = title === undefined ? undefined : visible.fields[title]
-  const titleText = titleField ? textOf(title!, titleField, data) : sql`null`
+  const titleText = title !== undefined && titleField ? textOf(title, titleField, data) : sql`null`
   const holds = (text: Fragment) => (term: string) => sql`strpos(${text}, lower(${term})) > 0`
   return {
     from: sql`cross join lateral (
