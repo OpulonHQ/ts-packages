@@ -219,7 +219,8 @@ media, links and images. For a visitor the field does not exist:
   the type.
 
 **What it does not hide.** The admin's JavaScript holds your definitions, so anyone who downloads
-it can read a private field's name, label and options. Never put a secret in those. A media file
+it can read a private field's name, label and options, and any value a page template prefills it
+with. Never put a secret in those. A media file
 has a public URL, so a private media field hides which file it is, not the file. A value
 that must reach some visitors, such as a price behind a code, needs a route of your own that
 checks the visitor.
