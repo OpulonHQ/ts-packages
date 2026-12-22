@@ -34,6 +34,7 @@ export type RichTextButton =
   | 'underline'
   | 'strike'
   | 'highlight'
+  | 'image'
   | 'link'
   | 'bulletList'
   | 'orderedList'
@@ -55,6 +56,12 @@ export interface RichTextColorTool {
     readonly label: string
     readonly preview: string
   }>
+}
+
+/** What the editing area shows for an image, which the model holds as `<img data-media="id">`. */
+export interface RichTextImage {
+  readonly src: string
+  readonly alt: string
 }
 
 /** One entry of a `RichTextControl` toolbar. */

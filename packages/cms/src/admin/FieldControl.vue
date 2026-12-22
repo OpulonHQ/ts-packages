@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /** One value of a cms field, edited with the field's widget (built-in or registered). */
-import { useI18n } from '@opulonjs/admin'
+import { useApiClient, useI18n } from '@opulonjs/admin'
 import { MediaPicker } from '@opulonjs/media/admin'
+import { MediaGroup } from '@opulonjs/media/api'
 import FieldNumber from '@opulonjs/ui/components/Field/Number'
 import FieldSelect from '@opulonjs/ui/components/Field/Select'
 import FieldText from '@opulonjs/ui/components/Field/Text'
 import FieldTextarea from '@opulonjs/ui/components/Field/Textarea'
 import FieldToggle from '@opulonjs/ui/components/Field/Toggle'
-import { defaultRichTextToolbar, type RichTextTool } from '@opulonjs/ui'
+import { defaultRichTextToolbar, type RichTextTool, UButton } from '@opulonjs/ui'
 import { computed, defineAsyncComponent } from 'vue'
 import { type Field, labelText } from '../api.ts'
 import LinkControl from './LinkControl.vue'
@@ -64,6 +65,11 @@ const text = computed({
   get: () => (typeof model.value === 'string' ? model.value : null),
   set: (value: string | null) => (model.value = value),
 })
+const media = useApiClient(MediaGroup)
+const resolveImage = async (id: string) => {
+  const { url, filename } = await media((client) => client.get({ params: { id } }))
+  return { src: url, alt: filename }
+}
 const number = computed({
   get: () => (typeof model.value === 'number' ? model.value : null),
   set: (value: number | null) => (model.value = value),
@@ -109,8 +115,20 @@ const select = computed({
     :help="help"
     :toolbar="toolbar"
     :disabled="disabled"
+    :resolve-image="resolveImage"
     heading-ids
-  />
+  >
+    <template #image="{ insert, button }">
+      <MediaPicker
+        :model-value="null"
+        accept="image"
+        :disabled="disabled"
+        @update:model-value="(id) => id && insert(id)"
+      >
+        <template #trigger="{ open }"><UButton v-bind="button" @click="open" /></template>
+      </MediaPicker>
+    </template>
+  </FieldRichText>
   <FieldNumber
     v-else-if="field.widget === 'number'"
     v-model="number"

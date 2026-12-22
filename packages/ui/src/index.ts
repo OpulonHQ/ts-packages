@@ -51,6 +51,7 @@ export type {
   FieldProps,
   RichTextButton,
   RichTextColorTool,
+  RichTextImage,
   RichTextTool,
   SelectItem,
 } from './fields.ts'

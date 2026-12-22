@@ -2,8 +2,10 @@
 /**
  * Bare rich text editor (toolbar + content, no form field), shared by cms and emails. Prefer
  * `Field/RichText` in forms. The model is HTML; an empty editor is `null`. The format is
- * restricted to the toolbar's marks and nodes (no images, code blocks or mentions); the
- * server still sanitizes what it stores.
+ * restricted to the toolbar's marks and nodes (no code blocks or mentions); the server still
+ * sanitizes what it stores. The `image` tool needs `resolveImage` and the `image` slot, where
+ * the caller renders its picker: `button` holds the toolbar button's props, `insert` takes the
+ * picked id.
  */
 import type { EditorCustomHandlers, EditorSlots, EditorToolbarItem } from '@nuxt/ui'
 import UButton from '@nuxt/ui/components/Button.vue'
@@ -14,9 +16,16 @@ import UInput from '@nuxt/ui/components/Input.vue'
 import UPopover from '@nuxt/ui/components/Popover.vue'
 import USwitch from '@nuxt/ui/components/Switch.vue'
 import Highlight from '@tiptap/extension-highlight'
+import { NodeSelection, Selection } from '@tiptap/pm/state'
 import { computed, ref, useId, useTemplateRef, watch } from 'vue'
-import { defaultRichTextToolbar, type RichTextButton, type RichTextTool } from '../fields.ts'
+import {
+  defaultRichTextToolbar,
+  type RichTextButton,
+  type RichTextImage,
+  type RichTextTool,
+} from '../fields.ts'
 import { colorFormats, colorMark } from '../rich-text-color.ts'
+import { imageNode } from '../rich-text-image.ts'
 import { assignHeadingIds, HeadingIds } from '../rich-text-heading-ids.ts'
 import { useKitText } from '../text.ts'
 
@@ -36,6 +45,8 @@ const props = withDefaults(
     headingIds?: boolean
     /** Offers "Open in new tab" in the link popover; turn it off where the stored HTML drops it. */
     newTabLinks?: boolean
+    /** Looks up the image to show for an id the model holds. */
+    resolveImage?: ((id: string) => Promise<RichTextImage>) | undefined
   }>(),
   {
     toolbar: () => defaultRichTextToolbar,
@@ -108,6 +119,8 @@ const toItem = (button: RichTextButton): EditorToolbarItem => {
       return { kind: 'redo', icon: 'i-lucide-redo-2' }
     case 'link':
       return { slot: 'link', icon: 'i-lucide-link' }
+    case 'image':
+      return { slot: 'image', icon: 'i-lucide-image' }
   }
 }
 const colorTools = computed(() => props.toolbar.filter((tool) => typeof tool !== 'string'))
@@ -125,7 +138,34 @@ const extensions = computed(() => [
   !colorTools.value.some((tool) => tool.format === 'highlight')
     ? [Highlight]
     : []),
+  ...(props.resolveImage && props.toolbar.includes('image')
+    ? [imageNode(props.resolveImage, () => text.value.tools.image)]
+    : []),
 ])
+const imageButton = () =>
+  ({
+    size: 'sm',
+    color: 'neutral',
+    variant: editorRef.value?.editor?.isActive('image') ? 'soft' : 'ghost',
+    icon: 'i-lucide-image',
+    'aria-label': text.value.tools.image,
+    disabled: props.disabled,
+  }) as const
+function insertImage(id: string) {
+  editorRef.value?.editor
+    ?.chain()
+    .focus()
+    .insertContent({ type: 'image', attrs: { media: id } })
+    .command(({ tr, state }) => {
+      const { selection } = tr
+      if (!(selection instanceof NodeSelection)) return true
+      const { to } = selection
+      if (!tr.doc.resolve(to).nodeAfter) tr.insert(to, state.schema.nodes.paragraph!.create())
+      tr.setSelection(Selection.near(tr.doc.resolve(to)))
+      return true
+    })
+    .run()
+}
 const colorOpen = ref<string | null>(null)
 const isColor = (format: string, color?: string) =>
   editorRef.value?.editor?.isActive(format, color === undefined ? {} : { color }) ?? false
@@ -210,7 +250,9 @@ function removeLink(editor: Editor) {
     :handlers="handlers"
     class="relative w-full rounded-md bg-default after:pointer-events-none after:absolute after:inset-0 after:z-20 after:rounded-md after:ring after:ring-inset after:ring-accented focus-within:after:ring-2 focus-within:after:ring-primary"
     :class="disabled ? 'cursor-not-allowed opacity-75' : ''"
-    :ui="{ content: 'min-h-24 px-3 py-2' }"
+    :ui="{
+      content: 'min-h-24 px-3 py-2 [&_img]:min-h-12 [&_img]:min-w-12 [&_img]:bg-elevated',
+    }"
   >
     <UEditorToolbar
       :editor="editor"
@@ -279,6 +321,9 @@ function removeLink(editor: Editor) {
             </div>
           </template>
         </UPopover>
+      </template>
+      <template #image>
+        <slot name="image" :insert="insertImage" :button="imageButton()" />
       </template>
       <template v-for="tool in colorTools" :key="tool.format" #[tool.format]>
         <UPopover

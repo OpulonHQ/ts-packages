@@ -7,6 +7,7 @@ import {
   defaultRichTextToolbar,
   type RichTextButton,
   type RichTextColorTool,
+  type RichTextImage,
   type RichTextTool,
 } from '../src/fields.ts'
 import { UApp, uiPlugin } from '../src/index.ts'
@@ -494,5 +495,73 @@ test.each([
   const { state } = mountHeadings(stored)
   await expect.poll(() => editable()?.textContent).toContain('a')
   commands().setTextSelection(1)
+  expect(state.value).toBe(stored)
+})
+
+const mountImages = (stored: string, resolve?: (id: string) => Promise<RichTextImage>) => {
+  const state = reactive<{ value: string | null }>({ value: stored })
+  let insertImage: (id: string) => void = () => {}
+  const root = defineComponent(
+    () => () =>
+      h(UApp, null, {
+        default: () =>
+          h(
+            RichTextControl,
+            {
+              modelValue: state.value,
+              'onUpdate:modelValue': (value: string | null | undefined) =>
+                (state.value = value ?? null),
+              toolbar: ['bold', 'image'],
+              resolveImage: resolve ?? ((id) => Promise.resolve({ src: `/${id}.png`, alt: id })),
+            },
+            {
+              image: ({ insert }: { insert: (id: string) => void }) => {
+                insertImage = insert
+                return []
+              },
+            },
+          ),
+      }),
+  )
+  document.body.innerHTML = '<div id="rich-text-images"></div>'
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/', component: defineComponent(() => () => h('div')) }],
+  })
+  const app = createApp(root).use(uiPlugin).use(router)
+  app.mount('#rich-text-images')
+  onTestFinished(() => app.unmount())
+  return { state, insert: (id: string) => insertImage(id) }
+}
+const typing = () =>
+  (
+    document.querySelector('.tiptap') as unknown as {
+      editor: { view: { dispatch: (tr: unknown) => void; state: { tr: Typing } } }
+    }
+  ).editor.view
+interface Typing {
+  insertText: (text: string) => unknown
+}
+
+test.each([
+  ['in the middle of a paragraph', '<p>ab</p>', 2, '<p>a</p><img data-media="m"><p>Xb</p>'],
+  ['at the end of the text', '<p>ab</p>', 3, '<p>ab</p><img data-media="m"><p>X</p>'],
+  ['in an empty paragraph', '<p>ab</p><p></p>', 5, '<p>ab</p><img data-media="m"><p>X</p>'],
+])('an image inserted %s stays when the editor types on', async (_, stored, at, expected) => {
+  const { state, insert } = mountImages(stored)
+  await expect.poll(() => editable()?.textContent).toBe('ab')
+  commands().setTextSelection(at)
+  insert('m')
+  await expect.poll(() => editable()?.querySelector('img')?.getAttribute('src')).toBe('/m.png')
+  const view = typing()
+  view.dispatch(view.state.tr.insertText('X'))
+  await expect.poll(() => state.value).toBe(expected)
+})
+
+test('an image that cannot be looked up is announced as an image and keeps its reference', async () => {
+  const stored = '<p>a</p><img data-media="gone"><p>b</p>'
+  const { state } = mountImages(stored, () => Promise.reject(new Error('not found')))
+  await expect.poll(() => editable()?.querySelector('img')?.alt).toBe('Image')
+  expect(editable()?.querySelector('img')?.hasAttribute('src')).toBe(false)
   expect(state.value).toBe(stored)
 })

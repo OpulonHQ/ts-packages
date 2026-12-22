@@ -6,11 +6,17 @@
  */
 import RichTextControl from '@opulonjs/ui/components/RichTextControl'
 import UFormField from '@nuxt/ui/components/FormField.vue'
-import { srOnlyHint, type FieldProps, type RichTextTool } from '../../fields.ts'
+import { srOnlyHint, type FieldProps, type RichTextImage, type RichTextTool } from '../../fields.ts'
 
 const model = defineModel<string | null>()
 
-defineProps<FieldProps & { toolbar?: ReadonlyArray<RichTextTool>; headingIds?: boolean }>()
+defineProps<
+  FieldProps & {
+    toolbar?: ReadonlyArray<RichTextTool>
+    headingIds?: boolean
+    resolveImage?: (id: string) => Promise<RichTextImage>
+  }
+>()
 </script>
 
 <template>
@@ -30,6 +36,9 @@ defineProps<FieldProps & { toolbar?: ReadonlyArray<RichTextTool>; headingIds?: b
       :disabled="disabled"
       :label="label"
       :heading-ids="headingIds"
-    />
+      :resolve-image="resolveImage"
+    >
+      <template #image="image"><slot name="image" v-bind="image" /></template>
+    </RichTextControl>
   </UFormField>
 </template>
