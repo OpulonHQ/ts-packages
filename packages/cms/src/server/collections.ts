@@ -208,13 +208,10 @@ export class Items extends Context.Service<
               const row = yield* documents.get(id)
               const locale = requested && locales.includes(requested) ? requested : defaultLocale
               const own = row.draft.locales[locale] ?? emptyLocale()
-              const collection = collectionOf(row.key)
-              const data = collection
-                ? localizeData(collection, row.draft.data, locale, defaultLocale)
-                : {}
+              const group = collectionOf(row.key) ?? { fields: {} }
+              const data = localizeData(group, row.draft.data, locale, defaultLocale)
               const ids: Array<string> = []
-              if (collection)
-                mapFields(collection, data, (field, value) => ids.push(...imageIds(field, value)))
+              mapFields(group, data, (field, value) => ids.push(...imageIds(field, value)))
               const images = yield* media
                 .resolve(ids, locale)
                 .pipe(Effect.provideService(ContentLocales, locales))
@@ -224,11 +221,9 @@ export class Items extends Context.Service<
                 locale,
                 path: own.path,
                 seo: own.seo,
-                data: collection
-                  ? mapFields(collection, data, (field, value) =>
-                      resolveImages(field, value, (image) => images.get(image)),
-                    )
-                  : {},
+                data: mapFields(group, data, (field, value) =>
+                  resolveImages(field, value, (image) => images.get(image)),
+                ),
               }
             }),
         }
