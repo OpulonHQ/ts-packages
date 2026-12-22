@@ -45,7 +45,7 @@ export default {
     back: 'Pages',
     system: 'System page',
     path: 'Path',
-    pathHelp: 'Starts with "/", e.g. /about-us. Lowercase letters, digits and dashes.',
+    pathHelp: 'Starts with "/", e.g. /about-us. Lowercase letters, digits, dashes and underscores.',
     available: 'Available on the website',
     languages: 'Languages',
     languagesHelp: 'Published only in the checked languages.',

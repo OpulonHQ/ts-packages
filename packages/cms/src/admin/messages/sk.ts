@@ -45,7 +45,7 @@ export default {
     back: 'Stránky',
     system: 'Systémová stránka',
     path: 'Cesta',
-    pathHelp: 'Začína znakom „/“, napr. /o-nas. Malé písmená, číslice a pomlčky.',
+    pathHelp: 'Začína znakom „/“, napr. /o-nas. Malé písmená, číslice, pomlčky a podčiarkovníky.',
     available: 'Dostupná na webe',
     languages: 'Jazyky',
     languagesHelp: 'Zverejní sa len v označených jazykoch.',
