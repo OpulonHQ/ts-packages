@@ -572,6 +572,29 @@ test('a language save from an unmounted admin that answers during the next admin
   await expect.poll(next.text).toContain('Dashboard')
 })
 
+test('a language save from an unmounted admin that answers while the next admin is signed out keeps the sign-in form when reads fail', async () => {
+  const user = await seedUser(db.url, { name: 'Late Signed Out', locale: 'sk' })
+  const jar = { cookie: await host.signIn(user.email, user.password) }
+  const late = held(isLocaleSave)
+  const old = mount('/admin/', late.wrap(host.browserFetch(jar)))
+  await expect.poll(old.text).toContain('Prehľad')
+  await pickLanguage('Používateľské menu', 'Jazyk', 'English')
+  await expect.poll(late.reached).toBe(true)
+  old.unmount()
+
+  let down = false
+  mount('/admin/', async (input, init) =>
+    down ? new Response('down', { status: 503 }) : host.browserFetch({ cookie: '' })(input, init),
+  )
+  await expect.poll(() => document.querySelectorAll('input').length).toBe(2)
+  down = true
+  late.release()
+  await expect.poll(late.done).toBe(true)
+  await lifetime.settled()
+  expect(location.pathname).toBe('/admin/sign-in')
+  expect(document.querySelectorAll('input').length).toBe(2)
+})
+
 test('a queued language pick is dropped when the shell shows another user before it is sent', async () => {
   const first = await seedUser(db.url, { name: 'Account A', locale: 'sk' })
   const other = await seedUser(db.url, { name: 'Account B', locale: 'sk', superAdmin: true })
