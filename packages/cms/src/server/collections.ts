@@ -1,4 +1,5 @@
 import { ContentLocales } from '@opulonjs/core'
+import { MediaLibrary } from '@opulonjs/media/server'
 import { Context, Effect, Layer } from 'effect'
 import { SqlClient } from 'effect/sql/SqlClient'
 import type { Forbidden } from 'effect/http-api/HttpApiError'
@@ -19,11 +20,12 @@ import {
   labelText,
   titleFieldOf,
 } from '../api.ts'
-import { availableLocales, emptyLocale, listLocale, localizeData } from '../localize.ts'
+import { availableLocales, emptyLocale, listLocale, localizeData, mapFields } from '../localize.ts'
 import { publicPath } from '../public.ts'
 import { checkFields, cleanData, cleanLocales, requiredLocales } from './document.ts'
 import { type DocumentRow, documentState, makeDocuments } from './documents.ts'
 import { listItems } from './item-query.ts'
+import { imageIds, resolveImages } from './rich-text-images.ts'
 
 /** Cache-Tags of one item's public responses and of its collection's lists. */
 export const itemTags = (id: string, collection: string) => [
@@ -73,6 +75,7 @@ export class Items extends Context.Service<
       Effect.gen(function* () {
         const locales = yield* ContentLocales
         const sql = yield* SqlClient
+        const media = yield* MediaLibrary
         const defaultLocale = locales[0]!
         const collectionOf = (key: string | null): Collection | undefined =>
           key !== null && Object.hasOwn(definitions.collections, key)
@@ -206,6 +209,15 @@ export class Items extends Context.Service<
               const locale = requested && locales.includes(requested) ? requested : defaultLocale
               const own = row.draft.locales[locale] ?? emptyLocale()
               const collection = collectionOf(row.key)
+              const data = collection
+                ? localizeData(collection, row.draft.data, locale, defaultLocale)
+                : {}
+              const ids: Array<string> = []
+              if (collection)
+                mapFields(collection, data, (field, value) => ids.push(...imageIds(field, value)))
+              const images = yield* media
+                .resolve(ids, locale)
+                .pipe(Effect.provideService(ContentLocales, locales))
               return {
                 id: row.id,
                 collection: row.key ?? '',
@@ -213,7 +225,9 @@ export class Items extends Context.Service<
                 path: own.path,
                 seo: own.seo,
                 data: collection
-                  ? localizeData(collection, row.draft.data, locale, defaultLocale)
+                  ? mapFields(collection, data, (field, value) =>
+                      resolveImages(field, value, (image) => images.get(image)),
+                    )
                   : {},
               }
             }),

@@ -8,7 +8,7 @@ const brand = [
 
 // Client-safe: imported by server/opulon.ts (cms) and admin/modules.ts (cmsAdmin).
 export const definitions = defineCms({
-  richTextFormats: [{ format: 'highlight', colors: brand }],
+  richTextFormats: [{ format: 'highlight', colors: brand }, 'image'],
   sections: {
     hero: {
       label: { en: 'Hero', sk: 'Úvodný blok' },
@@ -76,7 +76,7 @@ export const definitions = defineCms({
         title: fields.text({ label: { en: 'Title', sk: 'Nadpis' }, required: true }),
         body: fields.richText({
           label: { en: 'Body', sk: 'Text' },
-          formats: ['highlight', { format: 'textColor', colors: brand }],
+          formats: ['highlight', { format: 'textColor', colors: brand }, 'image'],
         }),
         cover: fields.media({ label: { en: 'Cover', sk: 'Obálka' }, accept: 'image' }),
         categories: fields.reference({

@@ -1,19 +1,19 @@
 import type { Item, PagePreview, PublicItems, ResolveResult } from '@opulonjs/cms/api'
 import { expect, test } from 'vitest'
 import { files } from '../media/helpers.ts'
-import { page, section, useCmsHost } from './helpers.ts'
+import { locale, page, section, useCmsHost } from './helpers.ts'
 
 const host = useCmsHost()
 
 const resolve = (path: string) =>
   host.call<ResolveResult>('GET', `/resolve?path=${encodeURIComponent(path)}`, { as: null })
 const tags = (headers: Headers) => (headers.get('cache-tag') ?? '').split(',')
-const reference = (id: string) => `<img data-media="${id}" />`
+const reference = (id: string) => `<img data-media="${id}">`
 const text = (html: string) => section('rich_text', { body: { en: html } })
 
-const createPost = async (data: Record<string, unknown>) => {
+const createPost = async (data: Record<string, unknown>, locales = {}) => {
   const { status, body } = await host.call<Item>('POST', '/collections/posts/items', {
-    body: { locales: {}, data: { title: { en: 'Post' }, ...data } },
+    body: { locales, data: { title: { en: 'Post' }, ...data } },
   })
   expect(status).toBe(200)
   return body
@@ -102,7 +102,7 @@ test('a published text shows its images with responsive URLs, dimensions and alt
 
 test('replacing an inline image purges the answers that show it, which then show the new file', async () => {
   const lake = await host.upload(files.png(800, 600), 'lake.png')
-  const post = await createPost({ body: { en: reference(lake) } })
+  const post = await createPost({ body: { en: reference(lake) } }, { en: locale('/lake-post') })
   await host.publishDraft(`/items/${post.id}`)
   const list = () =>
     host.call<PublicItems>('GET', `/collections/posts?ids=${post.id}`, { as: null })

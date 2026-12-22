@@ -27,6 +27,7 @@ import { uuid } from '../document-rules.ts'
 import { localizeData, mapFields } from '../localize.ts'
 import { maxPathLength } from '../document-rules.ts'
 import { canonicalPath, Redirects, splitTarget, withQuery } from './redirects.ts'
+import { imageIds, resolveImages } from './rich-text-images.ts'
 import { allLinks, resolveLinks, resolveMenuItems } from './site.ts'
 
 /** A Read API answer and its Cache-Tags. */
@@ -83,6 +84,7 @@ export const resolveContent = (
     for (const { group, data } of localized)
       mapFields(group, data, (field, value) => {
         if (field.kind === 'media' && typeof value === 'string') mediaIds.push(value)
+        mediaIds.push(...imageIds(field, value))
         if (field.kind === 'link' && isLink(value)) links.push(value)
       })
     const [resolved, linked] = yield* Effect.all(
@@ -98,7 +100,7 @@ export const resolveContent = (
             ? mediaOf(value)
             : field.kind === 'link' && isLink(value)
               ? { ...value, href: linked.href(value) }
-              : value,
+              : resolveImages(field, value, mediaOf),
         ),
       ),
       media: mediaOf,

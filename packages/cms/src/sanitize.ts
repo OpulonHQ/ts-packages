@@ -31,6 +31,7 @@ const allowedTags = [
 const formatRules: Record<RichTextFormatName, { readonly tag: string; readonly bare: boolean }> = {
   highlight: { tag: 'mark', bare: true },
   textColor: { tag: 'span', bare: false },
+  image: { tag: 'img', bare: false },
 }
 const headingId = /^[A-Za-z0-9_-]{1,64}$/
 const options: sanitizeHtml.IOptions = {
@@ -74,14 +75,18 @@ const sanitize = (html: string, formats: ReadonlyArray<RichTextFormat>): string 
     allowedAttributes: {
       ...options.allowedAttributes,
       ...Object.fromEntries([...colored.keys()].map((tag) => [tag, ['data-color']])),
+      img: ['data-media'],
     },
     exclusiveFilter: ({ tag, attribs }) => {
+      if (tag === 'img') return !uuid.test(attribs['data-media'] ?? '')
       const rule = colored.get(tag)
       if (!rule) return false
       const name = attribs['data-color']
       return (name === undefined ? rule.bare : rule.names.includes(name)) ? false : 'excludeTag'
     },
-  }).trim()
+  })
+    .replace(/(<img [^>]*?) \/>/g, '$1>')
+    .trim()
   return clean === '' || clean === '<p></p>' ? null : clean
 }
 
