@@ -15,7 +15,7 @@ export interface TestDatabase {
   drop: () => Promise<void>
 }
 
-/** Clones the run's template into a fresh database. Call `drop` when done. */
+/** Clones the run's template into a fresh database. The run's teardown drops it if you do not. */
 export async function createTestDatabase(): Promise<TestDatabase> {
   const adminUrl = inject('pgAdminUrl')
   const prefix = inject('pgPrefix')

@@ -172,61 +172,53 @@ test('nobody removes their own right to manage users or roles', async () => {
 test('Super admin cannot be removed from its last holder', async () => {
   // A fresh database: the shared one holds Super admins from other tests.
   const own = await createTestDatabase()
-  try {
-    const solo = makeHost(() => own.url)
-    const first = await seedUser(own.url, { superAdmin: true })
-    const cookie = await solo.signIn(first.email, first.password)
-    const keep = await solo.request('POST', '/users/roles', {
+  const solo = makeHost(() => own.url)
+  const first = await seedUser(own.url, { superAdmin: true })
+  const cookie = await solo.signIn(first.email, first.password)
+  const keep = await solo.request('POST', '/users/roles', {
+    cookie,
+    body: { name: 'Managers', permissions: ['users.manage', 'users.roles.manage'] },
+  })
+  const managers = (keep.body as { id: string }).id
+  // Still holding users.* through another role, so only the last-holder rule stops it.
+  expect(
+    await solo.request('PUT', `/users/users/${first.id}/roles`, {
       cookie,
-      body: { name: 'Managers', permissions: ['users.manage', 'users.roles.manage'] },
-    })
-    const managers = (keep.body as { id: string }).id
-    // Still holding users.* through another role, so only the last-holder rule stops it.
-    expect(
+      body: { roleIds: [managers] },
+    }),
+  ).toMatchObject(refused('last_super_admin'))
+
+  const second = await seedUser(own.url, { superAdmin: true })
+  expect(
+    (
       await solo.request('PUT', `/users/users/${first.id}/roles`, {
         cookie,
         body: { roleIds: [managers] },
-      }),
-    ).toMatchObject(refused('last_super_admin'))
-
-    const second = await seedUser(own.url, { superAdmin: true })
-    expect(
-      (
-        await solo.request('PUT', `/users/users/${first.id}/roles`, {
-          cookie,
-          body: { roleIds: [managers] },
-        })
-      ).status,
-    ).toBe(204)
-    const other = await solo.signIn(second.email, second.password)
-    expect(
-      await solo.request('POST', `/users/users/${second.id}/deactivate`, { cookie: other }),
-    ).toMatchObject(refused('self_lockout'))
-  } finally {
-    await own.drop()
-  }
+      })
+    ).status,
+  ).toBe(204)
+  const other = await solo.signIn(second.email, second.password)
+  expect(
+    await solo.request('POST', `/users/users/${second.id}/deactivate`, { cookie: other }),
+  ).toMatchObject(refused('self_lockout'))
 })
 
 test('two Super admins demoting each other at once leave one Super admin', async () => {
   const own = await createTestDatabase()
-  try {
-    const duo = makeHost(() => own.url)
-    const a = await seedUser(own.url, { superAdmin: true })
-    const b = await seedUser(own.url, { superAdmin: true })
-    const [ca, cb] = [await duo.signIn(a.email, a.password), await duo.signIn(b.email, b.password)]
-    const results = await Promise.all([
-      duo.request('PUT', `/users/users/${b.id}/roles`, { cookie: ca, body: { roleIds: [] } }),
-      duo.request('PUT', `/users/users/${a.id}/roles`, { cookie: cb, body: { roleIds: [] } }),
-    ])
-    expect(results.map((r) => r.status).toSorted()).toEqual([204, 403])
-    const [row] = await sqlQuery<{ n: number }>(
-      own.url,
-      `select count(*)::int as n from users.user_role where role_id = 'super_admin'`,
-    )
-    expect(row?.n).toBe(1)
-  } finally {
-    await own.drop()
-  }
+  const duo = makeHost(() => own.url)
+  const a = await seedUser(own.url, { superAdmin: true })
+  const b = await seedUser(own.url, { superAdmin: true })
+  const [ca, cb] = [await duo.signIn(a.email, a.password), await duo.signIn(b.email, b.password)]
+  const results = await Promise.all([
+    duo.request('PUT', `/users/users/${b.id}/roles`, { cookie: ca, body: { roleIds: [] } }),
+    duo.request('PUT', `/users/users/${a.id}/roles`, { cookie: cb, body: { roleIds: [] } }),
+  ])
+  expect(results.map((r) => r.status).toSorted()).toEqual([204, 403])
+  const [row] = await sqlQuery<{ n: number }>(
+    own.url,
+    `select count(*)::int as n from users.user_role where role_id = 'super_admin'`,
+  )
+  expect(row?.n).toBe(1)
 })
 
 test('role changes and role assignments are audited', async () => {

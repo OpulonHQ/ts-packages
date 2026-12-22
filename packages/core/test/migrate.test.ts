@@ -1,5 +1,5 @@
 import pg from 'pg'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { runOpulon } from '../../../test/opulon.ts'
 import { adminQuery } from '../../../test/postgres/admin.ts'
 import { createTestDatabase } from '../../../test/postgres/index.ts'
@@ -20,44 +20,34 @@ const schemas = async (url: string) =>
 describe('opulon migrate', () => {
   test('migrates in dependency order, schema first, with the ledger inside each schema', async () => {
     const db = await createTestDatabase()
-    try {
-      const { stdout } = await migrateWith(db.url, 'ordered')
-      expect(stdout).toBe('files: 1_create_file, 2_seed_file\npages: 1_create_page\n')
-      const ledger = await adminQuery<{ module: string; id: number; name: string }>(
-        db.url,
-        `select 'files' as module, migration_id as id, name from files.migrations
-         union all select 'pages', migration_id, name from pages.migrations order by 1, 2`,
-      )
-      expect(ledger).toEqual([
-        { module: 'files', id: 1, name: 'create_file' },
-        { module: 'files', id: 2, name: 'seed_file' },
-        { module: 'pages', id: 1, name: 'create_page' },
-      ])
-      expect((await migrateWith(db.url, 'ordered')).stdout).toBe(
-        'files: up to date\npages: up to date\n',
-      )
-    } finally {
-      await db.drop()
-    }
+    const { stdout } = await migrateWith(db.url, 'ordered')
+    expect(stdout).toBe('files: 1_create_file, 2_seed_file\npages: 1_create_page\n')
+    const ledger = await adminQuery<{ module: string; id: number; name: string }>(
+      db.url,
+      `select 'files' as module, migration_id as id, name from files.migrations
+       union all select 'pages', migration_id, name from pages.migrations order by 1, 2`,
+    )
+    expect(ledger).toEqual([
+      { module: 'files', id: 1, name: 'create_file' },
+      { module: 'files', id: 2, name: 'seed_file' },
+      { module: 'pages', id: 1, name: 'create_page' },
+    ])
+    expect((await migrateWith(db.url, 'ordered')).stdout).toBe(
+      'files: up to date\npages: up to date\n',
+    )
   })
 
   test('a failing module rolls back and stops every module after it', async () => {
     const db = await createTestDatabase()
-    try {
-      const failure = await migrateWith(db.url, 'failing').catch(
-        (error: { code: number; stderr: string }) => error,
-      )
-      expect(failure).toMatchObject({
-        code: 1,
-        stderr: expect.stringContaining('Migration "2_fails" failed'),
-      })
-      expect(await schemas(db.url)).toEqual(['broken', 'files'])
-      expect(await adminQuery(db.url, "select to_regclass('broken.ok') as t")).toEqual([
-        { t: null },
-      ])
-    } finally {
-      await db.drop()
-    }
+    const failure = await migrateWith(db.url, 'failing').catch(
+      (error: { code: number; stderr: string }) => error,
+    )
+    expect(failure).toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining('Migration "2_fails" failed'),
+    })
+    expect(await schemas(db.url)).toEqual(['broken', 'files'])
+    expect(await adminQuery(db.url, "select to_regclass('broken.ok') as t")).toEqual([{ t: null }])
   })
 
   test('waits for the advisory lock held by another run', async () => {
@@ -66,17 +56,21 @@ describe('opulon migrate', () => {
     await holder.connect()
     try {
       await holder.query("select pg_advisory_lock(hashtext('opulon.migrate'))")
-      let finished = false
-      const run = migrateWith(db.url, 'ordered').finally(() => (finished = true))
-      await new Promise((resolve) => setTimeout(resolve, 1500))
-      expect(finished).toBe(false)
+      const run = migrateWith(db.url, 'ordered')
+      const waiting = async () => {
+        const { rowCount } = await holder.query(
+          `select 1 from pg_locks where locktype = 'advisory' and not granted
+             and database = (select oid from pg_database where datname = current_database())`,
+        )
+        expect(rowCount).toBe(1)
+      }
+      await vi.waitFor(waiting, { timeout: 5000 })
       expect(await schemas(db.url)).toEqual([])
       await holder.query("select pg_advisory_unlock(hashtext('opulon.migrate'))")
       await run
       expect(await schemas(db.url)).toEqual(['files', 'pages'])
     } finally {
       await holder.end()
-      await db.drop()
     }
   })
 
