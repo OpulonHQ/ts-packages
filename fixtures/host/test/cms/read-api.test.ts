@@ -1,4 +1,4 @@
-import type { PublicSite, ResolveResult } from '@opulonjs/cms/api'
+import type { MenuPreview, PublicSite, ResolveResult } from '@opulonjs/cms/api'
 import { expect, test } from 'vitest'
 import { files } from '../media/helpers.ts'
 import { locale, page, section, useCmsHost } from './helpers.ts'
@@ -303,6 +303,54 @@ test('site answers menus with resolved hrefs and the system pages map per locale
     ]),
   )
   expect((await read('/site?locale=de')).status).toBe(400)
+})
+
+test('menu entries say whether their label is in the requested locale, at every level', async () => {
+  const entry = (label: Record<string, string>, children: Array<unknown> = []) => ({
+    id: crypto.randomUUID(),
+    label,
+    link: { type: 'url', url: 'https://example.test/tax' },
+    children,
+  })
+  await host.saveDraft('/menus/main', {
+    items: [
+      entry({ en: 'Services', it: 'Servizi' }, [
+        entry({ en: 'Tax code', it: '' }, [entry({ en: 'Forms', it: 'Moduli' })]),
+      ]),
+      entry({ en: 'Q&A' }),
+    ],
+  })
+  await host.publishDraft('/menus/main')
+
+  const italian = [
+    {
+      label: 'Servizi',
+      translated: true,
+      children: [
+        {
+          label: 'Tax code',
+          translated: false,
+          children: [{ label: 'Moduli', translated: true }],
+        },
+      ],
+    },
+    { label: 'Q&A', translated: false },
+  ]
+  const english = [
+    {
+      label: 'Services',
+      translated: true,
+      children: [
+        { label: 'Tax code', translated: true, children: [{ label: 'Forms', translated: true }] },
+      ],
+    },
+    { label: 'Q&A', translated: true },
+  ]
+  expect((await read<PublicSite>('/site?locale=it')).body.menus.main).toMatchObject(italian)
+  expect((await read<PublicSite>('/site')).body.menus.main).toMatchObject(english)
+  const preview = (query: string) => host.call<MenuPreview>('GET', `/menus/main/preview${query}`)
+  expect((await preview('?locale=it')).body.items).toMatchObject(italian)
+  expect((await preview('')).body.items).toMatchObject(english)
 })
 
 interface List {
