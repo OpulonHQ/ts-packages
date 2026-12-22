@@ -132,6 +132,8 @@ export default {
     description: 'Upravte položku a potom ju zverejnite, aby sa zobrazila na webe.',
     create: 'Nová položka',
     empty: 'Zatiaľ žiadne položky.',
+    yes: 'Áno',
+    no: 'Nie',
   },
   item: {
     details: 'Adresa a SEO',

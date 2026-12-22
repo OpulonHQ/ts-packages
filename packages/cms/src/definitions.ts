@@ -3,7 +3,7 @@
 // and the admin's generated forms come from the same field definitions: section types,
 // collections and site settings all use `Field`.
 import { Schema } from 'effect'
-import { linkProblem, maxSections } from './document-rules.ts'
+import { fieldSortRule, linkProblem, maxSections, parseFieldSort } from './document-rules.ts'
 import { isRecord, listItems } from './localize.ts'
 
 /** Admin text: one string, or one per admin locale (`{ en: 'Title', sk: 'Nadpis' }`); English when the locale is missing. */
@@ -316,8 +316,11 @@ export interface Collection extends FieldGroup {
   readonly routed?: boolean
   /** The field naming an item in lists and pickers; default: the first text field. */
   readonly titleField?: string
-  /** Reference or select fields the admin list offers a filter for, in this order. */
+  /** Reference, select or boolean fields the admin list offers a filter for, in this order. */
   readonly filters?: ReadonlyArray<string>
+  /** The order the admin list opens in, by a text, number, select or custom field that is not
+   *  localized: `'position:asc'`. Default: latest update first. */
+  readonly defaultSort?: `${string}:${'asc' | 'desc'}`
 }
 
 export interface Menu {
@@ -454,9 +457,16 @@ export const defineCms = <
       const kind = Object.hasOwn(collection.fields, name)
         ? collection.fields[name]?.kind
         : undefined
-      if (kind !== 'reference' && kind !== 'select')
-        fail(`the filter "${name}" of collection "${key}" is not a reference or select field.`)
+      if (kind !== 'reference' && kind !== 'select' && kind !== 'boolean')
+        fail(
+          `the filter "${name}" of collection "${key}" is not a reference, select or boolean field.`,
+        )
     }
+  for (const [key, collection] of Object.entries(collections))
+    if (collection.defaultSort !== undefined && !parseFieldSort(collection, collection.defaultSort))
+      fail(
+        `the default sort "${collection.defaultSort}" of collection "${key}" must be ${fieldSortRule}.`,
+      )
   for (const [key, template] of Object.entries(templates)) {
     if (template.sections.length > maxSections)
       fail(

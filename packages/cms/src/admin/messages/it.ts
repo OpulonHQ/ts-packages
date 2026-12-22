@@ -139,6 +139,8 @@ export default {
     description: 'Modifica un elemento, poi pubblicalo per mostrarlo sul sito.',
     create: 'Nuovo elemento',
     empty: 'Ancora nessun elemento.',
+    yes: 'Sì',
+    no: 'No',
   },
   item: {
     details: 'Indirizzo e SEO',
