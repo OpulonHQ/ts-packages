@@ -8,7 +8,7 @@ Maintained source for verifying what a user of a host built from `@opulonjs/*` s
 | Turnstile sign-in guard | [turnstile.md](turnstile.md) | users, core, ui | `turnstile.mjs` |
 | Users and roles | [users-and-roles.md](users-and-roles.md) | users, core | `users-and-roles.mjs` |
 | Media library | [media.md](media.md) | media | `media.mjs`, `smoke.sh` |
-| CMS pages and Read API | [cms-pages.md](cms-pages.md) | cms | `cms-pages.mjs`, `cms-list-field.mjs`, `cms-seo.mjs`, `cms-collection-filters.mjs`, `cms-draft-conflict.mjs`, `cms-media-pick-during-save.mjs`, `cms-media-upload-leave.mjs`, `smoke.sh` |
+| CMS pages and Read API | [cms-pages.md](cms-pages.md) | cms | `cms-pages.mjs`, `cms-list-field.mjs`, `cms-seo.mjs`, `cms-collection-filters.mjs`, `cms-default-sort.mjs`, `cms-draft-conflict.mjs`, `cms-media-pick-during-save.mjs`, `cms-media-upload-leave.mjs`, `smoke.sh` |
 | Emails: log, templates, outbox | [emails.md](emails.md) | emails, core | `emails.mjs`, `email-attachments.mjs`, `smoke.sh` |
 | Server-side list paging and reference picker | [list-paging.md](list-paging.md) | users, cms, core | `list-paging.mjs` |
 | Admin languages: the host's list, Italian, English fallback | (journey only) | admin, ui, users | `admin-languages.mjs` |
