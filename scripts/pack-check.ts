@@ -178,7 +178,7 @@ logger.warn = (message, options) => {
   warnings.push(message)
   warn(message, options)
 }
-const config = { root: 'host/admin', configFile: false, logLevel: 'warn', customLogger: logger, plugins: [...opulonAdmin({ brand, overrides: { components } }), checkOverrides, checkEagerCode] }
+const config = { root: 'host/admin', configFile: false, logLevel: 'warn', customLogger: logger, plugins: [...opulonAdmin({ brand, sources: [resolve('host/modules')], overrides: { components } }), checkOverrides, checkEagerCode] }
 await build({ ...config, build: { outDir: '../../admin-dist', emptyOutDir: true, rolldownOptions: { output: { codeSplitting: { groups: [editorChunkGroup] } } } } })
 if (warnings.some((message) => message.includes('Some chunks are larger than'))) throw new Error('admin build warns about chunk size')
 console.log('ok admin build from the packed tarballs')
