@@ -70,6 +70,7 @@ const transactions = async () => {
 test('a signed-in read asks the database only for its session and its permissions', async () => {
   const before = await transactions()
   await request('/api/me', { cookie })
+  await adminQuery(db.url, 'select 1')
   const sessionAndPermissions = 2
   const connections = 2
   expect((await transactions()) - before).toBe(sessionAndPermissions + connections)
