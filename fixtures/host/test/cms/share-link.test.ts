@@ -224,3 +224,20 @@ test('a share link shows no private field of its page or item, by name or value'
     expect(answer).not.toContain(value)
   }
 })
+
+test('an item of an unrouted collection has no share link, nor one left from when it was routed', async () => {
+  const category = await host.call<Item>('POST', '/collections/categories/items', {
+    body: { locales: {}, data: { name: { en: 'Unrouted' } } },
+  })
+  const refused = await host.call('POST', `/items/${category.body.id}/share-link`)
+  expect(refused).toMatchObject({ status: 404, body: { _tag: 'CmsNotFound' } })
+
+  const { id } = await createPost('Routed for now')
+  const { token } = await share(`/items/${id}`)
+  expect((await open(`/items/${id}`, token)).status).toBe(200)
+  await host.query(`update cms.document set key = 'categories' where id = '${id}'`)
+  const anonymous = await host.call('GET', `/items/${id}/preview`, { as: null })
+  const { status, body } = await open(`/items/${id}`, token)
+  expect({ status, body }).toEqual({ status: 401, body: anonymous.body })
+  expect((await host.call('DELETE', `/items/${id}/share-link`)).status).toBe(204)
+})

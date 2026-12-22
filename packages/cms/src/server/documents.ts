@@ -64,6 +64,7 @@ export interface DocumentSpec<D> {
     readonly id: string
     readonly label: string
   }
+  readonly shareable?: (row: DocumentRow<D>) => boolean
   /** Cache-Tags purged when the published document changes. */
   readonly tags: (row: DocumentRow<D>) => ReadonlyArray<string>
   /** Validates and normalizes a draft; `key` is the document's key (an item's collection). */
@@ -223,6 +224,11 @@ export const makeDocuments = Effect.gen(function* () {
         )
       })
 
+    const requireShareable = (row: DocumentRow<D>) =>
+      spec.shareable?.(row) === false
+        ? Effect.fail(new CmsNotFound({ id: row.id }))
+        : Effect.succeed(row)
+
     const publishedPaths = (document: D): ReadonlyArray<PublishedPath> =>
       Object.entries(spec.routes?.(document) ?? {})
         .filter(([, l]) => l.available && l.path !== '')
@@ -338,7 +344,7 @@ export const makeDocuments = Effect.gen(function* () {
                 select 1 from cms.preview_link
                 where document_id = ${ref} and token_hash = ${hash} and expires_at > now())`,
             ref,
-          )
+          ).pipe(Effect.flatMap(requireShareable))
         },
         Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
         withSql,
@@ -364,7 +370,7 @@ export const makeDocuments = Effect.gen(function* () {
           const hash = yield* hashShareToken(token)
           return yield* withTransaction(
             Effect.gen(function* () {
-              const row = yield* find(ref, true)
+              const row = yield* find(ref, true).pipe(Effect.flatMap(requireShareable))
               yield* sql`delete from cms.preview_link where document_id = ${row.id}`
               const [link] = yield* sql<{ expires_at: Date }>`insert into cms.preview_link
                 (id, document_id, token_hash, expires_at, created_by)

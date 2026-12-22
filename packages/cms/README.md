@@ -513,8 +513,9 @@ option. Items of collections that are not routed have neither link.
 Next to View draft, **Share draft** makes a link for a person without an admin account. The link is
 `preview.url` with a `token` parameter added. It opens the saved draft of that one page or item,
 later saves included, for 7 days or until someone revokes it. Whoever may edit the document may
-create and revoke its link. A document has one link: a new one replaces it. The admin shows a link
-once, when it is made, because the database holds only a hash of its token.
+create and revoke its link. A document has one link: a new one replaces it. Items of collections
+that are not routed have no page, so they cannot be shared. The admin shows a link once, when it is
+made, because the database holds only a hash of its token.
 
 The preview route has to pass the token on. `previewPage` and `previewItem` take it after the
 locale:
@@ -532,12 +533,16 @@ as the Read API serves them.
 
 With `cmsNitroPlugin` or `cmsNitroHooks`, a request with `?preview` and `?token` does not forward
 the visitor's cookie, is never cached publicly, and is answered with `Referrer-Policy: no-referrer`
-and `X-Robots-Tag: noindex, nofollow`. A site that uses `createCmsClient` alone sets these itself
-on its preview route, so the address does not reach other sites or search engines:
+and `X-Robots-Tag: noindex, nofollow`. A site that uses `createCmsClient` alone does this itself on
+its preview route:
 
-```html
-<meta name="referrer" content="no-referrer" /> <meta name="robots" content="noindex" />
-```
+- It answers the page's HTML, error pages included, with `Cache-Control: private, no-store`. A cache
+  that keeps the HTML would go on showing the draft after the link has expired or been revoked.
+- It keeps the address from other sites and search engines:
+
+  ```html
+  <meta name="referrer" content="no-referrer" /> <meta name="robots" content="noindex" />
+  ```
 
 The token is part of the page's address, so the site's own access logs hold it until it expires.
 

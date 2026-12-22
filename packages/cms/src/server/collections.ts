@@ -197,6 +197,7 @@ export class Items extends Context.Service<
               ),
             ),
           routes: (document) => document.locales,
+          shareable: (row) => collectionOf(row.key)?.routed === true,
         })
 
         const render = (row: DocumentRow<ItemDocument>, requested: string | undefined) =>
