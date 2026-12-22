@@ -1,31 +1,43 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { type AdminOptions, createAdmin } from '@opulonjs/admin'
-import { beforeEach } from 'vitest'
+import { afterAll, beforeEach } from 'vitest'
 import { brand } from '../admin/brand.ts'
 import { adminModules } from '../admin/modules.ts'
 
+const { setTimeout, Date } = globalThis
+
+type Call = { readonly chainedOn?: Promise<unknown>; parks: number }
 type Calls = {
-  readonly pending: Array<Promise<unknown>>
-  readonly busy: Set<Promise<unknown>>
-  parked: number
-  wake: () => void
+  readonly busy: Map<Promise<unknown>, Call>
   readonly rejected: Array<{ readonly call: Watched<unknown>; readonly error: unknown }>
 }
 
-const follow = (calls: Calls, call: Promise<unknown>) => {
-  calls.pending.push(call)
-  calls.busy.add(call)
-  const done = () => void calls.busy.delete(call)
-  Promise.prototype.then.call(call, done, done)
+const running = new AsyncLocalStorage<Call>()
+
+const follow = (calls: Calls, promise: Promise<unknown>, call: Call = { parks: 0 }) => {
+  calls.busy.set(promise, call)
+  const done = () => void calls.busy.delete(promise)
+  Promise.prototype.then.call(promise, done, done)
+}
+
+const staysIdle = async (idle: () => boolean, deadline: number) => {
+  for (let ticks = 0; ticks < 2;) {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    if (idle()) ticks++
+    else if (Date.now() > deadline) return false
+    else ticks = 0
+  }
+  return true
 }
 
 // `await` adopts a plain Promise without calling `then`, so only a subclass sees every consumer.
 class Watched<T> extends Promise<T> {
   observed = false
   current: (() => Calls) | undefined
-  watch(current: () => Calls) {
+  watch(current: () => Calls, call: Call) {
     this.current = current
     const calls = current()
-    follow(calls, this)
+    follow(calls, this, call)
     Promise.prototype.then.call(this, undefined, (error: unknown) =>
       calls.rejected.push({ call: this, error }),
     )
@@ -36,8 +48,11 @@ class Watched<T> extends Promise<T> {
     onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null,
   ): Promise<A | B> {
     this.observed = true
-    const next = super.then(onFulfilled, onRejected)
-    if (this.current && next instanceof Watched) next.watch(this.current)
+    const call: Call = { chainedOn: this, parks: 0 }
+    const within = <V, R>(react?: ((value: V) => R) | null) =>
+      react && ((value: V) => running.run(call, react, value))
+    const next = super.then(within(onFulfilled), within(onRejected))
+    if (this.current && next instanceof Watched) next.watch(this.current, call)
     return next
   }
 }
@@ -47,7 +62,8 @@ class Watched<T> extends Promise<T> {
  * mounted admins unmount, the test's gates open and every call the admins or a `track`ed host
  * started settles, including work chained on a tracked call (failing after 5s). A tracked
  * call that rejected while nothing awaited or caught it fails the test that started it. Calls
- * started between tests (`beforeAll`, `onTestFailed`) settle before the next test starts.
+ * started between tests (`beforeAll`, `onTestFailed`) settle before the next test starts, and
+ * calls started after the last test before the suite ends.
  * Vitest does not cancel a timed-out test body or hook, so once a test or its hooks time out,
  * its calls do not settle or an admin fails to unmount, no later test in the file runs: a late
  * body cannot reach another test's DOM, URL or data.
@@ -58,16 +74,15 @@ export const useAdminLifetime = () => {
     readonly unmounts: Array<() => void>
     unmountFailed: boolean
     readonly gates: Array<() => void>
+    gatesOpen: boolean
   }
   const fresh = (name: string): Lifetime => ({
     name,
     unmounts: [],
     unmountFailed: false,
     gates: [],
-    pending: [],
-    busy: new Set(),
-    parked: 0,
-    wake: () => {},
+    gatesOpen: false,
+    busy: new Map(),
     rejected: [],
   })
   let current = fresh('before the first test')
@@ -76,35 +91,14 @@ export const useAdminLifetime = () => {
   const tracked =
     (fn: Parameters<typeof Reflect.apply>[0], self: unknown) =>
     (...args: unknown[]): unknown => {
-      const result: unknown = Reflect.apply(fn, self, args)
+      const call: Call = { parks: 0 }
+      const result: unknown = running.run(call, () => Reflect.apply(fn, self, args))
       if (result instanceof Promise)
         return new Watched((resolve, reject) => {
           result.then(resolve, reject)
-        }).watch(() => current)
+        }).watch(() => current, call)
       return typeof result === 'function' ? tracked(result, undefined) : result
     }
-
-  const settle = async ({ pending }: Lifetime, deadline: number) => {
-    let settled = false
-    const drained = (async () => {
-      let seen = 0
-      do {
-        for (; seen < pending.length; seen++)
-          await Promise.prototype.then.call(
-            pending[seen],
-            () => {},
-            () => {},
-          )
-        await new Promise((resolve) => setTimeout(resolve, 0))
-      } while (seen < pending.length)
-      settled = true
-    })()
-    const limit = Promise.withResolvers<void>()
-    const timer = setTimeout(limit.resolve, Math.max(0, deadline - Date.now()))
-    await Promise.race([drained, limit.promise])
-    clearTimeout(timer)
-    return settled
-  }
 
   const close = async (lifetime: Lifetime) => {
     const failures: Array<unknown> = []
@@ -118,17 +112,20 @@ export const useAdminLifetime = () => {
           try {
             lifetime.unmounts[unmounted]?.()
           } catch (error) {
-            failures.push(error)
+            failures.push(...(error instanceof AggregateError ? error.errors : [error]))
           }
         }
+        lifetime.gatesOpen = true
         for (const release of lifetime.gates) release()
-        settled = await settle(lifetime, deadline)
-      } while (settled && unmounted < lifetime.unmounts.length)
+        settled = await staysIdle(() => lifetime.busy.size === 0, deadline)
+      } while (settled && unmounted < lifetime.unmounts.length && Date.now() <= deadline)
       document.body.replaceChildren()
       if (!settled)
         failures.push(new Error(`admin or host calls from ${lifetime.name} still pending after 5s`))
+      else if (Date.now() > deadline)
+        failures.push(new Error(`cleanup of ${lifetime.name} took more than 5s`))
       for (const { call, error } of lifetime.rejected) if (!call.observed) failures.push(error)
-      clean = settled && !lifetime.unmountFailed
+      clean = settled && unmounted === lifetime.unmounts.length && !lifetime.unmountFailed
     } finally {
       if (!clean) unfinished ??= lifetime.name
     }
@@ -158,6 +155,8 @@ export const useAdminLifetime = () => {
     }
   })
 
+  afterAll(() => close(current))
+
   return {
     track: <Host extends object>(host: Host): Host =>
       new Proxy(host, {
@@ -168,31 +167,23 @@ export const useAdminLifetime = () => {
       }),
     /** Waits until every call the test started has settled or is parked at a gate. */
     settled: async () => {
-      const calls = current
-      const deadline = Date.now() + 5000
-      for (;;) {
-        await new Promise((resolve) => setTimeout(resolve, 0))
-        if (calls.busy.size <= calls.parked) return
-        if (Date.now() > deadline)
-          throw new Error(`admin or host calls from ${calls.name} still pending after 5s`)
-        await Promise.race([
-          ...[...calls.busy].map((call) => Promise.prototype.then.call(call, null, () => {})),
-          new Promise((resolve) => setTimeout(resolve, Math.max(0, deadline - Date.now()))),
-          new Promise<void>((resolve) => (calls.wake = resolve)),
-        ])
-      }
+      const { busy, name } = current
+      const waits = ({ chainedOn, parks }: Call) =>
+        parks > 0 || (chainedOn !== undefined && busy.has(chainedOn))
+      if (!(await staysIdle(() => [...busy.values()].every(waits), Date.now() + 5000)))
+        throw new Error(`admin or host calls from ${name} still pending after 5s`)
     },
     gate: () => {
-      const calls = current
       const gate = Promise.withResolvers<void>()
-      calls.gates.push(gate.resolve)
+      current.gates.push(gate.resolve)
+      if (current.gatesOpen) gate.resolve()
       const park = async () => {
-        calls.parked++
-        calls.wake()
+        const call = running.getStore()
+        if (call) call.parks++
         try {
           await gate.promise
         } finally {
-          calls.parked--
+          if (call) call.parks--
         }
       }
       return { ...gate, park }
@@ -241,8 +232,9 @@ export const useAdminLifetime = () => {
           },
         })),
         fetch: (input, init) => {
-          const response = fetch(input, init)
-          if (!(response instanceof Watched)) follow(lifetime, response)
+          const call: Call = { parks: 0 }
+          const response = running.run(call, () => fetch(input, init))
+          if (!(response instanceof Watched)) follow(lifetime, response, call)
           Promise.prototype.then.call(response, readBody, () => {})
           return response
         },
