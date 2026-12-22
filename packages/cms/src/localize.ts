@@ -1,4 +1,5 @@
 import type { Field, FieldGroup, ListItem, PageLocale } from './api.ts'
+import { publicGroup } from './definitions.ts'
 
 export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -50,14 +51,20 @@ export const mapFields = (
   return out
 }
 
-export const localizeData = (
+export const localizeValue = (field: Field, value: unknown, locale: string, fallback: string) => {
+  if (!field.localized) return value
+  const values = isRecord(value) ? value : {}
+  return values[locale] ?? values[fallback] ?? null
+}
+
+/** Stored data as the public site may see it, in one locale. Every answer or preview a site
+ *  renders starts here: private fields are gone before media, links or tags are resolved. */
+export const publicData = (
   group: FieldGroup,
   data: Readonly<Record<string, unknown>>,
   locale: string,
   fallback: string,
 ): Record<string, unknown> =>
-  mapFields(group, data, (field, value) => {
-    if (!field.localized) return value
-    const values = isRecord(value) ? value : {}
-    return values[locale] ?? values[fallback] ?? null
-  })
+  mapFields(publicGroup(group), data, (field, value) =>
+    localizeValue(field, value, locale, fallback),
+  )

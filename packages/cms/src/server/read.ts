@@ -15,6 +15,7 @@ import {
   MenuDocument,
   PageDocument,
   type PublicData,
+  publicGroup,
   type PublicItems,
   publicPath,
   type PublicSite,
@@ -23,7 +24,7 @@ import {
 } from '../api.ts'
 import { cacheTags } from './cache.ts'
 import { uuid } from '../document-rules.ts'
-import { localizeData, mapFields } from '../localize.ts'
+import { mapFields, publicData } from '../localize.ts'
 import { maxPathLength } from '../document-rules.ts'
 import { canonicalPath, Redirects, splitPublicPath, splitTarget, withQuery } from './redirects.ts'
 import { imageIds, resolveImages } from './rich-text-images.ts'
@@ -72,7 +73,7 @@ export const resolveContent = (
     const defaultLocale = (yield* ContentLocales)[0]!
     const localized = contents.map(({ group, data }) => ({
       group,
-      data: localizeData(group, data, locale, defaultLocale),
+      data: publicData(group, data, locale, defaultLocale),
     }))
     const mediaIds = [...(extra.media ?? [])]
     const links = [...(extra.links ?? [])]
@@ -303,6 +304,7 @@ export const makeReader = (definitions: CmsDefinitions) =>
           ? definitions.collections[key]
           : undefined
         if (!definition) return yield* new CmsNotFound({ id: key })
+        const visible = publicGroup(definition)
         const locale = yield* checkLocale(query.locale)
         const page = query.page ?? 1
         const perPage = query.perPage ?? 20
@@ -319,7 +321,7 @@ export const makeReader = (definitions: CmsDefinitions) =>
         if (query.ref !== undefined) {
           if (!uuid.test(query.ref))
             return yield* new CmsInvalid({ message: '"ref" must be an item id.' })
-          const fields = Object.entries(definition.fields).filter(([, f]) => f.kind === 'reference')
+          const fields = Object.entries(visible.fields).filter(([, f]) => f.kind === 'reference')
           filters.push(
             fields.length === 0
               ? sql`false`
@@ -339,7 +341,7 @@ export const makeReader = (definitions: CmsDefinitions) =>
         const from = sql`cms.document d
           left join cms.path p on p.document_id = d.id and p.locale = ${locale}
           where ${sql.and(filters)}`
-        const sort = parseSort(definition, query.sort ?? 'newest')
+        const sort = parseSort(visible, query.sort ?? 'newest')
         if (!sort)
           return yield* new CmsInvalid({
             message: `"sort" must be "newest", "oldest", or ${fieldSortRule}.`,

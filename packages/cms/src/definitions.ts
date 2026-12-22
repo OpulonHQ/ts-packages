@@ -98,7 +98,7 @@ export type Link = typeof Link.Type
  * One field of a section type: its value schema (Effect Schema, validated on the server) and
  * the metadata the admin builds its form control from.
  */
-export interface Field<T = unknown, K extends FieldKind = FieldKind> {
+export interface Field<T = unknown, K extends FieldKind = FieldKind, P extends boolean = boolean> {
   readonly kind: K
   readonly label: Label
   readonly help?: Label
@@ -106,6 +106,8 @@ export interface Field<T = unknown, K extends FieldKind = FieldKind> {
   readonly localized: boolean
   /** Must hold a value (in the default content locale, if localized) to publish. */
   readonly required: boolean
+  /** Left out of the Read API and the draft previews; only the admin and the Admin API hold it. */
+  readonly private: P
   /** The admin widget; built-ins are named after their kind, others come from `cmsAdmin`. */
   readonly widget: string
   /** Schema of one value (one locale's value, for localized fields). */
@@ -137,34 +139,38 @@ export type ItemField = Field<unknown, Exclude<FieldKind, 'list'>>
 
 export interface ListField<
   I extends Readonly<Record<string, ItemField>> = Readonly<Record<string, ItemField>>,
-> extends Field<ReadonlyArray<ListItem>, 'list'> {
+  P extends boolean = boolean,
+> extends Field<ReadonlyArray<ListItem>, 'list', P> {
   readonly item: I
 }
 
 export const maxListItems = 100
 
-interface FieldOptions {
+interface FieldOptions<P extends boolean = boolean> {
   readonly label: Label
   readonly help?: Label
   readonly localized?: boolean
   readonly required?: boolean
+  /** Keeps the field out of everything the public site reads (default false). */
+  readonly private?: P
   /** A custom widget registered in `cmsAdmin({ widgets })`, replacing the built-in one. */
   readonly widget?: string
 }
 
-const make = <T, K extends FieldKind>(
+const make = <T, K extends FieldKind, P extends boolean>(
   kind: K,
   schema: Schema.Decoder<T>,
-  options: FieldOptions,
+  options: FieldOptions<P>,
   localized: boolean,
-  extra: Partial<Field<T, K>> = {},
-): Field<T, K> => ({
+  extra: Partial<Field<T, K, P>> = {},
+): Field<T, K, NoInfer<P>> => ({
   kind,
   schema,
   label: options.label,
   ...(options.help === undefined ? {} : { help: options.help }),
   localized: options.localized ?? localized,
   required: options.required ?? false,
+  private: options.private ?? (false as P),
   widget: options.widget ?? kind,
   ...extra,
 })
@@ -173,19 +179,23 @@ const text = (maxLength: number) => Schema.String.check(Schema.isMaxLength(maxLe
 
 /** Field builders. Text kinds are localized by default, the others are not. */
 export const fields = {
-  text: (o: FieldOptions & { readonly maxLength?: number }) =>
+  text: <P extends boolean = false>(o: FieldOptions<P> & { readonly maxLength?: number }) =>
     make('text', text(o.maxLength ?? 300), o, true),
-  textarea: (o: FieldOptions & { readonly maxLength?: number }) =>
+  textarea: <P extends boolean = false>(o: FieldOptions<P> & { readonly maxLength?: number }) =>
     make('textarea', text(o.maxLength ?? 5000), o, true),
   /**
    * HTML in a restricted format, sanitized by the server on every save. `formats` turns on
    * extra formats for this field.
    */
-  richText: (o: FieldOptions & { readonly formats?: ReadonlyArray<RichTextFormat> }) =>
+  richText: <P extends boolean = false>(
+    o: FieldOptions<P> & { readonly formats?: ReadonlyArray<RichTextFormat> },
+  ) =>
     make('richText', text(100_000), o, true, {
       ...(o.formats ? { formats: checkFormats(o.formats, o.label) } : {}),
     }),
-  number: (o: FieldOptions & { readonly min?: number; readonly max?: number }) =>
+  number: <P extends boolean = false>(
+    o: FieldOptions<P> & { readonly min?: number; readonly max?: number },
+  ) =>
     make(
       'number',
       Schema.Finite.check(
@@ -201,28 +211,31 @@ export const fields = {
         ...(o.max === undefined ? {} : { max: o.max }),
       },
     ),
-  select: <const V extends string>(
-    o: FieldOptions & {
+  select: <const V extends string, P extends boolean = false>(
+    o: FieldOptions<P> & {
       readonly options: readonly [
         { readonly value: V; readonly label: Label },
         ...{ readonly value: V; readonly label: Label }[],
       ]
     },
   ) =>
-    make<V, 'select'>('select', Schema.Literals(o.options.map((x) => x.value)), o, false, {
+    make<V, 'select', P>('select', Schema.Literals(o.options.map((x) => x.value)), o, false, {
       options: o.options,
     }),
-  boolean: (o: FieldOptions) => make('boolean', Schema.Boolean, o, false),
+  boolean: <P extends boolean = false>(o: FieldOptions<P>) =>
+    make('boolean', Schema.Boolean, o, false),
   /** A media library id, picked with `MediaPicker`; the Read API resolves it. */
-  media: (o: FieldOptions & { readonly accept?: 'image' | 'pdf' }) =>
+  media: <P extends boolean = false>(o: FieldOptions<P> & { readonly accept?: 'image' | 'pdf' }) =>
     make('media', uuidString, o, false, {
       ...(o.accept ? { accept: o.accept } : {}),
     }),
   /** A link to a page, item, system page or URL (see `Link`). */
-  link: (o: FieldOptions) => make('link', Link, o, false),
+  link: <P extends boolean = false>(o: FieldOptions<P>) => make('link', Link, o, false),
   /** Item id(s) of one collection; `many` holds an ordered list (at most 100). */
-  reference: (o: FieldOptions & { readonly collection: string; readonly many?: boolean }) =>
-    make<string | ReadonlyArray<string>, 'reference'>(
+  reference: <P extends boolean = false>(
+    o: FieldOptions<P> & { readonly collection: string; readonly many?: boolean },
+  ) =>
+    make<string | ReadonlyArray<string>, 'reference', P>(
       'reference',
       o.many ? Schema.Array(uuidString).check(Schema.isMaxLength(100)) : uuidString,
       o,
@@ -230,20 +243,21 @@ export const fields = {
       { collection: o.collection, many: o.many ?? false },
     ),
   /** Any value schema with a host widget (`cmsAdmin({ widgets: { [widget]: ... } })`). */
-  custom: <T>(o: FieldOptions & { readonly widget: string; readonly schema: Schema.Decoder<T> }) =>
-    make('custom', o.schema, o, false),
+  custom: <T, P extends boolean = false>(
+    o: FieldOptions<P> & { readonly widget: string; readonly schema: Schema.Decoder<T> },
+  ) => make('custom', o.schema, o, false),
   /**
    * Repeated items in an order the editor sets, each with its own fields (any kind but a list,
    * localized or not per field). `min` and `max` bound the count (at most 100); `min` is
    * checked on publish.
    */
-  list: <I extends Readonly<Record<string, ItemField>>>(
-    o: Pick<FieldOptions, 'label' | 'help'> & {
+  list: <I extends Readonly<Record<string, ItemField>>, P extends boolean = false>(
+    o: Pick<FieldOptions<P>, 'label' | 'help' | 'private'> & {
       readonly item: I
       readonly min?: number
       readonly max?: number
     },
-  ): ListField<I> => {
+  ): ListField<I, NoInfer<P>> => {
     const fail = (message: string) => {
       throw new Error(`cms definitions: the list "${labelText(o.label, 'en')}" ${message}.`)
     }
@@ -304,6 +318,22 @@ export const storedValues = (
 export interface FieldGroup {
   readonly fields: Readonly<Record<string, Field>>
 }
+
+/** The group as the public site knows it: without its private fields, list item fields included. */
+export const publicGroup = (group: FieldGroup): FieldGroup => ({
+  fields: Object.fromEntries(
+    Object.entries(group.fields).flatMap(([name, field]) =>
+      field.private
+        ? []
+        : [
+            [
+              name,
+              field.item ? { ...field, item: publicGroup({ fields: field.item }).fields } : field,
+            ],
+          ],
+    ),
+  ),
+})
 
 export interface SectionType extends FieldGroup {
   readonly label: Label

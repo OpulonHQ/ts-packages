@@ -166,7 +166,7 @@ export default {
     addChild: 'Add sub-entry',
     remove: 'Remove entry',
   },
-  fields: { allLanguages: 'All languages' },
+  fields: { allLanguages: 'All languages', private: 'Not public' },
   list: {
     item: 'Item {n}',
     add: 'Add item',

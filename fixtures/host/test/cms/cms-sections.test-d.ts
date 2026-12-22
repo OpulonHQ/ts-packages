@@ -6,6 +6,7 @@ import {
   type SectionData,
   sectionComponents,
 } from '@opulonjs/cms/site'
+import { Schema } from 'effect'
 import { defineComponent } from 'vue'
 import type { definitions } from '../../cms/definitions.ts'
 
@@ -56,7 +57,48 @@ export type InferredSectionData = [
   Expect<Equal<Card['data']['image'], ResolvedMedia | null | undefined>>,
   Expect<Equal<Card['data']['link'], ResolvedLink | null | undefined>>,
   Expect<Equal<SectionData<typeof definitions, 'cards'>['more'], ResolvedLink | null | undefined>>,
+  Expect<Equal<keyof Card['data'], 'title' | 'image' | 'link' | 'category'>>,
 ]
+
+export const priced = defineCms({
+  sections: {
+    offer: {
+      label: 'Offer',
+      fields: {
+        name: fields.text({ label: 'Name' }),
+        text: fields.text({ label: 'Text', private: true }),
+        textarea: fields.textarea({ label: 'Textarea', private: true }),
+        richText: fields.richText({ label: 'Rich text', private: true }),
+        number: fields.number({ label: 'Number', private: true }),
+        select: fields.select({
+          label: 'Select',
+          private: true,
+          options: [{ value: 'a', label: 'A' }],
+        }),
+        boolean: fields.boolean({ label: 'Boolean', private: true }),
+        media: fields.media({ label: 'Media', private: true }),
+        link: fields.link({ label: 'Link', private: true }),
+        reference: fields.reference({ label: 'Reference', private: true, collection: 'posts' }),
+        custom: fields.custom({
+          label: 'Custom',
+          private: true,
+          widget: 'color',
+          schema: Schema.String,
+        }),
+        list: fields.list({
+          label: 'List',
+          private: true,
+          item: { note: fields.text({ label: 'Note' }) },
+        }),
+      },
+    },
+  },
+  systemPages: {},
+  collections: { posts: { label: 'Posts', fields: {} } },
+})
+export type PrivateFieldsAreNotPromised = Expect<
+  Equal<keyof SectionData<typeof priced, 'offer'>, 'name'>
+>
 // @ts-expect-error: `price` is not a field of a card
 export type NoSuchItemField = Card['data']['price']
 

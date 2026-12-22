@@ -14,11 +14,13 @@ const props = defineProps<{
   locale?: string
   name: string
   label: string
+  hint?: string
   disabled?: boolean
 }>()
 
 const { t, locale: adminLocale } = useI18n()
 const helpId = useId()
+const hintId = useId()
 const list = useTemplateRef<HTMLOListElement>('list')
 const adder = useTemplateRef<{ $el: HTMLElement }>('adder')
 const dragged = ref<number>()
@@ -29,6 +31,10 @@ const items = computed(
 const group = computed(() => ({ fields: props.field.item ?? {} }))
 const max = computed(() => props.field.max ?? maxListItems)
 const help = computed(() => labelText(props.field.help, adminLocale.value) || undefined)
+
+const describedBy = computed(
+  () => [props.hint && hintId, help.value && helpId].filter(Boolean).join(' ') || undefined,
+)
 
 const row = (index: number) => list.value?.children[index]
 const focus = (el: HTMLElement | null | undefined) => (el ?? adder.value?.$el)?.focus()
@@ -72,8 +78,11 @@ function startDrag(event: DragEvent, index: number) {
 </script>
 
 <template>
-  <fieldset class="space-y-3" :aria-describedby="help ? helpId : undefined">
-    <legend class="text-sm font-medium text-highlighted">{{ label }}</legend>
+  <fieldset class="space-y-3" :aria-describedby="describedBy">
+    <legend class="flex w-full items-center justify-between gap-1 text-sm">
+      <span class="font-medium text-highlighted">{{ label }}</span>
+      <span v-if="hint" :id="hintId" aria-hidden="true" class="text-muted">{{ hint }}</span>
+    </legend>
     <p v-if="help" :id="helpId" class="text-sm text-muted">{{ help }}</p>
     <ol v-if="items.length" ref="list" class="space-y-3">
       <li
