@@ -51,12 +51,14 @@ export const listItems = Effect.fn('Items.list')(
       const name = filter.slice(0, at)
       if (!definition.filters?.includes(name))
         return yield* new CmsInvalid({ message: `The list cannot be filtered by "${name}".` })
+      const boolean = definition.fields[name]?.kind === 'boolean'
+      const language = boolean ? sql`coalesce((${available})[1], ${locale})` : sql`${locale}`
       const stored = definition.fields[name]?.localized
-        ? sql`draft -> 'data' -> ${name} -> ${locale}`
+        ? sql`draft -> 'data' -> ${name} -> ${language}`
         : sql`draft -> 'data' -> ${name}`
       const wanted = filter.slice(at + 1)
       filters.push(
-        definition.fields[name]?.kind === 'boolean'
+        boolean
           ? sql`coalesce(${stored} #>> '{}', 'false') = ${wanted}`
           : sql`${stored} @> to_jsonb(${wanted}::text)`,
       )
@@ -71,9 +73,10 @@ export const listItems = Effect.fn('Items.list')(
     const sort = query.sort ?? definition.defaultSort ?? 'updatedAt'
     const column = columns[sort]
     const fieldSort = parseFieldSort(definition, sort)
+    const defaultField = parseFieldSort(definition, definition.defaultSort ?? '')?.field
     const order = column
       ? sql`${column} ${direction}, id ${direction}`
-      : fieldSort && definition.defaultSort?.startsWith(`${fieldSort.field}:`)
+      : fieldSort && fieldSort.field === defaultField
         ? documentOrder(sql, fieldSort.direction, sql`d.sort_value`)
         : undefined
     if (!order) return yield* new CmsInvalid({ message: `The list cannot be sorted by "${sort}".` })
