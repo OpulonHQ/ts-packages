@@ -36,28 +36,3 @@ export const dimensions = (bytes: Uint8Array): { width: number; height: number }
     return undefined
   }
 }
-
-export const extensions: Readonly<Record<MediaMime, string>> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/avif': 'avif',
-  'image/gif': 'gif',
-  'application/pdf': 'pdf',
-}
-
-/**
- * A URL-safe filename: ASCII letters, digits, `-` and `_`, max 80 characters, with the
- * extension of the sniffed type (never the uploaded one).
- */
-export const safeFilename = (name: string, mime: MediaMime): string => {
-  const base = name
-    .replace(/\.[^.]*$/, '')
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80)
-  return `${base || 'file'}.${extensions[mime]}`
-}
