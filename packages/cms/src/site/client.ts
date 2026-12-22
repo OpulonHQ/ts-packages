@@ -30,6 +30,11 @@ export interface CollectionQuery {
   readonly ref?: string
   /** Only these item ids (at most 100). */
   readonly ids?: ReadonlyArray<string>
+  /**
+   * Only items whose title or rich text holds every word (1 to 10 words, at most 200
+   * characters), those with more of the words in the title first.
+   */
+  readonly search?: string
 }
 
 export interface CmsClientOptions {
@@ -69,6 +74,7 @@ export const createCmsClient = ({ fetch, baseUrl = '/api/cms' }: CmsClientOption
         sort: q.sort,
         ref: q.ref,
         ids: q.ids?.join(','),
+        search: q.search,
       }),
     /** A page's draft; needs an editor session (cms.pages.view), or the `token` of the page's
      *  share link. Never cached. */

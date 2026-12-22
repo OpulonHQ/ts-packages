@@ -270,6 +270,38 @@ When you know the whole public path, compare `a.path === path` instead.
 - In a collection that is not routed, `path` is `null` in every alternate.
 - `sort`, `ref`, `ids` and paging work as without the option, and `total` counts every listed item.
 
+## Search a collection
+
+Add `search` to list only the items whose title or text holds every word of a visitor's query:
+
+```ts
+const { rows, total } = await cms.collection('posts', {
+  locale: 'it',
+  search: 'contratto lavoro',
+  perPage: 10,
+})
+```
+
+The Read API takes the same value:
+`GET /api/cms/collections/posts?locale=it&search=contratto+lavoro`. The rows, `total`, paging and
+caching are those of the list without `search`, and only published items are found.
+
+- The title is the collection's `titleField`, else its first text field. The text is every rich
+  text field, also inside a list field. Other fields are not searched, and a private field never is,
+  not even as the title.
+- Case does not matter, and a word also matches inside a longer one: `lease` finds "Release". Accents
+  do matter: `caffe` does not find "caffè".
+- The text is what a reader sees. HTML tags, link addresses and image descriptions do not match.
+- Items with more of the words in the title come first. Items with equally many follow `sort`, newest
+  first by default.
+- Each field is searched in the requested locale, or in the default locale when it has no value there.
+  With `locales: 'all'`, an item is searched in the language its row shows.
+- A search holds 1 to 10 different words in at most 200 characters. Anything else, a blank search
+  included, answers 400, so do not send the request while the visitor's search box is empty.
+
+There is no search index. A search that is not cached reads the text of every published item the
+locale offers. `ids` and `ref` narrow the items first.
+
 ## Keep a field private
 
 Every field is public by default: anyone can read its published value through the Read API. Set
@@ -304,7 +336,7 @@ cannot: the Read API and the page, item and settings previews drop the field bef
 media, links and images. For a visitor the field does not exist:
 
 - No answer holds its name or value, and no cache tag comes from it.
-- `sort` by it answers 400, as for an unknown field, and `ref` does not match it.
+- `sort` by it answers 400, as for an unknown field, and `ref` and `search` do not match it.
 - `SectionData` and `PublicDataOf` leave it out, so a component that reads it fails typecheck. Write
   `private: true` in the definition: a value TypeScript only knows as `boolean` keeps the field in
   the type.
