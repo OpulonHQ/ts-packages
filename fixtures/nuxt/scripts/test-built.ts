@@ -156,6 +156,16 @@ try {
   check(pagePolicy?.startsWith('public'), `${path} Cache-Control ${pagePolicy}`)
   check(tags?.split(',').includes(`cms:page:${id}`), `${path} Cache-Tag ${tags}`)
   console.log(`ok  ${path} (opted in): Cache-Control: ${pagePolicy}, Cache-Tag: ${tags}`)
+  const pageUrl = new URL(path, await worker.ready).href
+  const head = page.text.slice(0, page.text.indexOf('</head>'))
+  for (const tag of [
+    '<meta name="robots" content="noindex">',
+    '<meta property="og:title" content="Built">',
+    `<link rel="canonical" href="${pageUrl}">`,
+    `<link rel="alternate" hreflang="x-default" href="${pageUrl}">`,
+  ])
+    check(head.includes(tag), `${path} head has no ${tag}: ${head}`)
+  console.log(`ok  ${path} head: buildHead through useHead`)
   console.log('test:built passed')
 } finally {
   // The database goes even when Miniflare never started or fails to stop.
