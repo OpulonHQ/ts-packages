@@ -1,5 +1,6 @@
 import {
   CmsReadGroup,
+  defineCms,
   fields,
   type Item,
   type ItemPage,
@@ -58,6 +59,31 @@ const group = {
   }),
 }
 
+const keys = {
+  label: 'Keys',
+  titleField: 'importKey',
+  filters: ['source', 'synced'],
+  defaultSort: 'importKey:asc',
+  fields: {
+    name: fields.text({ label: 'Name' }),
+    importKey: fields.text({
+      label: 'Import key',
+      private: true,
+      localized: false,
+      required: true,
+    }),
+    source: fields.select({
+      label: 'Source',
+      private: true,
+      options: [
+        { value: 'wordpress', label: 'WordPress' },
+        { value: 'manual', label: 'Manual' },
+      ],
+    }),
+    synced: fields.boolean({ label: 'Synced', private: true }),
+  },
+} as const
+
 const host = useCmsHost(
   composeServer({
     modules: [
@@ -72,28 +98,7 @@ const host = useCmsHost(
           collections: {
             ...definitions.collections,
             events: { label: 'Events', routed: true, fields: group },
-            keys: {
-              label: 'Keys',
-              titleField: 'importKey',
-              filters: ['source'],
-              fields: {
-                name: fields.text({ label: 'Name' }),
-                importKey: fields.text({
-                  label: 'Import key',
-                  private: true,
-                  localized: false,
-                  required: true,
-                }),
-                source: fields.select({
-                  label: 'Source',
-                  private: true,
-                  options: [
-                    { value: 'wordpress', label: 'WordPress' },
-                    { value: 'manual', label: 'Manual' },
-                  ],
-                }),
-              },
-            },
+            ...defineCms({ sections: {}, systemPages: {}, collections: { keys } }).collections,
           },
           settings: { fields: { ...definitions.settings.fields, ...group } },
         },
@@ -295,4 +300,22 @@ test('a private field names items and filters the admin list, and is required to
   expect(listed.body).toMatchObject({ total: 1, rows: [{ id: created.id, title: 'wp-17' }] })
   const list = await host.call<PublicItems>('GET', '/collections/keys', { as: null })
   expect(list.body.rows.map((row) => row.data)).toEqual([{ name: 'Venue' }])
+})
+
+test('a private field is the default order and a filter of the admin list only', async () => {
+  const b = await publishItem('keys', { importKey: 'b', synced: true })
+  const a = await publishItem('keys', { importKey: 'a' })
+  const c = await publishItem('keys', { importKey: 'c', synced: true })
+  const listed = async (query: string) => {
+    const path = `/collections/keys/items?ids=${a.id},${b.id},${c.id}${query}`
+    const { status, body } = await host.call<ItemPage>('GET', path)
+    expect(status).toBe(200)
+    return body.rows.map((row) => row.id)
+  }
+  expect(await listed('')).toEqual([a.id, b.id, c.id])
+  expect(await listed('&sort=importKey:desc')).toEqual([c.id, b.id, a.id])
+  expect(await listed('&filter=synced:true')).toEqual([b.id, c.id])
+
+  const sorted = await host.call('GET', '/collections/keys?sort=importKey:asc', { as: null })
+  expect(sorted.status).toBe(400)
 })

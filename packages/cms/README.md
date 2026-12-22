@@ -226,8 +226,8 @@ that must reach some visitors, such as a price behind a code, needs a route of y
 checks the visitor.
 
 In the admin the field shows "Not public" next to its label and otherwise works like any other:
-`required` still blocks publishing, and it can be the `titleField` or one of the `filters`, which
-only the admin uses. A private title also names the item in the audit log.
+`required` still blocks publishing, and it can be the `titleField`, the `defaultSort` or one of the
+`filters`, which only the admin uses. A private title also names the item in the audit log.
 
 **Making a public field private.** Deploying the change does not purge answers that are already
 cached. They keep the old value for up to an hour. To remove it sooner, publish each affected page,
