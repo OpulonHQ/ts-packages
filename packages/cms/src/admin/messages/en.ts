@@ -108,8 +108,10 @@ export default {
     caption: 'Redirects',
     from: 'From path',
     to: 'To path',
-    pathHelp: 'Without the language prefix, e.g. /old-page.',
-    targetHelp: 'A path, optionally with a query, e.g. /booking?topic=citizenship.',
+    pathHelp:
+      'Without the language prefix, e.g. /old-page. End it with "/*" to redirect every page below it, e.g. /blog/*.',
+    targetHelp:
+      'A path, optionally with a query, e.g. /booking?topic=citizenship. After a source like /blog/*, a target like /news/* keeps the rest of the address.',
     notAPath:
       '"{value}" is not a path: it must start with "/", have no spaces, "#" or "\\", and be at most {max} characters long. Only the target may have a query: "?" and at least one character after the path.',
     status: 'Type',

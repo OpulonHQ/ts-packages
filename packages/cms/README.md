@@ -439,6 +439,29 @@ discarded draft undoes them. The switch is per section, not per locale. A sectio
 key is visible, and showing a section again removes the key, so a page hidden and shown back
 equals its published version.
 
+## Redirect a whole path prefix
+
+A redirect whose source ends in `/*` matches every path below that prefix. Editors write it on
+the Redirects screen, a host through `POST <apiPrefix>/cms/redirects` or a CSV import:
+
+```csv
+from,to,status
+/testimonials/*,/reviews,301
+/blog/*,/news/*,301
+```
+
+- `/testimonials/*` to `/reviews` sends every old testimonial address to one page.
+- `/blog/*` to `/news/*` keeps the rest of the address: `/blog/a/b` goes to `/news/a/b`. A query
+  on the target (`/news/*?ref=blog`) is kept too.
+
+`/testimonials/*` matches neither `/testimonials` nor `/testimonials-old`. Published pages and
+exact redirects win over a prefix, and a longer prefix wins over a shorter one. The `*` may only
+be the whole last part of a path, and `/*` alone is not a source.
+
+A redirect that would loop, or that points below its own prefix, is refused with the
+`redirect_loop` conflict. The check sees the redirects and pages as they are at that moment:
+deleting a redirect or unpublishing a page later can open a loop that no write refuses.
+
 ## Sitemap limits
 
 The public `GET <apiPrefix>/cms/sitemap.xml` index links the files served by

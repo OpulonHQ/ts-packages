@@ -112,8 +112,10 @@ export default {
     caption: 'Reindirizzamenti',
     from: 'Dal percorso',
     to: 'Al percorso',
-    pathHelp: 'Senza il prefisso della lingua, ad es. /vecchia-pagina.',
-    targetHelp: 'Un percorso, facoltativamente con parametri, ad es. /prenota?tema=cittadinanza.',
+    pathHelp:
+      'Senza il prefisso della lingua, ad es. /vecchia-pagina. Se termina con "/*", reindirizza tutte le pagine sottostanti, ad es. /blog/*.',
+    targetHelp:
+      'Un percorso, facoltativamente con parametri, ad es. /prenota?tema=cittadinanza. Con un’origine come /blog/*, una destinazione come /notizie/* mantiene il resto dell’indirizzo.',
     notAPath:
       '"{value}" non è un percorso: deve iniziare con "/", non contenere spazi, "#" o "\\" e avere al massimo {max} caratteri. Solo la destinazione può avere parametri: "?" e almeno un carattere dopo il percorso.',
     status: 'Tipo',

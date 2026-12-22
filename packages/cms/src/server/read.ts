@@ -26,7 +26,7 @@ import { cacheTags } from './cache.ts'
 import { uuid } from '../document-rules.ts'
 import { localizeData, mapFields } from '../localize.ts'
 import { maxPathLength } from '../document-rules.ts'
-import { canonicalPath, Redirects, splitTarget, withQuery } from './redirects.ts'
+import { canonicalPath, Redirects, splitPublicPath, splitTarget, withQuery } from './redirects.ts'
 import { imageIds, resolveImages } from './rich-text-images.ts'
 import { allLinks, resolveLinks, resolveMenuItems } from './site.ts'
 
@@ -137,14 +137,6 @@ export const makeReader = (definitions: CmsDefinitions) =>
           ? Effect.succeed(requested)
           : Effect.fail(new CmsInvalid({ message: `"${requested}" is not a content locale.` }))
 
-    /** Splits a decoded public path into its content locale and locale-relative path. */
-    const split = (path: string) => {
-      const [, first, rest] = /^\/([^/]+)(\/.*)?$/.exec(path) ?? []
-      return first !== undefined && locales.includes(first)
-        ? { locale: first, path: rest ?? '/', prefixed: true }
-        : { locale: defaultLocale, path, prefixed: false }
-    }
-
     const routes = [cacheTags.all, cacheTags.routes]
     const notFound = (locale: string): Tagged<ResolveResult> => ({
       body: { kind: 'not_found', locale },
@@ -246,7 +238,7 @@ export const makeReader = (definitions: CmsDefinitions) =>
         // fragment), so a canonical redirect below never points off the site.
         const canonical = canonicalPath(decoded)
         if (canonical === undefined) return notFound(defaultLocale)
-        const { locale, path, prefixed } = split(canonical)
+        const { locale, path, prefixed } = splitPublicPath(locales, canonical)
         // Longer paths are refused on write: none is published.
         if (path.length > maxPathLength) return notFound(locale)
         // One canonical form per page: no empty or dot segments, no trailing slash, no prefix
