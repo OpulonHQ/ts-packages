@@ -179,6 +179,42 @@ these rules:
 
 An unknown field, or one that cannot be sorted by, answers 400.
 
+## List a collection across languages
+
+`collection()` lists the items that the requested locale offers. An Italian booking page that also
+offers consultants with only an English page needs the others too. Add `locales: 'all'` to list
+every published item that at least one content locale offers:
+
+```ts
+const { rows } = await cms.collection('people', { locale: 'it', locales: 'all', perPage: 100 })
+```
+
+The Read API takes the same value: `GET /api/cms/collections/people?locale=it&locales=all`. Each
+row then has `alternates`, the content locales that offer the item, with its public path in each:
+
+```json
+{
+  "path": null,
+  "alternates": [{ "locale": "en", "path": "/people/ann-smith" }],
+  "data": { "name": "Ann Smith" }
+}
+```
+
+To find a person by the slug of either language, look through the paths of the same answer:
+
+```ts
+const bySlug = (slug: string) =>
+  rows.find((row) => row.alternates?.some((a) => a.path?.endsWith(`/${slug}`)))
+```
+
+- `path` stays the path in the requested locale, and is `null` when that locale does not offer the
+  item.
+- `data` holds one language. An item that the requested locale does not offer has the data of the
+  default locale. If the default locale does not offer it either, it has the data of the first
+  content locale that does. Media texts and links are in that language too.
+- In a collection that is not routed, `path` is `null` in every alternate.
+- `sort`, `ref`, `ids` and paging work as without the option, and `total` counts every listed item.
+
 ## Keep a field private
 
 Every field is public by default: anyone can read its published value through the Read API. Set
