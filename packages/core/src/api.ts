@@ -4,6 +4,7 @@ import { Schema } from 'effect'
 import * as HttpApiEndpoint from 'effect/http-api/HttpApiEndpoint'
 import * as HttpApiGroup from 'effect/http-api/HttpApiGroup'
 import { Authorization, Policy } from './authz.ts'
+import { Me } from './me.ts'
 
 /** Editor-safe summary of a durable cache purge. Provider diagnostics are never returned. */
 export const PendingCachePurge = Schema.Struct({
@@ -45,6 +46,8 @@ export {
   Sensitive,
 } from './authz.ts'
 
+export { Me } from './me.ts'
+
 export const corePermissions = ['core.audit.view'] as const
 
 export const listDefaultPerPage = 25
@@ -69,24 +72,6 @@ export const ListQuery = Schema.Struct({
 })
 export const listOffsetWithinLimit = (query: typeof ListQuery.Type) =>
   ((query.page ?? 1) - 1) * (query.perPage ?? listDefaultPerPage) <= listMaxOffset
-
-/** What `<apiPrefix>/me` returns to a signed-in staff user. */
-export const Me = Schema.Struct({
-  /** The server's build id; the admin compares it with its own to ask for a reload. */
-  buildId: Schema.String,
-  user: Schema.Struct({ id: Schema.String, name: Schema.String, email: Schema.String }),
-  /** The user's admin locale; null means the admin default. */
-  locale: Schema.NullOr(Schema.String),
-  /** Permission keys the user holds. */
-  permissions: Schema.Array(Schema.String),
-  /** Ids of the composed (enabled) modules. */
-  modules: Schema.Array(Schema.String),
-  /** Every permission key the composed modules declare; labels live in admin messages. */
-  permissionCatalog: Schema.Array(Schema.String),
-  /** The host's content locales, first = default (`composeServer({ contentLocales })`). */
-  contentLocales: Schema.Array(Schema.String),
-})
-export type Me = typeof Me.Type
 
 /** Immutable actor, subject and change snapshots; retention may remove IP and user agent.
  * Missing historical change values are returned as null. */

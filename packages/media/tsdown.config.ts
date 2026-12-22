@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsdown'
 import vue from 'unplugin-vue/rolldown'
 
-const splitForFirstLoad = ['src/admin/MediaPicker.vue']
+const splitForFirstLoad = ['src/admin/MediaPicker.vue', 'src/catalogs.ts']
 
 export default defineConfig({
   entry: [
