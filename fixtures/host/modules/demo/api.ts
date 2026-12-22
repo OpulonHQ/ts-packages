@@ -4,7 +4,7 @@ import { Schema } from 'effect'
 import * as HttpApiEndpoint from 'effect/http-api/HttpApiEndpoint'
 import * as HttpApiGroup from 'effect/http-api/HttpApiGroup'
 
-export const demoPermissions = ['demo.notes.view'] as const
+export { demoPermissions } from './catalogs.ts'
 
 export const Note = Schema.Struct({ id: Schema.Number, body: Schema.String })
 

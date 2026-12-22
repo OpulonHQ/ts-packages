@@ -6,20 +6,7 @@ import * as HttpApiEndpoint from 'effect/http-api/HttpApiEndpoint'
 import * as HttpApiGroup from 'effect/http-api/HttpApiGroup'
 import * as HttpApiSchema from 'effect/http-api/HttpApiSchema'
 
-export const mediaPermissions = [
-  'media.view',
-  /** Also covers editing alt text and captions and replacing files. */
-  'media.upload',
-  'media.archive',
-] as const
-
-export const mediaAuditActions = [
-  { key: 'media.item.uploaded', subject: 'media' },
-  { key: 'media.item.replaced', subject: 'media' },
-  { key: 'media.item.updated', subject: 'media' },
-  { key: 'media.item.archived', subject: 'media' },
-  { key: 'media.item.restored', subject: 'media' },
-] as const
+export { mediaAuditActions, mediaPermissions } from './catalogs.ts'
 
 /** The allowlist, checked by magic bytes. No SVG (stored XSS) and no video (TSPACK-13). */
 export const mediaMimeTypes = [

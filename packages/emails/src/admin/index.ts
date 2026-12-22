@@ -1,5 +1,5 @@
 import { defineAdminModule } from '@opulonjs/admin'
-import { emailsAuditActions, emailsPermissions } from '../api.ts'
+import { emailsAuditActions, emailsPermissions } from '../catalogs.ts'
 
 /** The emails module's admin side under Settings: the template editor and the email log. */
 export const emailsAdmin = () =>

@@ -1,6 +1,8 @@
 import { defineConfig } from 'tsdown'
 import vue from 'unplugin-vue/rolldown'
 
+const splitForFirstLoad = ['src/definitions.ts']
+
 export default defineConfig({
   entry: [
     'src/index.ts',
@@ -10,6 +12,7 @@ export default defineConfig({
     'src/admin/screens.ts',
     'src/site/index.ts',
     'src/site/nuxt.ts',
+    ...splitForFirstLoad,
   ],
   format: 'esm',
   plugins: [vue({ isProduction: true })],

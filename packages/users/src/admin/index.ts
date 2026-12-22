@@ -1,6 +1,6 @@
 import { defineAdminModule, type Lazy } from '@opulonjs/admin'
 import { type Component, defineComponent, h } from 'vue'
-import { usersAuditActions, usersPermissions } from '../api.ts'
+import { usersAuditActions, usersPermissions } from '../catalogs.ts'
 
 export interface UsersAdminOptions {
   /**

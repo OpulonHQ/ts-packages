@@ -5,15 +5,7 @@ import { NotFound } from 'effect/http-api/HttpApiError'
 import * as HttpApiEndpoint from 'effect/http-api/HttpApiEndpoint'
 import * as HttpApiGroup from 'effect/http-api/HttpApiGroup'
 
-export const emailsPermissions = ['emails.log.view', 'emails.templates.manage'] as const
-
-export const emailsAuditActions = [
-  { key: 'emails.template.overridden', subject: 'email_template' },
-  { key: 'emails.template.reset', subject: 'email_template' },
-  { key: 'emails.template.enabled', subject: 'email_template' },
-  { key: 'emails.template.disabled', subject: 'email_template' },
-  { key: 'emails.template.test_sent', subject: 'email_template' },
-] as const
+export { emailsAuditActions, emailsPermissions } from './catalogs.ts'
 
 /** queued: waiting for (another) delivery attempt; failed: out of attempts. */
 export const emailStatuses = ['queued', 'sent', 'failed', 'skipped'] as const

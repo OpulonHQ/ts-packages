@@ -1,5 +1,5 @@
 import { defineAdminModule } from '@opulonjs/admin'
-import { mediaAuditActions, mediaPermissions } from '../api.ts'
+import { mediaAuditActions, mediaPermissions } from '../catalogs.ts'
 
 /**
  * The media picker for forms (cms `media` fields): `v-model` holds a media item id or null.

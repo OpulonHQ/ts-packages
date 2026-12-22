@@ -149,6 +149,7 @@ const checkOverrides = {
   },
 }
 const editorCode = ['/@tanstack/', '/@tiptap/', '/prosemirror-']
+const httpApiCode = ['/effect/dist/http-api/']
 const staticImports = (bundle, name, found = new Set()) => {
   if (found.has(name)) return found
   found.add(name)
@@ -163,12 +164,12 @@ const checkEagerCode = {
   writeBundle(_options, bundle) {
     built = bundle
     const entry = Object.values(bundle).find((output) => output.type === 'chunk' && output.isEntry).fileName
-    const eager = including(bundle, staticImports(bundle, entry), [...editorCode, '/effect/dist/http-api/HttpApiClient.'])
+    const eager = including(bundle, staticImports(bundle, entry), [...editorCode, ...httpApiCode])
     if (eager.length > 0) throw new Error('admin entry statically imports on-demand code: ' + eager.join(', '))
     const cmsChunks = Object.values(bundle).filter((output) => output.type === 'chunk' && output.moduleIds.some((id) => id.includes('/@opulonjs/cms/dist/')))
     const cmsEditor = including(bundle, cmsChunks.flatMap((chunk) => [...staticImports(bundle, chunk.fileName)]), ['/@tiptap/', '/prosemirror-'])
     if (cmsEditor.length > 0) throw new Error('cms admin screens statically import the rich text editor: ' + cmsEditor.join(', '))
-    console.log('ok admin entry and cms screens import no table or editor code statically')
+    console.log('ok admin entry and cms screens import no table or editor code statically, and the entry no http-api code')
   },
 }
 const logger = createLogger('warn')
@@ -248,12 +249,17 @@ const me = {
   permissionCatalog: [],
   contentLocales: ['en'],
 }
-const fetched = await firstRoute(resolve('admin-dist'), me)
-const routeChunks = new Set(fetched.filter((file) => built[file]?.type === 'chunk').flatMap((file) => [...staticImports(built, file)]))
+const widgetPermissions = adminModules.flatMap((m) => m.widgets ?? []).map((widget) => widget.permission)
+const withoutWidgets = { ...me, permissions: me.permissions.filter((key) => !widgetPermissions.includes(key)) }
+const [fetched, fetchedWithoutWidgets] = await Promise.all([me, withoutWidgets].map((user) => firstRoute(resolve('admin-dist'), user)))
+const chunksOf = (files) => new Set(files.filter((file) => built[file]?.type === 'chunk').flatMap((file) => [...staticImports(built, file)]))
+const routeChunks = chunksOf(fetched)
 const route = [...new Set([...fetched, ...routeChunks])]
 const routeEager = including(built, routeChunks, editorCode)
 if (routeEager.length > 0) throw new Error('admin first route fetches on-demand code: ' + routeEager.join(', '))
-const firstRouteBudget = 330_000
+const routeHttpApi = including(built, chunksOf(fetchedWithoutWidgets), httpApiCode)
+if (routeHttpApi.length > 0) throw new Error('admin first route without host widgets fetches http-api code: ' + routeHttpApi.join(', '))
+const firstRouteBudget = 327_000
 const kB = (bytes) => (bytes / 1000).toFixed(1) + ' kB'
 const files = (ext) => route.filter((file) => file.endsWith(ext)).map((file) => readFileSync('admin-dist/' + file))
 const size = (list) => ({ raw: list.reduce((sum, file) => sum + file.length, 0), gzip: list.reduce((sum, file) => sum + gzipSync(file).length, 0) })

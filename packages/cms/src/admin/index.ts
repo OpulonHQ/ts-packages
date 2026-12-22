@@ -1,13 +1,7 @@
 import { defineAdminModule, type Lazy } from '@opulonjs/admin'
 import { type Component, defineAsyncComponent, ref } from 'vue'
-import {
-  allFields,
-  cmsAuditActions,
-  type CmsDefinitions,
-  cmsPermissions,
-  type FieldGroup,
-  type Label,
-} from '../api.ts'
+import { cmsAuditActions, cmsPermissions } from '../catalogs.ts'
+import { allFields, type CmsDefinitions, type FieldGroup, type Label } from '../definitions.ts'
 import { cmsContextKey, type CmsLiveOptions, type CmsPreviewOptions } from './context.ts'
 import EditorFailed from './EditorFailed.vue'
 

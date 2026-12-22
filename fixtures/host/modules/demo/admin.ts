@@ -1,5 +1,5 @@
 import { defineAdminModule } from '@opulonjs/admin'
-import { demoPermissions } from './api.ts'
+import { demoPermissions } from './catalogs.ts'
 
 /**
  * The demo module's admin side: a notes screen and dashboard widget through its own API group, and a

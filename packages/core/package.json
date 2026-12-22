@@ -53,5 +53,6 @@
   },
   "bin": {
     "opulon": "./dist/cli.mjs"
-  }
+  },
+  "sideEffects": false
 }
