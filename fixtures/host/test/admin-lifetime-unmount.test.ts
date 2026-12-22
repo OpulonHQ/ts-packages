@@ -1,6 +1,14 @@
 import { defineAdminModule } from '@opulonjs/admin'
 import { defineComponent, h, nextTick, onBeforeUnmount, ref, watchEffect } from 'vue'
-import { afterAll, beforeEach, describe, expect, test, type TestError } from 'vitest'
+import {
+  afterAll,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  type TestError,
+} from 'vitest'
 import { useAdminLifetime } from './admin-lifetime.ts'
 
 const signal = ref(0)
@@ -112,6 +120,27 @@ describe('the report of a failed cleanup', () => {
     ])
     for (const index of [0, 1, 3])
       expect(errors[index]?.stack).toContain('admin-lifetime-unmount.test.ts')
+  })
+
+  describe('with timers that start calls forever', () => {
+    const admin = useAdminLifetime()
+    let stopped = false
+    const host = admin.track({
+      again: async () => {
+        if (!stopped) setTimeout(() => void host.again(), 0)
+      },
+    })
+    afterAll(() => {
+      stopped = true
+    })
+    test.fails('fails its test', () => {
+      onTestFinished(() => void host.again())
+    })
+  })
+  test('names the pending calls after 5s', () => {
+    expect(errors.map(({ message }) => message)).toEqual([
+      'admin or host calls from "fails its test" still pending after 5s',
+    ])
   })
 
   describe('that took too long', () => {

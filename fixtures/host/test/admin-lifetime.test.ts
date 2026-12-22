@@ -242,6 +242,35 @@ test('settled does not wait for work chained on a parked call', async () => {
   expect(continued).toBe(true)
 })
 
+test('settled waits for calls that short timers keep starting', async () => {
+  let attempts = 0
+  const host = admin.track({
+    retry: async () => {
+      if (++attempts < 16) setTimeout(() => void host.retry(), 0)
+    },
+  })
+  void host.retry()
+  await admin.settled()
+  expect(attempts).toBe(16)
+})
+
+describe('calls that short timers keep starting', () => {
+  const admin = useAdminLifetime()
+  let attempts = 0
+  const host = admin.track({
+    retry: async () => {
+      if (++attempts === 16) throw new Error('last retry failed')
+      setTimeout(() => void host.retry(), 0)
+    },
+  })
+  test.fails('fail their test when the last one rejects', () => {
+    onTestFinished(() => void host.retry())
+  })
+  test('are over before the next test starts', () => {
+    expect(attempts).toBe(16)
+  })
+})
+
 describe('a gate made by work that is still finishing', () => {
   const admin = useAdminLifetime()
   let passed = false
