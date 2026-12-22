@@ -970,8 +970,14 @@ export type PublicSite = typeof PublicSite.Type
 export const PublicItem = Schema.Struct({
   id: Schema.String,
   collection: Schema.String,
-  /** Public path in the locale; null in collections that are not routed. */
+  /** Public path in the locale; null in collections that are not routed, and when `locales=all`
+   *  lists an item the locale does not offer. */
   path: Schema.NullOr(Schema.String),
+  /** With `locales=all`: every content locale that offers the item, in content locale order, with
+   *  its public path there (null in collections that are not routed). */
+  alternates: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ ...Alternate.fields, path: Schema.NullOr(Schema.String) })),
+  ),
   data: PublicData,
   publishedAt: Schema.String,
 })
@@ -988,6 +994,12 @@ export type PublicItems = typeof PublicItems.Type
 /** Query of `collections/:key`. */
 export const PublicItemsQuery = {
   locale: Schema.optionalKey(Schema.String),
+  /**
+   * `all` also lists the items other content locales offer, each row with its `alternates`. An
+   * item `locale` does not offer has the data of the default locale, or of the first content
+   * locale that offers it.
+   */
+  locales: Schema.optionalKey(Schema.Literal('all')),
   /** 1-based (default 1). */
   page: Schema.optionalKey(
     Schema.NumberFromString.check(

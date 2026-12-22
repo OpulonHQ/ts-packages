@@ -193,6 +193,7 @@ const publicAnswers = {
   collection: [
     ['/collections/events', shows],
     ['/collections/events?locale=it', shows],
+    ['/collections/events?locale=it&locales=all', shows],
     ['/collections/events?sort=hiddenCode:asc', 'CmsInvalid'],
   ],
   sitemapIndex: [['/sitemap.xml', 'cms.items.events.xml']],

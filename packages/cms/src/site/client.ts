@@ -15,6 +15,8 @@ export class CmsRequestError extends Error {
 
 export interface CollectionQuery {
   readonly locale?: string
+  /** `all` also lists the items other content locales offer, each row with its `alternates`. */
+  readonly locales?: 'all'
   /** 1-based (default 1). */
   readonly page?: number
   /** 1 to 100 (default 20). */
@@ -61,6 +63,7 @@ export const createCmsClient = ({ fetch, baseUrl = '/api/cms' }: CmsClientOption
     collection: (collection: string, q: CollectionQuery = {}) =>
       get<PublicItems>(`/collections/${key(collection)}`, {
         locale: q.locale,
+        locales: q.locales,
         page: q.page?.toString(),
         perPage: q.perPage?.toString(),
         sort: q.sort,

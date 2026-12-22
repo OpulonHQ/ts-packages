@@ -23,7 +23,7 @@ import {
 } from '../api.ts'
 import { cacheTags } from './cache.ts'
 import { uuid } from '../document-rules.ts'
-import { mapFields, publicData, publicGroup } from '../localize.ts'
+import { availableLocales, listLocale, mapFields, publicData, publicGroup } from '../localize.ts'
 import { maxPathLength } from '../document-rules.ts'
 import { canonicalPath, Redirects, splitPublicPath, splitTarget, withQuery } from './redirects.ts'
 import { imageIds, resolveImages } from './rich-text-images.ts'
@@ -116,6 +116,11 @@ export const makeReader = (definitions: CmsDefinitions) =>
     const locales = yield* ContentLocales
     const defaultLocale = locales[0]!
     const pathOf = (locale: string, path: string) => publicPath(locales, locale, path)
+    const alternatesOf = (paths: ReadonlyArray<Alternate>): ReadonlyArray<Alternate> =>
+      locales.flatMap((l) => {
+        const own = paths.find((p) => p.locale === l)
+        return own ? [{ locale: l, path: pathOf(l, own.path) }] : []
+      })
     const withSql = Effect.provideService(SqlClient, sql)
 
     const publicContent: typeof resolveContent = (...args) =>
@@ -153,12 +158,9 @@ export const makeReader = (definitions: CmsDefinitions) =>
             where p.locale = ${locale} and p.path = ${path} and d.published is not null`,
         )
         if (!row) return Option.none()
-        const paths = yield* sql<{ locale: string; path: string }>`
+        const paths = yield* sql<Alternate>`
           select locale, path from cms.path where document_id = ${row.id}`
-        const alternates: Array<Alternate> = locales.flatMap((l) => {
-          const own = paths.find((p) => p.locale === l)
-          return own ? [{ locale: l, path: pathOf(l, own.path) }] : []
-        })
+        const alternates = alternatesOf(paths)
         const common = (
           seo: PageDocument['locales'][string]['seo'],
           image: ResolvedMedia | null,
@@ -291,6 +293,7 @@ export const makeReader = (definitions: CmsDefinitions) =>
       key: string,
       query: {
         readonly locale?: string
+        readonly locales?: 'all'
         readonly page?: number
         readonly perPage?: number
         readonly sort?: string
@@ -312,10 +315,20 @@ export const makeReader = (definitions: CmsDefinitions) =>
           sql`d.key = ${key}`,
           sql`d.published is not null`,
         ]
+        const across = query.locales === 'all'
+        const paths = sql`select o.locale, o.path from cms.path o
+          where o.document_id = d.id and o.locale in ${sql.in(locales)}`
         filters.push(
-          definition.routed
-            ? sql`p.path is not null`
-            : sql`coalesce((d.published -> 'locales' -> ${locale} ->> 'available')::boolean, true)`,
+          !definition.routed
+            ? sql.or(
+                (across ? locales : [locale]).map(
+                  (l) =>
+                    sql`coalesce((d.published -> 'locales' -> ${l} ->> 'available')::boolean, true)`,
+                ),
+              )
+            : across
+              ? sql`exists (${paths})`
+              : sql`p.path is not null`,
         )
         if (query.ref !== undefined) {
           if (!uuid.test(query.ref))
@@ -353,31 +366,66 @@ export const makeReader = (definitions: CmsDefinitions) =>
         const [count, rows] = yield* Effect.all(
           [
             sql<{ total: string }>`select count(*) as total from ${from}`,
-            sql<{ id: string; published: unknown; published_at: Date; path: string | null }>`
-              select d.id, d.published, d.published_at, p.path from ${from}
+            sql<{
+              id: string
+              published: unknown
+              published_at: Date
+              path: string | null
+              paths?: ReadonlyArray<Alternate> | null
+            }>`
+              select d.id, d.published, d.published_at, p.path
+                ${across ? sql`, (select jsonb_agg(o) from (${paths}) o) as paths` : sql``}
+              from ${from}
               order by ${order}
               limit ${perPage} offset ${(page - 1) * perPage}`,
           ],
           { concurrency: 'unbounded' },
         ).pipe(Effect.orDie)
-        const items = rows.map((r) => ({ ...r, document: decodeItem(r.published) }))
-        const content = yield* publicContent(
-          locale,
-          items.map((i) => ({ group: definition, data: i.document.data })),
+        const items = rows.map((r) => {
+          const document = decodeItem(r.published)
+          const alternates = !across
+            ? undefined
+            : definition.routed
+              ? alternatesOf(r.paths ?? [])
+              : availableLocales(locales, document.locales, false).map((l) => ({
+                  locale: l,
+                  path: null,
+                }))
+          const offered = alternates?.map((a) => a.locale) ?? [locale]
+          const shown = offered.includes(locale) ? locale : listLocale(locales, offered)
+          return { ...r, document, alternates, shown }
+        })
+        const contents = yield* Effect.forEach(
+          Map.groupBy(items, (i) => i.shown),
+          ([shown, group]) =>
+            publicContent(
+              shown,
+              group.map((i) => ({ group: definition, data: i.document.data })),
+            ).pipe(
+              Effect.map(({ data, tags }) => ({
+                data: group.map((i, at) => [i.id, data[at]!] as const),
+                tags,
+              })),
+            ),
         )
+        const data = new Map(contents.flatMap((c) => c.data))
         const body: PublicItems = {
-          rows: items.map((item, i) => ({
+          rows: items.map((item) => ({
             id: item.id,
             collection: key,
             path: item.path === null ? null : pathOf(locale, item.path),
-            data: content.data[i]!,
+            ...(item.alternates ? { alternates: item.alternates } : {}),
+            data: data.get(item.id)!,
             publishedAt: item.published_at.toISOString(),
           })),
           total: Number(count[0]?.total ?? 0),
           page,
           perPage,
         }
-        return { body, tags: [cacheTags.all, cacheTags.collection(key), ...content.tags] }
+        return {
+          body,
+          tags: [cacheTags.all, cacheTags.collection(key), ...contents.flatMap((c) => c.tags)],
+        }
       })
 
     return { resolve, site, collection }
