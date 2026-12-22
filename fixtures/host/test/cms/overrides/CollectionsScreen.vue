@@ -83,7 +83,12 @@ const filters = computed(() => [
                 label: labelText(option.label, locale.value),
                 value: option.value,
               }))
-            : (referenceItems.value[name] ?? []),
+            : field.kind === 'boolean'
+              ? [
+                  { label: t('cms.collections.yes'), value: 'true' },
+                  { label: t('cms.collections.no'), value: 'false' },
+                ]
+              : (referenceItems.value[name] ?? []),
       },
     ]
   }),
