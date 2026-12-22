@@ -371,6 +371,9 @@ export const pageTitle = (
   return system ? labelText(system.label, locale) : page.title
 }
 
+export const sectionLabel = (definitions: CmsDefinitions, type: string, locale: string) =>
+  labelText(definitions.sections[type]?.label, locale)
+
 export const useFailures = () => {
   const { t, locale } = useI18n()
   const { me } = useAdmin()

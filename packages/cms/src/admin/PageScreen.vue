@@ -7,7 +7,7 @@ import PageHeader from '@opulonjs/ui/components/PageHeader'
 import { useResizable } from '@opulonjs/ui'
 import { computed, nextTick, ref, shallowRef, useId, watch, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { labelText, type Page, type PageDocument, type PageLocale } from '../api.ts'
+import type { Page, PageDocument, PageLocale } from '../api.ts'
 import { emptyLocale } from '../localize.ts'
 import RevisionHistory from './RevisionHistory.vue'
 import FieldsForm from './FieldsForm.vue'
@@ -21,6 +21,7 @@ import {
   firstControl,
   type PageSelection,
   pageTitle,
+  sectionLabel,
   useAction,
   useCmsContext,
   useContentLocale,
@@ -75,7 +76,7 @@ const links = computed(() =>
   page.value ? viewLinks(context, page.value, contentLocale.value) : {},
 )
 const title = computed(() => (page.value ? pageTitle(definitions, page.value, locale.value) : ''))
-const typeLabel = (type: string) => labelText(definitions.sections[type]?.label, locale.value)
+const typeLabel = (type: string) => sectionLabel(definitions, type, locale.value)
 
 const selection = computed({
   get: (): PageSelection => {

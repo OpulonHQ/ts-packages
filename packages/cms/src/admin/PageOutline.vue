@@ -3,9 +3,8 @@ import { useI18n } from '@opulonjs/admin'
 import { UButton, UIcon } from '@opulonjs/ui'
 import FieldSelect from '@opulonjs/ui/components/Field/Select'
 import { computed, ref, useId } from 'vue'
-import { labelText } from '../api.ts'
 import { isRecord } from '../localize.ts'
-import { type PageSelection, useCmsContext, usePages } from './use-cms.ts'
+import { type PageSelection, sectionLabel, useCmsContext, usePages } from './use-cms.ts'
 
 type DraftSection = { id: string; type: string; data: Record<string, unknown>; hidden?: boolean }
 
@@ -19,7 +18,7 @@ const contentLocales = usePages().contentLocales
 const heading = useId()
 const newType = ref<string | number | null>(null)
 
-const typeLabel = (type: string) => labelText(definitions.sections[type]?.label, locale.value)
+const typeLabel = (type: string) => sectionLabel(definitions, type, locale.value)
 const typeItems = computed(() =>
   Object.keys(definitions.sections).map((key) => ({ value: key, label: typeLabel(key) })),
 )

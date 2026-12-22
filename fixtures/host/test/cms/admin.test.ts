@@ -129,6 +129,34 @@ test('a blank page starts without sections', async () => {
   expect((await stored(await openedPage())).draft.sections).toEqual([])
 })
 
+test('the template picker opens again without the failure of an earlier try', async () => {
+  let offline = true
+  admin.mount('/admin/cms/pages', {
+    fetch: async (input, init) => {
+      const request = new Request(input, init)
+      if (offline && request.method === 'POST') throw new TypeError('Failed to fetch')
+      return host.fetch(request)
+    },
+  })
+  const dialog = () => document.querySelector('[role="dialog"]')
+  const failure = () => dialog()?.querySelector('[role="alert"]')?.textContent
+  await expect.poll(() => button('Nová stránka')).toBeDefined()
+  button('Nová stránka')!.click()
+  await expect.poll(() => choice('Vstupná stránka')).toBeDefined()
+  choice('Vstupná stránka')!.click()
+  await expect.poll(failure).toBe('Akcia zlyhala. Skúste to znova.')
+
+  dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  await expect.poll(dialog).toBeNull()
+  button('Nová stránka')!.click()
+  await expect.poll(() => choice('Vstupná stránka')).toBeDefined()
+  expect(failure()).toBeUndefined()
+
+  offline = false
+  choice('Vstupná stránka')!.click()
+  await openedPage()
+})
+
 test('without templates, a new page is created in one click', async () => {
   const definitions = { ...hostDefinitions, templates: {} }
   const modules = adminModules.map((module) =>
