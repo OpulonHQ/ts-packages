@@ -229,7 +229,7 @@ test('dev starts without warnings for a host that does not install cms', async (
     fixture.config(
       {},
       {
-        server: { middlewareMode: true },
+        server: { middlewareMode: true, ws: false },
         optimizeDeps: { entries: ['entry.js'] },
         customLogger: logger,
       },
