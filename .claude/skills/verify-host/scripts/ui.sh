@@ -10,6 +10,7 @@ deps="${XDG_CACHE_HOME:-$HOME/.cache}/verify-host"
 [ -d "$deps/node_modules/playwright-core" ] || { mkdir -p "$deps" && echo "{}" >| "$deps/package.json" && pnpm add --dir "$deps" playwright-core@1.59.1 >/dev/null; }
 export VERIFY_PW="$deps/node_modules/playwright-core/index.mjs"
 export VERIFY_BASE="$base"
+export DATABASE_URL_DIRECT="$db_url" VERIFY_DATABASE_URL="$db_url"
 export VERIFY_SESSION="$root/.verify/session.json"
 export EVIDENCE_DIR="${EVIDENCE_DIR:-$root/.verify/$(date +%Y%m%d-%H%M%S)}"
 mkdir -p "$EVIDENCE_DIR"
