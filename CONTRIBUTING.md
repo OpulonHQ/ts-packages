@@ -45,7 +45,7 @@ export default defineConfig({
 })
 ```
 
-`editorChunkGroup` is also exported from `@opulonjs/ui/vite`. A host that sets its own chunking keeps it untouched; to split the editor as well, add the group to its own `codeSplitting.groups`. `pnpm pack:check` builds the packed fixture admin with the group and fails if the first route fetches table or editor code, goes over 330 kB gzip JS + CSS, or Vite warns about chunk size.
+`editorChunkGroup` is also exported from `@opulonjs/ui/vite`. A host that sets its own chunking keeps it untouched; to split the editor as well, add the group to its own `codeSplitting.groups`. `pnpm pack:check` builds the packed fixture admin with the group and fails if the first route fetches table or editor code, goes over 326 kB gzip JS + CSS, or Vite warns about chunk size. It also fails if the admin entry, or the first route of a user who sees no dashboard widget, loads effect http-api code; a widget that calls its API loads the client itself.
 
 ## Package graph
 

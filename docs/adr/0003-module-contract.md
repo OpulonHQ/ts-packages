@@ -15,3 +15,5 @@ Audit reads mask IP addresses and user agents past the configured IP retention w
 Composition reserves the module IDs `me` and `audit` for core’s root API routes. This breaks hosts that use either ID: those modules must be renamed before upgrading. Renaming requires migration of the module's schema and data, migration history, permission keys and audit-action keys.
 
 The ui DataTable exposes an optional `maxPage` prop and `error` and `pagination-limit` slots so callers can bound navigation and supply one failure message and a history-limit explanation.
+
+TSPACK-63 keeps a module's permission and audit-action lists in its `catalogs.ts`, which imports nothing. The module's `/api` re-exports them, and its admin definition, which loads with the admin entry, imports them from `catalogs.ts`: importing them from `/api` would put the HttpApi group in the first load.

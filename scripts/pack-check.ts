@@ -259,7 +259,7 @@ const routeEager = including(built, routeChunks, editorCode)
 if (routeEager.length > 0) throw new Error('admin first route fetches on-demand code: ' + routeEager.join(', '))
 const routeHttpApi = including(built, chunksOf(fetchedWithoutWidgets), httpApiCode)
 if (routeHttpApi.length > 0) throw new Error('admin first route without host widgets fetches http-api code: ' + routeHttpApi.join(', '))
-const firstRouteBudget = 330_000
+const firstRouteBudget = 326_000
 const kB = (bytes) => (bytes / 1000).toFixed(1) + ' kB'
 const files = (ext) => route.filter((file) => file.endsWith(ext)).map((file) => readFileSync('admin-dist/' + file))
 const size = (list) => ({ raw: list.reduce((sum, file) => sum + file.length, 0), gzip: list.reduce((sum, file) => sum + gzipSync(file).length, 0) })

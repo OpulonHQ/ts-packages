@@ -139,8 +139,10 @@ export interface AdminModule<Id extends string = string> {
 
 /**
  * Describes a module's admin side (package or host module) for `createAdmin`. Pass the
- * module's `/api` catalogs as `permissions` and `auditActions`: then the English catalog must
- * label every key, or the module fails to typecheck. Other languages are optional.
+ * module's key lists as `permissions` and `auditActions`: then the English catalog must label
+ * every key, or the module fails to typecheck. Other languages are optional. Declare the lists
+ * once, in a `catalogs.ts` without imports that the module's `/api` re-exports, and import them
+ * here from that file: importing them from `/api` puts its HttpApi group in the first load.
  */
 export const defineAdminModule = <
   const Id extends string,
