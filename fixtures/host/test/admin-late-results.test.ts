@@ -1,4 +1,4 @@
-import { type AdminState, createAdmin, useAdmin } from '@opulonjs/admin'
+import { type AdminOptions, type AdminState, createAdmin, useAdmin } from '@opulonjs/admin'
 import { expect, onTestFinished, test } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { useTestDatabase } from '../../../test/postgres/index.ts'
@@ -542,7 +542,10 @@ test('a queued language pick is dropped when the shell shows another user before
   expect((await host.me(cookieB)).locale).toBe('sk')
 })
 
-const mountWithState = (fetch: typeof globalThis.fetch, modules = adminModules) => {
+const mountWithState = (
+  fetch: typeof globalThis.fetch,
+  modules: AdminOptions['modules'] = adminModules,
+) => {
   let state: AdminState | undefined
   lifetime.mount('/admin/', {
     buildId: 'b1',
