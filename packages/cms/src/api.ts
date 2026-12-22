@@ -444,7 +444,6 @@ const collection = { collection: Schema.String }
 const key = { key: Schema.String }
 const loadedVersion = { version: Schema.NumberFromString.check(Schema.isInt()) }
 const localeQuery = { locale: Schema.optionalKey(Schema.String) }
-/** `token`: a share link's, in place of a session. */
 const previewQuery = { ...localeQuery, token: Schema.optionalKey(Schema.String) }
 
 export const CmsGroup = HttpApiGroup.make('cms')

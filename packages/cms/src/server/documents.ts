@@ -328,8 +328,7 @@ export const makeDocuments = Effect.gen(function* () {
         withSql,
       ),
 
-      /** The document whose share link holds `token`; the token is the only permission needed. */
-      getShared: Effect.fn('Documents.getShared')(
+      getByShareToken: Effect.fn('Documents.getByShareToken')(
         function* (ref: string, token: string) {
           if (!uuid.test(ref)) return yield* new CmsNotFound({ id: ref })
           const hash = yield* hashShareToken(token)
@@ -357,7 +356,6 @@ export const makeDocuments = Effect.gen(function* () {
         withSql,
       ),
 
-      /** Replaces the document's share link, so an earlier one stops working. */
       createShareLink: Effect.fn('Documents.createShareLink')(
         function* (ref: string) {
           yield* requirePermission(spec.permissions.edit)

@@ -4,8 +4,6 @@ import { useCmsClient, useCmsPublicPage } from '@opulonjs/cms/site/nuxt'
 
 // Nothing here depends on the visitor (a preview stays private anyway): cache it publicly.
 useCmsPublicPage()
-// `?preview=<page id>` reads the draft with the editor's session, or with the `?token` of a share
-// link; otherwise the published page.
 const props = defineProps<{ path: string; preview: string | null; token: string | null }>()
 const cms = useCmsClient()
 const { data } = await useAsyncData(`cms:${props.path}:${props.preview}`, async () => {

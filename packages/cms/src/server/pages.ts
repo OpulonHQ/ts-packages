@@ -220,7 +220,7 @@ export class Pages extends Context.Service<
             documents.get(id).pipe(Effect.flatMap(() => render(id, draft, requested))),
           previewShared: (id, token, requested) =>
             documents
-              .getShared(id, token)
+              .getByShareToken(id, token)
               .pipe(Effect.flatMap((row) => render(id, row.draft, requested))),
           shareLink: (id) => documents.shareLink(id),
           createShareLink: (id) => documents.createShareLink(id),

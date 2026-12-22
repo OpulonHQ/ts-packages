@@ -248,7 +248,9 @@ export class Items extends Context.Service<
           preview: (id, requested) =>
             documents.get(id).pipe(Effect.flatMap((row) => render(row, requested))),
           previewShared: (id, token, requested) =>
-            documents.getShared(id, token).pipe(Effect.flatMap((row) => render(row, requested))),
+            documents
+              .getByShareToken(id, token)
+              .pipe(Effect.flatMap((row) => render(row, requested))),
           shareLink: (id) => documents.shareLink(id),
           createShareLink: (id) => documents.createShareLink(id),
           revokeShareLink: (id) => documents.revokeShareLink(id),

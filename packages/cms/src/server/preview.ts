@@ -17,7 +17,6 @@ const draftHeaders = HttpEffect.appendPreResponseHandler((_request, response) =>
     }),
   ),
 )
-/** Previews read drafts: answered `private, no-store` and noindex. */
 export const preview = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   draftHeaders.pipe(Effect.andThen(effect))
 
@@ -25,10 +24,6 @@ const failuresPerMinute = 30
 const pageJson = HttpServerResponse.schemaJson(PagePreview)
 const itemJson = HttpServerResponse.schemaJson(ItemPreview)
 
-/**
- * Answers a preview whose `?token=` is its document's share link, without a session. Any other
- * token leaves the request to the endpoint's own policy, and counts against its sender's address.
- */
 export const previewTokenLayer = Layer.effect(
   PreviewToken,
   Effect.gen(function* () {
