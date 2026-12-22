@@ -11,6 +11,7 @@ import {
 } from '@opulonjs/core'
 import type { Forbidden } from 'effect/http-api/HttpApiError'
 import { Context, Effect, Layer, Schema } from 'effect'
+import { Hex } from 'effect/encoding'
 import { SqlClient } from 'effect/sql/SqlClient'
 import {
   LocalizedText,
@@ -21,9 +22,10 @@ import {
   MediaRejected,
   mediaMimeTypes,
   type ResolvedMedia,
+  safeFilename,
 } from '../api.ts'
 import { ImageUrl, srcset } from './image-url.ts'
-import { dimensions, isAllowedMime, safeFilename, sniff } from './sniff.ts'
+import { dimensions, isAllowedMime, sniff } from './sniff.ts'
 import { MediaStorage } from './storage.ts'
 
 /** A file as uploaded: the browser's name and declared type, and its bytes. */
@@ -49,6 +51,7 @@ const Row = Schema.Struct({
   filename: Schema.String,
   mime: Schema.Literals(mediaMimeTypes),
   size: Schema.Number,
+  sha256: Schema.NullOr(Schema.String),
   width: Schema.NullOr(Schema.Number),
   height: Schema.NullOr(Schema.Number),
   alt: LocalizedText,
@@ -62,7 +65,7 @@ const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row))
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const columns =
-  'id, version, filename, mime, size, width, height, alt, caption, archived_at, created_at, updated_at'
+  'id, version, filename, mime, size, sha256, width, height, alt, caption, archived_at, created_at, updated_at'
 
 export const mediaUrl = (row: Pick<Row, 'id' | 'version' | 'filename'>) =>
   `/media/${row.id}/${row.version}/${row.filename}`
@@ -75,6 +78,7 @@ const toItem = (row: Row): MediaItem => ({
   filename: row.filename,
   mime: row.mime,
   size: row.size,
+  sha256: row.sha256,
   width: row.width,
   height: row.height,
   alt: row.alt,
@@ -84,6 +88,11 @@ const toItem = (row: Row): MediaItem => ({
   createdAt: row.created_at.toISOString(),
   updatedAt: row.updated_at.toISOString(),
 })
+
+const sha256Hex = (bytes: Uint8Array) =>
+  Effect.promise(() => crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>)).pipe(
+    Effect.map((digest) => Hex.encode(new Uint8Array(digest))),
+  )
 
 const formatBytes = (bytes: number) =>
   bytes >= 1048576
@@ -262,6 +271,7 @@ export class MediaLibrary extends Context.Service<
             function* (file: UploadedFile) {
               yield* requirePermission('media.upload')
               const checked = yield* inspect(file, options.maxBytes)
+              const sha256 = yield* sha256Hex(file.bytes)
               const actor = yield* CurrentActor
               const row = {
                 id: crypto.randomUUID(),
@@ -275,9 +285,9 @@ export class MediaLibrary extends Context.Service<
                 Effect.gen(function* () {
                   const [inserted] = yield* decodeRows(
                     yield* sql`insert into media.item
-                    (id, filename, mime, size, width, height, uploaded_by)
+                    (id, filename, mime, size, sha256, width, height, uploaded_by)
                     values (${row.id}, ${row.filename}, ${checked.mime}, ${file.bytes.length},
-                      ${checked.width}, ${checked.height}, ${actor.kind === 'user' ? actor.id : null})
+                      ${sha256}, ${checked.width}, ${checked.height}, ${actor.kind === 'user' ? actor.id : null})
                     returning ${sql.literal(columns)}`,
                   )
                   yield* Audit.record({
@@ -300,6 +310,7 @@ export class MediaLibrary extends Context.Service<
             function* (id: string, file: UploadedFile) {
               yield* requirePermission('media.upload')
               const checked = yield* inspect(file, options.maxBytes)
+              const sha256 = yield* sha256Hex(file.bytes)
               return yield* withTransaction(
                 Effect.gen(function* () {
                   // Locked, so concurrent replaces get distinct versions.
@@ -314,7 +325,7 @@ export class MediaLibrary extends Context.Service<
                   const [after] = yield* decodeRows(
                     yield* sql`update media.item set version = ${next.version},
                     filename = ${next.filename}, mime = ${checked.mime}, size = ${file.bytes.length},
-                    width = ${checked.width}, height = ${checked.height}, updated_at = now()
+                    sha256 = ${sha256}, width = ${checked.width}, height = ${checked.height}, updated_at = now()
                     where id = ${id} returning ${sql.literal(columns)}`,
                   )
                   yield* Audit.record({

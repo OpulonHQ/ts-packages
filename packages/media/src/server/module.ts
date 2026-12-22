@@ -6,6 +6,7 @@ import { MediaGroup, mediaAuditActions, mediaPermissions, MediaRejected } from '
 import { ImageUrl } from './image-url.ts'
 import { MediaLibrary, tooLarge, type UploadedFile } from './library.ts'
 import createItem from './migrations/0001_create_item.ts'
+import addItemSha256 from './migrations/0002_add_item_sha256.ts'
 
 export interface MediaOptions {
   /** Largest accepted upload in bytes. Default 20 MB. */
@@ -101,7 +102,7 @@ export const media = (options: MediaOptions = {}) => {
       MediaLibrary.layer({ maxBytes, widths: options.widths ?? defaultWidths }),
       ImageUrl.layer(options.imageUrl),
     ),
-    migrations: { '0001_create_item': createItem },
+    migrations: { '0001_create_item': createItem, '0002_add_item_sha256': addItemSha256 },
     permissions: mediaPermissions,
     auditActions: mediaAuditActions,
   })

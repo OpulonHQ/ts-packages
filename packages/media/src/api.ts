@@ -32,6 +32,31 @@ export const mediaMimeTypes = [
 ] as const
 export type MediaMime = (typeof mediaMimeTypes)[number]
 
+const extensions: Readonly<Record<MediaMime, string>> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/avif': 'avif',
+  'image/gif': 'gif',
+  'application/pdf': 'pdf',
+}
+
+/**
+ * The filename an upload is stored under: ASCII letters, digits, `-` and `_`, max 80 characters
+ * before the extension, which follows `mime`, the type of the content (never the uploaded name).
+ */
+export const safeFilename = (name: string, mime: MediaMime): string => {
+  const base = name
+    .replace(/\.[^.]*$/, '')
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+  return `${base || 'file'}.${extensions[mime]}`
+}
+
 /** Text per content locale, e.g. `{ en: 'A lake', it: 'Un lago' }`; missing locales are absent. */
 export const LocalizedText = Schema.Record(Schema.String, Schema.String)
 export type LocalizedText = typeof LocalizedText.Type
@@ -61,6 +86,8 @@ export const MediaItem = Schema.Struct({
   mime: Schema.Literals(mediaMimeTypes),
   /** Bytes. */
   size: Schema.Number,
+  /** Lowercase hex SHA-256 of the original; null when stored before hashes and not replaced since. */
+  sha256: Schema.NullOr(Schema.String),
   /** Pixels, for images; null for PDFs. */
   width: Schema.NullOr(Schema.Number),
   height: Schema.NullOr(Schema.Number),
