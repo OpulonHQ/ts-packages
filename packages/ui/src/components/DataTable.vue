@@ -28,6 +28,7 @@ import {
   computed,
   h,
   nextTick,
+  onBeforeUnmount,
   onMounted,
   ref,
   shallowRef,
@@ -123,6 +124,7 @@ const query = computed<TableQuery>(() => ({
 
 const loads = requestTickets()
 const answered = shallowRef<TableQuery>()
+let leavingPage = false
 async function refresh() {
   if (!props.load) return
   const ticket = loads.next()
@@ -130,6 +132,7 @@ async function refresh() {
   answered.value = undefined
   pending.value = true
   failed.value = false
+  leavingPage = false
   try {
     const result = await props.load(asked)
     if (ticket.isLatest()) {
@@ -137,8 +140,10 @@ async function refresh() {
       answered.value = asked
     }
   } catch (error) {
-    if (ticket.isLatest()) failed.value = true
-    console.error(error)
+    if (ticket.isLatest()) {
+      failed.value = true
+      if (!leavingPage) console.error(error)
+    }
   } finally {
     if (ticket.isLatest()) pending.value = false
   }
@@ -155,7 +160,15 @@ const current = computed<TablePage<Row>>(() =>
       ),
 )
 
-onMounted(refresh)
+const onBeforeUnload = () => (leavingPage = true)
+onMounted(() => {
+  window.addEventListener('beforeunload', onBeforeUnload)
+  void refresh()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', onBeforeUnload)
+  loads.next()
+})
 watch(query, refresh)
 
 let debounce: ReturnType<typeof setTimeout> | undefined
