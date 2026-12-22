@@ -320,16 +320,16 @@ export const makeReader = (definitions: CmsDefinitions) =>
         const paths = sql`select o.locale, o.path from cms.path o
           where o.document_id = d.id and o.locale in ${sql.in(locales)}`
         filters.push(
-          definition.routed
-            ? across
-              ? sql`exists (${paths})`
-              : sql`p.path is not null`
-            : sql.or(
+          !definition.routed
+            ? sql.or(
                 (across ? locales : [locale]).map(
                   (l) =>
                     sql`coalesce((d.published -> 'locales' -> ${l} ->> 'available')::boolean, true)`,
                 ),
-              ),
+              )
+            : across
+              ? sql`exists (${paths})`
+              : sql`p.path is not null`,
         )
         if (query.ref !== undefined) {
           if (!uuid.test(query.ref))
