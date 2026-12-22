@@ -2062,3 +2062,127 @@ test('a confirmed sign-out applies even if the sign-in messages fail to load', a
   expect(me.value).toBeUndefined()
   await expect.poll(() => location.pathname).toBe('/admin/sign-in')
 })
+
+const authCatalogs = (beforeLoad: () => Promise<void> | void) =>
+  adminModules.map((m) => {
+    if (!m.auth) return m
+    const guarded =
+      <T>(load: () => Promise<T>) =>
+      async () => {
+        await beforeLoad()
+        return load()
+      }
+    return { ...m, messages: { en: guarded(m.messages.en), sk: guarded(m.messages.sk) } }
+  })
+
+test('a first read whose catalog fails to load shows the failure', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  onTestFinished(() => error.mockRestore())
+  const admin = mountDisposable(
+    authCatalogs(() => {
+      throw new Error('catalog unavailable')
+    }),
+    cookie,
+  )
+  await expect.poll(() => admin.state().status.value).toBe('failed')
+  await expect.poll(() => document.body.textContent).toContain('could not reach the server')
+})
+
+test('a refresh whose catalog fails to load keeps the shell up and navigable', async () => {
+  const user = await seedUser(db.url, { name: 'Refresh Catalog Failure', locale: 'en' })
+  const own = await hosts.b1.signIn(user.email, user.password)
+  const dashboard = capturedState()
+  let failing = false
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  onTestFinished(() => error.mockRestore())
+  mountDisposable(
+    authCatalogs(() => {
+      if (failing) throw new Error('catalog unavailable')
+    }),
+    own,
+    { overrides: { ...dashboard.overrides, notFound: screen('next screen') } },
+  )
+  await expect.poll(() => document.body.textContent).toContain('state captured')
+  const { refresh, me, status } = dashboard.state()
+  const before = me.value
+  failing = true
+  await refresh()
+  expect(status.value).toBe('ready')
+  expect(me.value).toBe(before)
+  navigate('/admin/nowhere')
+  await expect.poll(() => document.body.textContent).toContain('next screen')
+})
+
+test('a language save succeeds when the read after it fails to load a catalog once', async () => {
+  const user = await seedUser(db.url, { name: 'Save Catalog Failure', locale: 'en' })
+  const own = await hosts.b1.signIn(user.email, user.password)
+  const dashboard = capturedState()
+  let failNext = false
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  onTestFinished(() => error.mockRestore())
+  mountDisposable(
+    authCatalogs(() => {
+      if (failNext) {
+        failNext = false
+        throw new Error('catalog unavailable')
+      }
+    }),
+    own,
+    { overrides: dashboard.overrides },
+  )
+  await expect.poll(() => document.body.textContent).toContain('state captured')
+  const { setLocale, me, status } = dashboard.state()
+  if (!setLocale) throw new Error('the auth provider offers no language change')
+  failNext = true
+  await setLocale('sk')
+  expect(failNext).toBe(false)
+  expect(status.value).toBe('ready')
+  await expect.poll(() => me.value?.locale).toBe('sk')
+  expect(document.documentElement.lang).toBe('sk')
+})
+
+test('a deploy check that finds the session ended leads to sign-in while a catalog fails', async () => {
+  const user = await seedUser(db.url, { name: 'Ended During Catalog Failure', locale: 'en' })
+  const own = await hosts.b1.signIn(user.email, user.password)
+  const dashboard = capturedState()
+  const slow = lifetime.gate()
+  const chunk = lifetime.gate()
+  let slowAsked = false
+  let failing = false
+  let chunkAsked = false
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  onTestFinished(() => error.mockRestore())
+  mountDisposable(
+    authCatalogs(async () => {
+      if (!failing) return
+      chunkAsked = true
+      await chunk.promise
+      throw new Error('catalog unavailable')
+    }),
+    own,
+    {
+      overrides: {
+        ...dashboard.overrides,
+        notFound: async () => {
+          slowAsked = true
+          await slow.promise
+          return screen('slow screen')()
+        },
+      },
+    },
+  )
+  await expect.poll(() => document.body.textContent).toContain('state captured')
+  const { refresh, status } = dashboard.state()
+  navigate('/admin/nowhere')
+  await expect.poll(() => slowAsked).toBe(true)
+  failing = true
+  void refresh().catch(() => {})
+  await expect.poll(() => chunkAsked).toBe(true)
+  expect(
+    (await hosts.b1.request('POST', '/users/auth/sign-out', { cookie: own })).status,
+  ).toBeLessThan(300)
+  slow.resolve()
+  await expect.poll(() => status.value).toBe('signedOut')
+  chunk.resolve()
+  await expect.poll(() => location.pathname).toBe('/admin/sign-in')
+})
