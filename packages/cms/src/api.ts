@@ -195,7 +195,8 @@ export const ItemQuery = Schema.Struct({
   /** Comma-separated UUIDs, at most listMaxPerPage, within the path's collection. */
   ids: Schema.optionalKey(ItemIds),
   /** `field:value`, repeatable: items whose draft field holds the value (a reference's item id,
-   *  a select's option, or a boolean's `true` or `false`, where no value counts as `false`). Only fields the collection's `filters` name. */
+   *  a select's option, or a boolean's `true` or `false`, where no value counts as `false`).
+   *  Only fields the collection's `filters` name. */
   filter: Schema.optionalKey(
     Schema.Array(
       Schema.String.check(Schema.isMaxLength(300), Schema.isPattern(/^[^:]+:.+$/)),

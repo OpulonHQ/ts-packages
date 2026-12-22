@@ -1,7 +1,6 @@
 import type { SqlClient } from 'effect/sql/SqlClient'
 import type { Fragment } from 'effect/sql/Statement'
 
-/** `order by` for documents aliased `d`: by a jsonb field `value` when given, then by publish time. */
 export const documentOrder = (sql: SqlClient, direction: 'asc' | 'desc', value?: Fragment) => {
   const way = sql.literal(direction)
   const order = [sql`d.published_at ${way}`, sql`d.id ${way}`]
