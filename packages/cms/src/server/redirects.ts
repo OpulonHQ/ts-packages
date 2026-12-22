@@ -24,6 +24,7 @@ import {
 import { cacheTags } from './cache.ts'
 import { parseCsv } from './csv.ts'
 import { maxPathLength, uuid } from '../document-rules.ts'
+import { publicPath } from '../public.ts'
 
 /** Starts with one `/` (not `//`); no whitespace, control characters, `\`, query or fragment. */
 const pathPattern = /^\/(?!\/)[^\s?#\\\p{Cc}]*$/u
@@ -55,6 +56,14 @@ export const redirectPath = (raw: string) => {
     return undefined
   }
   return decoded.length > maxPathLength ? undefined : canonicalPath(decoded)
+}
+
+/** Splits a decoded public path into its content locale and locale-relative path. */
+export const splitPublicPath = (locales: ReadonlyArray<string>, path: string) => {
+  const [, first, rest] = /^\/([^/]+)(\/.*)?$/.exec(path) ?? []
+  return first !== undefined && locales.includes(first)
+    ? { locale: first, path: rest ?? '/', prefixed: true }
+    : { locale: locales[0]!, path, prefixed: false }
 }
 
 export const splitTarget = (to: string): { path: string; query: string | undefined } => {
@@ -142,29 +151,31 @@ const conflict = (reason: CmsConflict['reason'], message: string) =>
   new CmsConflict({ reason, message })
 const key = (locale: string, path: string) => `${locale}\n${path}`
 
-const plan = (rows: ReadonlyArray<Rule>, published: ReadonlySet<string>) => {
+const plan = (
+  locales: ReadonlyArray<string>,
+  rows: ReadonlyArray<Rule>,
+  published: ReadonlySet<string>,
+) => {
   const original = new Map(rows.map((r) => [r.id, r]))
   const rules = new Map(rows.map((r) => [key(r.locale, r.from), r]))
   const now = new Date()
-  const loopsThroughAnyMatch = (rule: Pick<Rule, 'locale' | 'from' | 'to'>) => {
-    const { locale } = rule
-    const at = (from: string) => (from === rule.from ? rule : rules.get(key(locale, from)))
-    const endless = (to: string) => {
-      let paths = new Set([splitTarget(to).path])
-      for (let hop = 0; hop < maxHops && paths.size > 0; hop++)
-        paths = new Set(
-          [...paths].flatMap((path) =>
-            storedFromsMatching(path).flatMap((from) => {
-              const next = at(from)
-              return next ? [splitTarget(targetFor(next, path)).path] : []
-            }),
-          ),
-        )
-      return paths.size > 0
+  const loops = (rule: Paths & { readonly locale: string }) => {
+    const ruleAt = (k: string) => (k === key(rule.locale, rule.from) ? rule : rules.get(k))
+    const publicTarget = (locale: string, to: string) =>
+      publicPath(locales, locale, splitTarget(to).path)
+    const endless = (path: string, hopsLeft = maxHops): boolean => {
+      if (hopsLeft === 0) return true
+      const at = splitPublicPath(locales, path)
+      const canonical = publicPath(locales, at.locale, at.path)
+      if (canonical !== path) return endless(canonical, hopsLeft - 1)
+      if (published.has(key(at.locale, at.path))) return false
+      const froms = storedFromsMatching(at.path)
+      const next = froms.map((from) => ruleAt(key(at.locale, from))).find((r) => r !== undefined)
+      return !!next && endless(publicTarget(at.locale, targetFor(next, at.path)), hopsLeft - 1)
     }
-    const sameLocale = () => [...rules.values()].filter((r) => r.locale === locale)
+    const sameLocale = () => [...rules.values()].filter((r) => r.locale === rule.locale)
     const starts = keepsRest(rule) ? [rule, ...sameLocale()] : [rule]
-    return starts.some((start) => endless(start.to))
+    return starts.some((start) => endless(publicTarget(rule.locale, start.to)))
   }
   return {
     get: (locale: string, from: string) => rules.get(key(locale, from)),
@@ -197,7 +208,8 @@ const plan = (rows: ReadonlyArray<Rule>, published: ReadonlySet<string>) => {
           'redirect_too_long',
           `"${shownFrom(long.from)}" would redirect to a target longer than ${maxPathLength} characters.`,
         )
-      if (loopsThroughAnyMatch({ ...rule, to: target }))
+      const underItself = isPrefix(from) && splitTarget(to).path.startsWith(from)
+      if (underItself || loops({ ...rule, to: target }))
         return conflict(
           'redirect_loop',
           `"${shownFrom(from)}" → "${to}" would loop through a prefix redirect.`,
@@ -289,6 +301,7 @@ export class Redirects extends Context.Service<
           const paths = yield* sql<{ locale: string; path: string }>`
             select locale, path from cms.path where locale in ${sql.in(of)}`
           return plan(
+            locales,
             rows.map((r) => ({
               id: r.id,
               locale: r.locale,

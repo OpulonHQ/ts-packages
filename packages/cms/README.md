@@ -459,8 +459,8 @@ exact redirects win over a prefix, and a longer prefix wins over a shorter one. 
 be the whole last part of a path, and `/*` alone is not a source.
 
 A redirect that would loop, or that points below its own prefix, is refused with the
-`redirect_loop` conflict. The check ignores published pages, so publishing a page under a prefix
-that redirects to the page's old path is refused too: change that redirect first.
+`redirect_loop` conflict. The check sees the redirects and pages as they are at that moment:
+deleting a redirect or unpublishing a page later can open a loop that no write refuses.
 
 ## Sitemap limits
 
