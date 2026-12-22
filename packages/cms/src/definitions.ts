@@ -35,10 +35,12 @@ export interface RichTextColor {
 /**
  * An extra format a host turns on per rich text field. `'highlight'` is a bare `<mark>`.
  * `{ format: 'highlight', colors }` is `<mark data-color="name">`, and a bare `<mark>` stays
- * valid. `{ format: 'textColor', colors }` is `<span data-color="name">`.
+ * valid. `{ format: 'textColor', colors }` is `<span data-color="name">`. `'image'` is an image
+ * of the media library, `<img data-media="<media id>">`, which the Read API resolves.
  */
 export type RichTextFormat =
   | 'highlight'
+  | 'image'
   | {
       readonly format: 'highlight' | 'textColor'
       readonly colors: readonly [RichTextColor, ...RichTextColor[]]

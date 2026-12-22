@@ -5,7 +5,9 @@
  * <MediaPicker v-model="state.heroImage" :label="t('site.hero')" accept="image" />
  *
  * The picker is a group named by its label and described by `hint` (shown at the end of the
- * label's row) or `srHint` (not shown).
+ * label's row) or `srHint` (not shown). The `trigger` slot replaces the preview and buttons with
+ * the caller's own control, which calls `open`. `pickedClose` fires when the dialog closes after a
+ * pick, before the focus returns to that control: prevent the event to put the focus elsewhere.
  */
 import { useI18n } from '@opulonjs/admin'
 import { UButton, UIcon, UModal } from '@opulonjs/ui'
@@ -30,10 +32,18 @@ const props = defineProps<{
    */
   disabled?: boolean
 }>()
+const emit = defineEmits<{ pickedClose: [event: Event] }>()
 
 const { t } = useI18n()
 const media = useMedia()
 const open = ref(false)
+let picked = false
+watch(open, (opened) => {
+  if (opened) picked = false
+})
+const onCloseAutoFocus = (event: Event) => {
+  if (picked) emit('pickedClose', event)
+}
 const item = shallowRef<MediaItem>()
 const failure = ref<string>()
 const uploading = ref(false)
@@ -82,6 +92,7 @@ function pick(row: MediaItem) {
   item.value = row
   model.value = row.id
   failure.value = undefined
+  picked = true
   open.value = false
 }
 
@@ -116,41 +127,48 @@ async function upload(event: Event) {
       <span v-if="hint" :id="`${baseId}-hint`" class="text-muted">{{ hint }}</span>
       <span v-else-if="srHint" :id="`${baseId}-sr-hint`" class="sr-only">{{ srHint }}</span>
     </div>
-    <div class="flex items-center gap-3">
-      <template v-if="item">
-        <img
-          v-if="item.mime !== 'application/pdf'"
-          :src="item.url"
-          alt=""
-          class="size-16 rounded bg-elevated object-cover"
+    <slot name="trigger" :open="() => (open = true)">
+      <div class="flex items-center gap-3">
+        <template v-if="item">
+          <img
+            v-if="item.mime !== 'application/pdf'"
+            :src="item.url"
+            alt=""
+            class="size-16 rounded bg-elevated object-cover"
+          />
+          <UIcon v-else name="i-lucide-file-text" class="size-10 text-muted" />
+          <span class="min-w-0 truncate text-sm">{{ item.filename }}</span>
+        </template>
+        <span v-else class="text-sm text-muted">{{ t('media.picker.none') }}</span>
+      </div>
+      <div class="flex gap-2">
+        <UButton
+          size="sm"
+          variant="outline"
+          icon="i-lucide-images"
+          :label="item ? t('media.picker.change') : t('media.picker.choose')"
+          :disabled="disabled"
+          @click="open = true"
         />
-        <UIcon v-else name="i-lucide-file-text" class="size-10 text-muted" />
-        <span class="min-w-0 truncate text-sm">{{ item.filename }}</span>
-      </template>
-      <span v-else class="text-sm text-muted">{{ t('media.picker.none') }}</span>
-    </div>
-    <div class="flex gap-2">
-      <UButton
-        size="sm"
-        variant="outline"
-        icon="i-lucide-images"
-        :label="item ? t('media.picker.change') : t('media.picker.choose')"
-        :disabled="disabled"
-        @click="open = true"
-      />
-      <UButton
-        v-if="model"
-        size="sm"
-        color="neutral"
-        variant="ghost"
-        :label="t('media.picker.clear')"
-        :disabled="disabled"
-        @click="model = null"
-      />
-    </div>
+        <UButton
+          v-if="model"
+          size="sm"
+          color="neutral"
+          variant="ghost"
+          :label="t('media.picker.clear')"
+          :disabled="disabled"
+          @click="model = null"
+        />
+      </div>
+    </slot>
     <p v-if="failure && !open" role="alert" class="text-sm text-error">{{ failure }}</p>
 
-    <UModal v-model:open="open" :title="t('media.picker.title')" class="sm:max-w-3xl">
+    <UModal
+      v-model:open="open"
+      :title="t('media.picker.title')"
+      :content="{ onCloseAutoFocus }"
+      class="sm:max-w-3xl"
+    >
       <template #body>
         <p v-if="failure" role="alert" class="mb-3 text-sm text-error">{{ failure }}</p>
         <DataTable
