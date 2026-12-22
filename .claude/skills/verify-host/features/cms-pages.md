@@ -11,6 +11,7 @@ Editors create a page, set a path and availability per language, add sections, s
 - `link-new-tab` (`journeys/cms-link-new-tab.mjs`) a Rich text section's link popover has an `Open in new tab` switch: on saves `target="_blank" rel="noopener noreferrer"`, a reload shows it on, off saves the plain link; another `target` or a sent `rel` posted through the API is dropped.
 - `read-api` `GET /api/cms/resolve?path=<path>` 200, Cache-Tag containing `cms` and `cms:page:<id>`, `public, max-age=0, s-maxage=3600`.
 - `redirects` changing a published path adds a redirect.
+- `prefix-redirects` (`journeys/cms-prefix-redirects.mjs`) the Redirects form saves `/blog/*` to `/news/*`, refuses the way back as a loop, and a CSV import adds more; the Read API keeps the rest of the address, and exact redirects, longer prefixes and published pages win.
 - `collection-filters` a collection's list offers one filter per field its definition's `filters` names (posts: Categories, Kind); collections without `filters` show only search.
 - `list-field` a list field (`Cards` in the Cards section, `Questions` on posts, `Offices` in site settings) shows its items in order, each with `Move item <n> up`, `Move item <n> down`, `Remove item <n>` and a drag grip, and `Add item` below.
 - `live-preview` the page editor's three panes (Page outline, Preview, the selection's inputs): the frame (`/site/?preview=<id>&locale=<locale>`, served by the fixture Worker) shows unsaved edits, a click in the frame focuses that field's input, the panes stack at phone width.
