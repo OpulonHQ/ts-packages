@@ -6,12 +6,13 @@ import {
   labelText,
   type PageDocument,
   type PageLocale,
+  type RefusedField,
   type Section,
   type SectionType,
   sectionDataSchema,
   storedValues,
 } from '../api.ts'
-import { linkProblem, maxPathLength, maxSections, uuid } from '../document-rules.ts'
+import { breaksPattern, linkProblem, maxPathLength, maxSections, uuid } from '../document-rules.ts'
 import { availableLocales, emptyLocale, isRecord, listItems } from '../localize.ts'
 import { cleanFields, cleanLocaleText, isLink, maxJsonLdLength, present } from '../sanitize.ts'
 
@@ -19,6 +20,16 @@ const pathPattern = /^\/(?:[\p{Ll}\p{Lo}\p{N}_-]+(?:\/[\p{Ll}\p{Lo}\p{N}_-]+)*)?
 const canonicalPattern = /^(?:https?:\/\/|\/(?!\/))\S*$/i
 
 const invalid = (message: string) => new CmsInvalid({ message })
+
+export const invalidIn = (
+  where: string,
+  { message, field }: CmsInvalid,
+  section?: RefusedField['section'],
+) =>
+  new CmsInvalid({
+    message: `${where}: ${message}`,
+    ...(field && { reason: 'pattern', field: { ...field, ...(section && { section }) } }),
+  })
 
 /** Path, availability and SEO per content locale; documents without paths refuse one. */
 export const cleanLocales = (
@@ -83,7 +94,7 @@ const cleanLocale = (locale: string, given: PageLocale | undefined, withPaths = 
   })
 
 /** Decodes a field group's data against its fields, drops empty values and unknown locales,
- *  checks links and sanitizes rich text. */
+ *  checks links and patterns and sanitizes rich text. */
 export const cleanData = (
   definitions: CmsDefinitions,
   type: FieldGroup,
@@ -99,7 +110,17 @@ export const cleanData = (
         field.kind === 'link' && isLink(value) ? linkProblem(definitions, value) : undefined
       if (problem) return yield* invalid(`${where}"${labelText(field.label, 'en')}": ${problem}`)
     }
-    return cleanFields(type, decoded, locales)
+    const clean = cleanFields(type, decoded, locales)
+    for (const { field, value, where, locale, list } of storedValues(type, clean)) {
+      if (!field.pattern || !breaksPattern(field.pattern, value)) continue
+      const { label, pattern } = field
+      return yield* new CmsInvalid({
+        message: `${where}"${labelText(label, 'en')}"${locale ? ` in ${locale}` : ''}: ${labelText(pattern.message, 'en')}`,
+        reason: 'pattern',
+        field: { label, rule: pattern.message, ...(locale && { locale }), ...(list && { list }) },
+      })
+    }
+    return clean
   })
 
 /**
@@ -125,7 +146,10 @@ export const normalizeDocument = (
         return yield* invalid(`Section ${index + 1} has an unknown type "${section.type}".`)
       const data = yield* cleanData(definitions, type, section.data, locales).pipe(
         Effect.mapError((error) =>
-          invalid(`Section ${index + 1} (${labelText(type.label, 'en')}): ${error.message}`),
+          invalidIn(`Section ${index + 1} (${labelText(type.label, 'en')})`, error, {
+            label: type.label,
+            number: index + 1,
+          }),
         ),
       )
       sections.push({

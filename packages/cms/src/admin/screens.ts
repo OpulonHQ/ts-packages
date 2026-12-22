@@ -1,6 +1,5 @@
 export type { ActionResult, PageSelection } from './use-cms.ts'
 export {
-  failureMessage,
   languageFilter,
   pageTitle,
   useAction,
@@ -8,6 +7,7 @@ export {
   useContent,
   useContentLocale,
   useDraftChanges,
+  useFailures,
   useFocusReturn,
   useLanguageColumn,
   usePages,

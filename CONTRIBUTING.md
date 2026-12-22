@@ -123,10 +123,10 @@ Change its imports from inside the package to public ones. `packages/cms/src/adm
 <!-- @opulonjs/source @opulonjs/cms@0.10.0 src/admin/CollectionsScreen.vue -->
 <script setup lang="ts">
 import {
-  failureMessage,
   languageFilter,
   useCmsContext,
   useContent,
+  useFailures,
   useLanguageColumn,
 } from '@opulonjs/cms/admin/screens'
 import { type ItemSummary, labelText } from '@opulonjs/cms/api'

@@ -1,4 +1,4 @@
-import type { CmsDefinitions, FieldGroup, FieldKind, Link } from './definitions.ts'
+import type { CmsDefinitions, FieldGroup, FieldKind, Link, TextPattern } from './definitions.ts'
 
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const maxSections = 200
@@ -23,6 +23,9 @@ export const parseFieldSort = (
     ? { field: name, direction: direction === 'asc' ? 'asc' : 'desc' }
     : undefined
 }
+
+export const breaksPattern = ({ regex }: TextPattern, value: unknown) =>
+  typeof value === 'string' && value !== '' && !regex.test(value)
 
 export const linkProblem = (
   definitions: Pick<CmsDefinitions, 'systemPages'>,

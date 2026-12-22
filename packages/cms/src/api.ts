@@ -310,12 +310,34 @@ const redirectRefusal = {
   value: Schema.optionalKey(Schema.String),
 }
 
+const LabelText = Schema.Union([Schema.String, Schema.Record(Schema.String, Schema.String)])
+
+/** The field whose value was refused, in the host's labels, so a client can name it in its own
+ *  language. `rule` is the message of the field's `pattern`, absent for a taken value. */
+export const RefusedField = Schema.Struct({
+  label: LabelText,
+  rule: Schema.optionalKey(LabelText),
+  /** The content locale of a localized value. */
+  locale: Schema.optionalKey(Schema.String),
+  /** The list field holding it and the item's number, from 1. */
+  list: Schema.optionalKey(Schema.Struct({ label: LabelText, item: Schema.Number })),
+  /** The page section holding it and its number, from 1. */
+  section: Schema.optionalKey(Schema.Struct({ label: LabelText, number: Schema.Number })),
+})
+export type RefusedField = typeof RefusedField.Type
+
 /** The document failed validation against the definitions; `message` is for the editor, in
- *  English. `reason` and `value` (what was written, at most 200 characters) are set when a
- *  redirect's `from` or `to` is not a path, so a client can show its own text. */
+ *  English. `reason` is `not_a_path` when a redirect's `from` or `to` is not a path, with what
+ *  was written in `value` (at most 200 characters), and `pattern` when a text breaks its field's
+ *  `pattern`, with the `field`, so a client can show its own text. */
 export class CmsInvalid extends Schema.TaggedError<CmsInvalid>()(
   'CmsInvalid',
-  { message: Schema.String, ...redirectRefusal },
+  {
+    message: Schema.String,
+    ...redirectRefusal,
+    reason: Schema.optionalKey(Schema.Literals(['not_a_path', 'pattern'])),
+    field: Schema.optionalKey(RefusedField),
+  },
   { httpApiStatus: 400 },
 ) {}
 
@@ -325,13 +347,15 @@ export class CmsNotFound extends Schema.TaggedError<CmsNotFound>()(
   { httpApiStatus: 404 },
 ) {}
 
-/** A path taken by another page, deleting a system page, or a redirect that would repeat a
- *  path, loop, or leave a redirect with a target longer than a path may be. */
+/** A path taken by another page, a unique value taken by another item (with the `field`), deleting
+ *  a system page, or a redirect that would repeat a path, loop, or leave a redirect with a target
+ *  longer than a path may be. */
 export class CmsConflict extends Schema.TaggedError<CmsConflict>()(
   'CmsConflict',
   {
     reason: Schema.Literals([
       'path_taken',
+      'value_taken',
       'system_page',
       'redirect_taken',
       'redirect_loop',
@@ -339,6 +363,7 @@ export class CmsConflict extends Schema.TaggedError<CmsConflict>()(
       'draft_changed',
     ]),
     message: Schema.String,
+    field: Schema.optionalKey(RefusedField),
   },
   { httpApiStatus: 409 },
 ) {}

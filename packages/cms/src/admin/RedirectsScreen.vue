@@ -9,7 +9,7 @@ import PageHeader from '@opulonjs/ui/components/PageHeader'
 import { computed, ref, shallowRef, useId } from 'vue'
 import { CmsInvalid, type Redirect, type RedirectImportResult, type RedirectInput } from '../api.ts'
 import { maxPathLength } from '../document-rules.ts'
-import { type ActionResult, failureMessage, useAction, useRedirects } from './use-cms.ts'
+import { type ActionResult, useAction, useFailures, useRedirects } from './use-cms.ts'
 
 interface RedirectForm {
   id?: string
@@ -19,6 +19,7 @@ interface RedirectForm {
 const { t } = useI18n()
 const toast = useToast()
 const redirects = useRedirects()
+const { failureMessage } = useFailures()
 const { pending, status, run: start, invalidate } = useAction(() => t('cms.errors.failed'))
 const canEdit = computed(() => redirects.can('cms.redirects.edit'))
 const table = ref<{ refresh: () => void }>()

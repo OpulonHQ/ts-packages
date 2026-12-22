@@ -217,6 +217,7 @@ export default {
   },
   errors: {
     failed: 'L’azione non è riuscita. Riprova.',
+    taken: 'Un altro elemento ha già questo valore.',
     notFound: 'Questa pagina non esiste.',
     editor:
       'Non è stato possibile caricare l’editor. Ricaricando la pagina si perdono le modifiche non salvate.',

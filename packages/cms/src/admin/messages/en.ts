@@ -211,6 +211,7 @@ export default {
   },
   errors: {
     failed: 'The action failed. Try again.',
+    taken: 'Another item already has this value.',
     notFound: 'This page does not exist.',
     editor: 'The editor could not be loaded. Reloading the page discards unsaved changes.',
     reload: 'Reload page',

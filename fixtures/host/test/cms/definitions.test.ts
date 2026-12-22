@@ -142,6 +142,47 @@ test('list filters must name reference, select or boolean fields of their collec
   )
 })
 
+const textField = (field: ReturnType<typeof fields.text>) => ({
+  label: 'Rooms',
+  fields: { key: field },
+})
+
+test('only a field of a collection itself can be unique', () => {
+  const unique = textField(fields.text({ label: 'Key', unique: true }))
+  const inList = {
+    label: 'Rooms',
+    fields: { rooms: fields.list({ label: 'Rooms', item: unique.fields }) },
+  }
+  const base = { sections: {}, systemPages: {} }
+  const rule = "cannot be unique; only a collection's own text field can."
+  const cms = defineCms({ ...base, collections: { rooms: unique } })
+  expect(cms.collections.rooms.fields.key.unique).toBe(true)
+  expect(() =>
+    defineCms({ ...base, sections: { rooms: unique }, collections: { rooms: unique } }),
+  ).toThrow(`field "key" of section type "rooms" ${rule}`)
+  expect(() => defineCms({ ...base, settings: unique.fields })).toThrow(
+    `field "key" of site settings ${rule}`,
+  )
+  expect(() => defineCms({ ...base, collections: { rooms: inList } })).toThrow(
+    `field "rooms.key" of collection "rooms" ${rule}`,
+  )
+})
+
+test('a template cannot prefill a value that breaks its pattern', () => {
+  const pattern = { regex: /[a-z]+/, message: 'Use lowercase letters.' }
+  const rooms = textField(fields.text({ label: 'Key', localized: false, pattern }))
+  const template = (key: string) =>
+    defineCms({
+      sections: { rooms },
+      systemPages: {},
+      templates: { tour: { label: 'Tour', sections: [{ type: 'rooms', data: { key } }] } },
+    })
+  expect(template('attic').templates.tour?.sections).toHaveLength(1)
+  expect(() => template('Attic')).toThrow(
+    'template "tour", section 1 ("rooms") field "key" does not match its pattern.',
+  )
+})
+
 test('a default sort must name a sortable field of its collection and a direction', () => {
   const team = (defaultSort: string) =>
     defineCms({

@@ -210,6 +210,7 @@ export default {
   },
   errors: {
     failed: 'Akcia zlyhala. Skúste to znova.',
+    taken: 'Túto hodnotu už má iná položka.',
     notFound: 'Táto stránka neexistuje.',
     editor: 'Editor sa nepodarilo načítať. Obnovením stránky prídete o neuložené zmeny.',
     reload: 'Obnoviť stránku',
