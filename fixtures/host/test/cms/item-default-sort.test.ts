@@ -1,12 +1,43 @@
-import type { Item, ItemSummary } from '@opulonjs/cms/api'
+import { type CmsDefinitions, fields, type Item, type ItemSummary } from '@opulonjs/cms/api'
+import { cms } from '@opulonjs/cms/server'
+import { composeServer, core } from '@opulonjs/core'
+import { emails } from '@opulonjs/emails/server'
+import { media } from '@opulonjs/media/server'
+import { users } from '@opulonjs/users/server'
 import { beforeAll, expect, test } from 'vitest'
-import { useCmsHost } from './helpers.ts'
+import { contentLocales, definitions } from '../../cms/definitions.ts'
+import { locale, useCmsHost } from './helpers.ts'
 
-const host = useCmsHost()
+const banners: CmsDefinitions['collections'][string] = {
+  label: 'Banners',
+  defaultSort: 'position:homepage:asc',
+  filters: ['live'],
+  fields: {
+    name: fields.text({ label: 'Name' }),
+    position: fields.number({ label: 'Position' }),
+    'position:homepage': fields.number({ label: 'Position on the homepage' }),
+    live: fields.boolean({ label: 'Live', localized: true }),
+  },
+}
 
-const create = async (collection: string, data: Record<string, unknown>) => {
+const host = useCmsHost(
+  composeServer({
+    modules: [
+      core(),
+      emails({ from: 'Test <noreply@example.test>', brand: { name: 'Test' } }),
+      users(),
+      media({ widths: [320] }),
+      cms({
+        definitions: { ...definitions, collections: { ...definitions.collections, banners } },
+      }),
+    ],
+    contentLocales,
+  }),
+)
+
+const create = async (collection: string, data: Record<string, unknown>, locales = {}) => {
   const { status, body } = await host.call<Item>('POST', `/collections/${collection}/items`, {
-    body: { locales: {}, data },
+    body: { locales, data },
   })
   expect(status).toBe(200)
   return body.id
@@ -65,6 +96,7 @@ test.each([
   ['topics', 'position:up'],
   ['topics', 'position'],
   ['posts', 'date:asc'],
+  ['banners', 'position:asc'],
 ])('the %s list refuses the sort %s', async (collection, sort) => {
   const { status } = await host.call('GET', `/collections/${collection}/items?sort=${sort}`)
   expect(status).toBe(400)
@@ -73,6 +105,16 @@ test.each([
 test('a boolean filter lists the items that are on, or those off or without a value', async () => {
   expect(await titles('filter=online:true')).toEqual(['Tenth'])
   expect(await titles('filter=online:false')).toEqual(['First', 'Second', 'Unplaced'])
+})
+
+test('a localized boolean filters by the language the list shows the item in', async () => {
+  const italianOnly = { en: locale('', { available: false }) }
+  await create('banners', { name: { it: 'Acceso' }, live: { it: true } }, italianOnly)
+  await create('banners', { name: { it: 'Spento' }, live: { en: true, it: false } }, italianOnly)
+  await create('banners', { name: { en: 'On' }, live: { en: true, it: false } })
+  await create('banners', { name: { en: 'Off' }, live: { it: true } })
+  expect((await titles('filter=live:true', 'banners')).sort()).toEqual(['Acceso', 'On'])
+  expect((await titles('filter=live:false', 'banners')).sort()).toEqual(['Off', 'Spento'])
 })
 
 test('items with the same position neither repeat nor go missing across pages', async () => {
