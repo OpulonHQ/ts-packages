@@ -99,14 +99,14 @@ const injected = (name: string) =>
   document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content
 
 /**
- * vue-i18n messages from a catalog: `permissions` and `audit` labels become root keys
- * (`permissions.demo.notes.view`, since permission keys contain dots), the rest goes under
- * `namespace` when given.
+ * vue-i18n messages from a catalog: `permissions`, `permissionGroups` and `audit` labels become
+ * root keys (`permissions.demo.notes.view`, since permission keys contain dots), the rest goes
+ * under `namespace` when given.
  */
 const toI18n = (catalog: Messages, namespace?: string): Messages => {
-  const { permissions, audit, ...rest } = catalog
+  const { permissions, permissionGroups, audit, ...rest } = catalog
   const labels = Object.fromEntries(
-    Object.entries({ permissions, audit }).flatMap(([kind, entries]) =>
+    Object.entries({ permissions, permissionGroups, audit }).flatMap(([kind, entries]) =>
       typeof entries === 'object'
         ? Object.entries(entries).map(([key, label]) => [`${kind}.${key}`, label])
         : [],

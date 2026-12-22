@@ -102,6 +102,22 @@ createAdmin({
 }).mount('#app')
 ```
 
+### Name a permission group
+
+The heading of a group is the first segment of its keys, humanized: `shop.orders.view` sits under
+"Shop". To choose the heading, add `permissionGroups` next to `permissions`, keyed by that first
+segment. It works in a module's catalogs and in `createAdmin`'s `messages`, per admin language:
+
+```ts
+messages: {
+  en: { permissions: { 'booking.gac.manage': 'Manage GACs' }, permissionGroups: { booking: 'GACs' } },
+  sk: { permissionGroups: { booking: 'GAC' } },
+}
+```
+
+A language without the heading shows the English one. A group nobody names keeps the humanized
+segment.
+
 ## Manage staff
 
 | Action                       | Endpoint under `<apiPrefix>/users` | Needs                | Audit event                    |
