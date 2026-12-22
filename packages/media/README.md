@@ -10,7 +10,7 @@ compare.
 
 ```ts
 import { createHash } from 'node:crypto'
-import { type MediaItem, type MediaMime, safeFilename } from '@opulonjs/media/api'
+import type { MediaItem, MediaMime } from '@opulonjs/media/api'
 
 /** The host's own signed-in call of the Admin API; it throws on an error status. */
 type Request = <A>(path: string, init?: RequestInit) => Promise<A>
@@ -39,21 +39,14 @@ export async function importFile(
 
   const body = new FormData()
   body.append('file', new File([file.bytes], file.name, { type: file.mime }))
-  const unhashed = stored.find(
-    (item) =>
-      item.sha256 === null &&
-      item.filename === safeFilename(file.name, file.mime) &&
-      item.size === file.bytes.length,
-  )
-  return unhashed
-    ? request<MediaItem>(`/api/media/items/${unhashed.id}/file`, { method: 'PUT', body })
-    : request<MediaItem>('/api/media/items', { method: 'POST', body })
+  return request<MediaItem>('/api/media/items', { method: 'POST', body })
 }
 ```
 
 `sha256` is `null` for an item stored before migration `0002_add_item_sha256`, until its file is
-replaced. There is no backfill. The example finds such an item by its filename and size and replaces
-the file once; the next run skips it.
+replaced. There is no backfill. Such an item never matches, so the example uploads its file again as
+a new item, unless the import keeps its own item ids and replaces the file by id
+(`PUT /api/media/items/<id>/file`).
 
 `safeFilename(name, mime)` is the function the upload uses, so it gives the `filename` an item is
 stored under. Pass the type of the file's content as `mime`: the stored extension follows the
