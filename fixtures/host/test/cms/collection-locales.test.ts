@@ -85,6 +85,21 @@ test('an item the default locale does not offer carries the first offering local
   ])
 })
 
+test('an item the locale does not offer has the data the list in its fallback locale answers', async () => {
+  const id = await publish('posts', {
+    locales: { en: withheld(), it: locale('/persone/dora') },
+    data: { title: { en: 'Withheld', it: 'Dora' }, body: { en: '<p>Only English</p>' } },
+  })
+  const data = async (query: string) => (await read(`posts?${query}`)).body.rows.map((r) => r.data)
+  const italian = await data(`locale=it&ids=${id}`)
+  expect(italian).toEqual([{ title: 'Dora', body: '<p>Only English</p>' }])
+  expect(await data(`locale=en&locales=all&ids=${id}`)).toEqual(italian)
+  expect(await data(`locale=it&locales=all&ids=${englishOnly}`)).toEqual(
+    await data(`locale=en&ids=${englishOnly}`),
+  )
+  await host.call('POST', `/items/${id}/unpublish`)
+})
+
 test('without the option a list holds only what the locale offers, with no alternates', async () => {
   const { body } = await read('posts?locale=it&sort=oldest')
   expect(body.total).toBe(2)
