@@ -71,6 +71,7 @@ export default async (ctx) => {
 
     if (journey.restored) {
       const field = page.locator(`input[name="${journey.input}"]`)
+      await field.fill(`Later ${journey.kind} edit`)
       await page.route(`**/api/cms${path}/draft?*`, async (route) => {
         await new Promise((resolve) => setTimeout(resolve, 1500))
         await route.continue()
