@@ -134,7 +134,7 @@ import LocaleChips from './LocaleChips.vue'
 // the rest of the file stays as it is
 ```
 
-`@opulonjs/cms/admin/screens` exports every composable the cms screens use, and the components `FieldsForm`, `LocaleDetails`, `MenuItemsEditor`, `PageOutline`, `PreviewPane` and `RevisionHistory`. Copy `ActionStatus`, `LocaleAvailability`, `LocaleChips` and `PublishActions` next to the screen when it uses them. `emptyLocale`, `firstControl` and `maxPathLength` are not exported: write your own in the copy. The exports have their own entry, so a host that overrides no cms screen does not load them with the admin.
+`@opulonjs/cms/admin/screens` exports every composable the cms screens use, and the components `FieldsForm`, `LocaleDetails`, `MenuItemsEditor`, `PageOutline`, `PreviewPane` and `RevisionHistory`. Copy `ActionStatus`, `LocaleAvailability`, `LocaleChips` and `PublishActions` next to the screen when it uses them. `emptyLocale`, `firstControl` and `maxPathLength` are not exported: write your own in the copy. These exports have their own entry to keep them out of the admin's first load.
 
 For functional components that need Vue props, slots, or composables, use `defineComponent` or set the function's `displayName`, so Vue Router treats it as a component rather than invoking it as a loader.
 
