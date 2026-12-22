@@ -153,7 +153,8 @@ An unknown field, or one that cannot be sorted by, answers 400.
 ## Turn on extra rich text formats
 
 A rich text field offers bold, italic, underline, strikethrough, links, lists, two heading levels
-and quotes. `formats` turns on extra formats for one field. Two ship: `highlight` and `textColor`.
+and quotes. `formats` turns on extra formats for one field. Three ship: `highlight`, `textColor` and
+`image` (see [Put images in rich text](#put-images-in-rich-text)).
 
 A link can open in a new tab: the editor's link popover has an "Open in new tab" switch. Such a
 link is stored as `<a target="_blank" rel="noopener noreferrer" href="...">`; any other `target`
@@ -224,6 +225,43 @@ mark {
 An unstyled `mark` shows the browser's default yellow. Removing a format or a colour name from a
 field does not clean stored content. The tag stays until that value is next saved, and that save
 drops it.
+
+## Put images in rich text
+
+Turn on the `image` format for a field, or for the built-in `rich_text` section:
+
+```ts
+body: fields.richText({ label: 'Body', formats: ['image'] })
+
+defineCms({ richTextFormats: ['image'], sections, systemPages })
+```
+
+The toolbar gets an Image button that opens the media library. The picked image is a block of its
+own in the text. To remove it, select it and press Delete or Backspace. An editor needs
+`media.view` to pick and see images.
+
+The stored HTML names the media item and nothing else:
+
+```html
+<img data-media="0b8f6c1e-5a3d-4c2b-9e7f-1a2b3c4d5e6f" />
+```
+
+An import writes this tag through the Admin API, between paragraphs, after it uploads the file.
+Save drops an `<img>` whose `data-media` is not a media id, and every other attribute.
+
+The Read API and the page and item previews answer the tag with `src`, `srcset`, `width`, `height`
+and the media item's alt text in the requested locale. The answer carries the item's `media:<id>`
+cache tag, so a replaced file or a new alt text refreshes the page. An image whose media item is
+gone is left out. `settings` previews keep the stored tag.
+
+The package ships no CSS for the image. Keep a wide one inside its column:
+
+```css
+.cms-rich-text img {
+  max-width: 100%;
+  height: auto;
+}
+```
 
 ## Link to a heading
 
