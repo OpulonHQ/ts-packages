@@ -16,6 +16,22 @@ export default async (ctx) => {
   await dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
   await shot('template-picker')
 
+  const offline = (route) => (route.request().method() === 'POST' ? route.abort() : route.fallback())
+  await page.route('**/api/cms/pages', offline)
+  await landing.click()
+  const failure = dialog.getByRole('alert')
+  await failure.waitFor()
+  check(true, `a failed try shows in the picker: ${await failure.textContent()}`)
+  await shot('template-picker-failed')
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  await page.unroute('**/api/cms/pages', offline)
+  await page.getByRole('button', { name: 'New page' }).click()
+  await landing.waitFor()
+  check((await failure.count()) === 0, 'the picker opens again without the failure')
+  await dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
+  await shot('template-picker-reopened')
+
   const create = page.waitForResponse((r) => r.url().endsWith('/api/cms/pages') && r.request().method() === 'POST')
   await landing.click()
   const created = await create
