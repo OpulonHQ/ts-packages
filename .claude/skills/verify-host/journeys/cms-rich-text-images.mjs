@@ -1,17 +1,12 @@
-import { deflateSync } from 'node:zlib'
+import { crc32, deflateSync } from 'node:zlib'
 import signedIn from './signed-in.mjs'
 
-const crcTable = Array.from({ length: 256 }, (_, n) => {
-  let c = n
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
-  return c >>> 0
-})
 const chunk = (type, data) => {
   const body = Buffer.concat([Buffer.from(type), data])
   const out = Buffer.alloc(body.length + 8)
   out.writeUInt32BE(data.length, 0)
   body.copy(out, 4)
-  out.writeUInt32BE((body.reduce((c, b) => crcTable[(c ^ b) & 255] ^ (c >>> 8), 0xffffffff) ^ 0xffffffff) >>> 0, body.length + 4)
+  out.writeUInt32BE(crc32(body), body.length + 4)
   return out
 }
 const png = (width, height, [r, g, b]) => {
@@ -127,6 +122,56 @@ export default async (ctx) => {
   const importedPreview = (await api('GET', `/pages/${hostile.id}/preview`)).sections[0].data.body
   check(importedPreview.match(/<img/g).length === 1 && !importedPreview.includes('data-media'), 'an id with no media item leaves no image')
 
+  const current = `new-${run}.png`
+  const focusPage = await api('POST', '/pages', {
+    locales: {},
+    sections: [{ id: crypto.randomUUID(), type: 'rich_text', data: { body: { en: `<p>Before</p><img data-media="${media}">` } } }],
+  })
+  await page.goto(`${base}/admin/cms/pages/${focusPage.id}`)
+  const button = toolbar.getByRole('button', { name: 'Image', exact: true })
+  const focused = (locator) => locator.evaluate((el) => el === document.activeElement)
+  const settled = async (locator, message) => {
+    await picker.waitFor({ state: 'detached' })
+    for (let i = 0; i < 20 && !(await focused(locator)); i++) await page.waitForTimeout(50)
+    check(await focused(locator), message)
+  }
+  await text.getByText('Before').click()
+  await page.keyboard.press('End')
+  await button.click()
+  await picker.getByRole('cell', { name: current }).waitFor()
+  await page.keyboard.press('Escape')
+  await settled(button, 'Escape in the picker returns the focus to the Image button')
+  const pick = {
+    mouse: async () => {
+      await button.click()
+      await picker.getByRole('cell', { name: current }).click()
+    },
+    keyboard: async () => {
+      await button.focus()
+      await page.keyboard.press('Enter')
+      const row = picker.getByRole('row').filter({ hasText: current })
+      await row.waitFor()
+      await row.focus()
+      await page.keyboard.press('Enter')
+    },
+  }
+  for (const [how, choose] of Object.entries(pick)) {
+    await choose()
+    await settled(text, `a pick by ${how} leaves the focus in the text`)
+    await page.keyboard.type(`${how} typed`)
+    await text.getByText(`${how} typed`, { exact: true }).waitFor()
+  }
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await page.getByRole('status').filter({ hasText: 'Draft saved.' }).waitFor()
+  const typed = (await api('GET', `/pages/${focusPage.id}`)).draft.sections[0].data.body.en
+  const reference = `<img data-media="${media}">`
+  check(
+    typed === `<p>Before</p>${reference}<p>mouse typed</p>${reference}<p>keyboard typed</p>${reference}`,
+    `text typed after each pick is saved and no image is lost: ${typed}`,
+  )
+
+  await page.goto(`${base}/admin/cms/pages/${created.id}`)
+  await placed.waitFor()
   await placed.click()
   await shot('image-selected')
   await page.keyboard.press('Backspace')

@@ -547,15 +547,39 @@ test.each([
   ['in the middle of a paragraph', '<p>ab</p>', 2, '<p>a</p><img data-media="m"><p>Xb</p>'],
   ['at the end of the text', '<p>ab</p>', 3, '<p>ab</p><img data-media="m"><p>X</p>'],
   ['in an empty paragraph', '<p>ab</p><p></p>', 5, '<p>ab</p><img data-media="m"><p>X</p>'],
+  ['at the start of the text', '<p>ab</p>', 1, '<img data-media="m"><p>Xab</p>'],
+  ['before a paragraph', '<p>ab</p><p></p><p>c</p>', 5, '<p>ab</p><img data-media="m"><p>Xc</p>'],
+  [
+    'in an empty paragraph before an image',
+    '<p>ab</p><p></p><img data-media="k">',
+    5,
+    '<p>ab</p><img data-media="m"><p>X</p><img data-media="k">',
+  ],
+  [
+    'at the end of a paragraph before an image',
+    '<p>ab</p><img data-media="k"><p>c</p>',
+    3,
+    '<p>ab</p><img data-media="m"><p>X</p><img data-media="k"><p>c</p>',
+  ],
 ])('an image inserted %s stays when the editor types on', async (_, stored, at, expected) => {
   const { state, insert } = mountImages(stored)
-  await expect.poll(() => editable()?.textContent).toBe('ab')
+  await expect.poll(() => editable()?.textContent).toContain('ab')
   commands().setTextSelection(at)
   insert('m')
-  await expect.poll(() => editable()?.querySelector('img')?.getAttribute('src')).toBe('/m.png')
+  await expect.poll(() => editable()?.querySelector('img[src="/m.png"]')).not.toBeNull()
   const view = typing()
   view.dispatch(view.state.tr.insertText('X'))
   await expect.poll(() => state.value).toBe(expected)
+})
+
+test('an image inserted while another is selected goes after it, as when a text opens with an image', async () => {
+  const { state, insert } = mountImages('<img data-media="k"><p>ab</p>')
+  await expect.poll(() => editable()?.textContent).toBe('ab')
+  insert('m')
+  await expect.poll(() => editable()?.querySelector('img[src="/m.png"]')).not.toBeNull()
+  const view = typing()
+  view.dispatch(view.state.tr.insertText('X'))
+  await expect.poll(() => state.value).toBe('<img data-media="k"><img data-media="m"><p>Xab</p>')
 })
 
 test('an image that cannot be looked up is announced as an image and keeps its reference', async () => {
