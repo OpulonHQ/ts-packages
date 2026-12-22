@@ -12,6 +12,7 @@ import LocaleChips from './LocaleChips.vue'
 import {
   languageFilter,
   pageTitle,
+  sectionLabel,
   useCmsContext,
   useFailures,
   useLanguageColumn,
@@ -64,7 +65,7 @@ const choices = computed(() => [
     description: labelText(template.description, locale.value),
     types: t('cms.pages.templateSections', {
       sections: template.sections
-        .map((s) => labelText(definitions.sections[s.type]?.label, locale.value))
+        .map((s) => sectionLabel(definitions, s.type, locale.value))
         .join(', '),
     }),
     sections: template.sections,
@@ -89,7 +90,11 @@ async function create(sections: PageTemplate['sections'] = []) {
   }
 }
 
-const start = () => (templates.length > 0 ? (picking.value = true) : create())
+function start() {
+  if (templates.length === 0) return create()
+  failure.value = undefined
+  picking.value = true
+}
 </script>
 
 <template>

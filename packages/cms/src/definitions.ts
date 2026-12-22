@@ -543,16 +543,17 @@ export const defineCms = <
       const owner = `template "${key}", section ${index + 1}`
       const sectionType = Object.hasOwn(sections, type) ? sections[type] : undefined
       if (!sectionType) return fail(`${owner} names the unknown section type "${type}".`)
+      let decoded: Readonly<Record<string, unknown>>
       try {
-        Schema.decodeUnknownSync(sectionDataSchema(sectionType))(data, {
+        decoded = Schema.decodeUnknownSync(sectionDataSchema(sectionType))(data, {
           onExcessProperty: 'error',
         })
       } catch (error) {
-        fail(
+        return fail(
           `${owner} ("${type}") has invalid data: ${error instanceof Error ? error.message : String(error)}`,
         )
       }
-      for (const { name, field, value, where } of storedValues(sectionType, data)) {
+      for (const { name, field, value, where } of storedValues(sectionType, decoded)) {
         if (field.pattern && breaksPattern(field.pattern, value))
           fail(`${owner} ("${type}") ${where}field "${name}" does not match its pattern.`)
         if (field.kind !== 'link' || !Schema.is(Link)(value)) continue

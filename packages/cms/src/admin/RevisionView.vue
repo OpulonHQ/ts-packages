@@ -2,12 +2,12 @@
 import { useI18n } from '@opulonjs/admin'
 import LocaleSwitch from '@opulonjs/ui/components/LocaleSwitch'
 import { computed, ref, shallowRef, watch } from 'vue'
-import { labelText, type PageLocale } from '../api.ts'
+import type { PageLocale } from '../api.ts'
 import { emptyLocale } from '../localize.ts'
 import FieldsForm from './FieldsForm.vue'
 import LocaleDetails from './LocaleDetails.vue'
 import MenuItemsEditor, { type EditedMenuItem } from './MenuItemsEditor.vue'
-import { shownLocale, useCmsContext, useContent } from './use-cms.ts'
+import { sectionLabel, shownLocale, useCmsContext, useContent } from './use-cms.ts'
 import type { RevisionSnapshot } from './use-revisions.ts'
 
 const props = defineProps<{
@@ -91,7 +91,7 @@ const menuItems = computed<EditedMenuItem[]>(() =>
         class="space-y-3"
       >
         <h3 class="font-medium">
-          {{ labelText(definitions.sections[section.type]?.label, locale) || section.type }}
+          {{ sectionLabel(definitions, section.type, locale) || section.type }}
         </h3>
         <FieldsForm
           v-if="definitions.sections[section.type]"
