@@ -98,6 +98,7 @@ export const definitions = defineCms({
             answer: fields.richText({ label: { en: 'Answer', sk: 'Odpoveď' } }),
           },
         }),
+        date: fields.text({ label: { en: 'Date', sk: 'Dátum' }, localized: false, maxLength: 10 }),
       },
     },
     categories: {

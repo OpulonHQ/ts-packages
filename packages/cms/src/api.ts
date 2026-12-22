@@ -913,8 +913,12 @@ export const PublicItemsQuery = {
   perPage: Schema.optionalKey(
     Schema.NumberFromString.check(Schema.isInt(), Schema.isBetween({ minimum: 1, maximum: 100 })),
   ),
-  /** By publish time: `newest` (default) or `oldest` first. */
-  sort: Schema.optionalKey(Schema.Literals(['newest', 'oldest'])),
+  /**
+   * By publish time: `newest` (default) or `oldest` first. By a field of the collection:
+   * `<field>:asc` or `<field>:desc`, for a text, number, select or custom field that is not
+   * localized. Items without a value come last.
+   */
+  sort: Schema.optionalKey(Schema.String),
   /** Only items whose reference fields hold this item id. */
   ref: Schema.optionalKey(Schema.String),
   /** Only these item ids, comma-separated (at most 100). */

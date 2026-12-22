@@ -19,7 +19,11 @@ export interface CollectionQuery {
   readonly page?: number
   /** 1 to 100 (default 20). */
   readonly perPage?: number
-  readonly sort?: 'newest' | 'oldest'
+  /**
+   * By publish time (default `newest`), or by a text, number, select or custom field that is not
+   * localized: `date:desc`.
+   */
+  readonly sort?: 'newest' | 'oldest' | `${string}:${'asc' | 'desc'}`
   /** Only items whose reference fields hold this item id. */
   readonly ref?: string
   /** Only these item ids (at most 100). */
