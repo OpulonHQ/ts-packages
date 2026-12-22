@@ -9,16 +9,17 @@ import StatusBadge from '@opulonjs/ui/components/StatusBadge'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  failureMessage,
   languageFilter,
   useCmsContext,
   useContent,
+  useFailures,
   useLanguageColumn,
 } from '@opulonjs/cms/admin/screens'
 import { type ItemSummary, labelText } from '@opulonjs/cms/api'
 
 const { t, locale } = useI18n()
 const content = useContent()
+const { failureMessage } = useFailures()
 const { definitions } = useCmsContext()
 const route = useRoute()
 const router = useRouter()

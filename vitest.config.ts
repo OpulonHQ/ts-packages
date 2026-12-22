@@ -27,6 +27,7 @@ const adminTests = [
   'fixtures/host/test/cms/admin.test.ts',
   'fixtures/host/test/cms/redirects-admin.test.ts',
   'fixtures/host/test/cms/content-admin.test.ts',
+  'fixtures/host/test/cms/text-rules-admin.test.ts',
   'fixtures/host/test/cms/media-pick-admin.test.ts',
   'fixtures/host/test/cms/focus-return.test.ts',
   'fixtures/host/test/cms/editor-failed.test.ts',

@@ -7,7 +7,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { revisionPageSize, type RevisionSummary } from '../api.ts'
 import RevisionView from './RevisionView.vue'
 import ActionStatus from './ActionStatus.vue'
-import { type ActionResult, failureMessage, failureStatus } from './use-cms.ts'
+import { type ActionResult, useFailures } from './use-cms.ts'
 import { useRevisions, type RevisionSnapshot, type RevisionTarget } from './use-revisions.ts'
 
 const props = defineProps<{
@@ -23,6 +23,7 @@ const emit = defineEmits<{ restored: []; reload: []; busy: [value: boolean] }>()
 const contentLocale = defineModel<string>('contentLocale')
 const { t, locale } = useI18n()
 const api = useRevisions()
+const { failureMessage, failureStatus } = useFailures()
 const identity = computed(() => `${props.kind}:${props.documentRef}:${props.publishedRevisionId}`)
 const target = (): RevisionTarget => ({ kind: props.kind, ref: props.documentRef })
 const columns = computed(() => [

@@ -85,6 +85,58 @@ defineProps<{ data: SectionData<typeof definitions, 'cards'> }>()
 
 `PublicDataOf<typeof definitions.collections.posts>` does the same for a collection's data.
 
+## Check a text field's format and keep it unique
+
+A text field takes any text up to `maxLength`. Set `pattern` when its values have a format, and
+`unique` when no two items of a collection may share one. A booking topic's URL key needs both:
+
+```ts
+collections: {
+  topics: {
+    label: { en: 'Topics', sk: 'Témy' },
+    fields: {
+      name: fields.text({ label: { en: 'Name', sk: 'Názov' }, required: true }),
+      key: fields.text({
+        label: { en: 'URL key', sk: 'Kľúč v URL' },
+        localized: false,
+        pattern: {
+          regex: /[a-z0-9]+(?:-[a-z0-9]+)*/,
+          message: {
+            en: 'Use lowercase letters, digits and dashes.',
+            sk: 'Použite malé písmená, číslice a pomlčky.',
+          },
+        },
+        unique: true,
+      }),
+    },
+  },
+}
+```
+
+The server checks both when an item is created, saved, restored from a revision or published. An
+editor who types `Child Custody` reads "URL key: Use lowercase letters, digits and dashes." above
+the form, in the admin's language. A key another topic has gives "URL key: Another item already has
+this value." Nothing is saved, and what they typed stays on screen.
+
+**`pattern`** works for a text field anywhere: a section type, a collection, the site settings and
+the items of a list field. The whole value must match, so the regex needs no `^` and `$`. `message`
+is yours to write, because only you know what the format is.
+
+**`unique`** works only for a collection's own text field; `defineCms` refuses it elsewhere. A value
+is taken while another item holds it in its draft or its published version. A localized field is
+unique per language. The comparison is exact: `Visa` and `visa` differ. Of two saves at the same
+moment, one is refused.
+
+Neither checks an empty value; add `required` to demand one on publish.
+
+The Admin API refuses a broken pattern with 400 `CmsInvalid`, `reason: 'pattern'`, and a taken value
+with 409 `CmsConflict`, `reason: 'value_taken'`. Both carry the refused `field`: its label and, where
+they apply, its language, list item and section.
+
+**Adding a rule to a field that has values.** Stored values that break the rule stay readable and
+published. The next save or publish of such an item is refused until its value is fixed, whatever
+else the editor changed.
+
 ## Filter a collection's admin list
 
 Name the reference, select and boolean fields editors filter a collection's list by:

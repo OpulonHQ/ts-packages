@@ -54,9 +54,7 @@ test('a pattern is checked in sections, list items and the site settings, in eve
   const item = (code: string) => ({ id: crypto.randomUUID(), data: { code } })
   const rule = 'Use two capital letters, then digits.'
 
-  // The regex is an alternation with the g flag: every save must still match the whole value.
-  for (const code of ['AB', 'AB12', 'AB12'])
-    expect((await rooms({ code: { en: code, it: code }, rooms: [item(code)] })).status).toBe(200)
+  expect((await rooms({ code: { en: 'AB', it: 'AB1' }, rooms: [item('AB')] })).status).toBe(200)
   expect(await rooms({ code: { en: 'AB', it: 'ab' } })).toMatchObject({
     status: 400,
     body: { reason: 'pattern', message: `Section 1 (Rooms): "Code" in it: ${rule}` },
@@ -69,6 +67,13 @@ test('a pattern is checked in sections, list items and the site settings, in eve
     status: 400,
     body: { reason: 'pattern', message: `"Code": ${rule}` },
   })
+})
+
+test('a regex with alternatives and the g flag checks the whole value on every save', async () => {
+  const statuses = []
+  for (const code of ['AB12', 'AB12', 'AB1x', 'AB12'])
+    statuses.push((await host.saveDraft('/settings', { data: { code } })).status)
+  expect(statuses).toEqual([200, 200, 400, 200])
 })
 
 test('a create or a save with a value another item holds is refused', async () => {
@@ -114,6 +119,23 @@ test('restoring a revision and publishing check the rules again', async () => {
   expect(await publish(id)).toMatchObject({ status: 400, body: badKey })
 })
 
+test('restoring a revision whose value breaks the pattern is refused and keeps the draft', async () => {
+  const id = await created({ key: 'kept-revision' })
+  const { publishedRevisionId } = (await publish(id)).body
+  await save(id, { key: 'kept-draft' })
+  await host.query(`update cms.revision
+    set document = jsonb_set(document, '{data,key}', '"Not A Slug"')
+    where id = '${publishedRevisionId}'`)
+  const { version } = await stored(id)
+  expect(
+    await host.call(
+      'POST',
+      `/items/${id}/revisions/${publishedRevisionId}/restore?version=${version}`,
+    ),
+  ).toMatchObject({ status: 400, body: badKey })
+  expect(await stored(id)).toMatchObject({ version, draft: { data: { key: 'kept-draft' } } })
+})
+
 test('a localized value is unique per language, compared exactly, and empty values never collide', async () => {
   await created({ slogan: { en: 'Fast', it: 'Veloce' } })
   await created({ slogan: { en: 'Veloce', it: 'Fast' } })
@@ -125,6 +147,15 @@ test('a localized value is unique per language, compared exactly, and empty valu
     await created(empty)
     await publish(await created(empty))
   }
+})
+
+test('a private field is checked too, and its value stays out of the public answer', async () => {
+  const id = await created({ name: 'Imported', importKey: 'legacy-7' })
+  expect((await publish(id)).status).toBe(200)
+  expect(await create({ importKey: 'legacy-7' })).toMatchObject(taken('legacy-7', '"Import key"'))
+  const read = await host.call('GET', '/collections/topics?locale=en', { as: null })
+  expect(JSON.stringify(read.body)).toContain('Imported')
+  expect(JSON.stringify(read.body)).not.toMatch(/importKey|legacy-7/)
 })
 
 test('of parallel saves with one value exactly one wins', async () => {

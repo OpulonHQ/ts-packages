@@ -3,7 +3,13 @@
 // and the admin's generated forms come from the same field definitions: section types,
 // collections and site settings all use `Field`.
 import { Schema } from 'effect'
-import { fieldSortRule, linkProblem, maxSections, parseFieldSort } from './document-rules.ts'
+import {
+  breaksPattern,
+  fieldSortRule,
+  linkProblem,
+  maxSections,
+  parseFieldSort,
+} from './document-rules.ts'
 import { isRecord, listItems } from './localize.ts'
 
 /** Admin text: one string, or one per admin locale (`{ en: 'Title', sk: 'Nadpis' }`); English when the locale is missing. */
@@ -94,6 +100,14 @@ export const Link = Schema.Union([
 ])
 export type Link = typeof Link.Type
 
+/** The format of a text field's values. */
+export interface TextPattern {
+  /** The whole value must match, so `^` and `$` are not needed. */
+  readonly regex: RegExp
+  /** Tells the editor what the format is: `'Use lowercase letters, digits and dashes.'` */
+  readonly message: Label
+}
+
 /**
  * One field of a section type: its value schema (Effect Schema, validated on the server) and
  * the metadata the admin builds its form control from.
@@ -118,6 +132,10 @@ export interface Field<T = unknown, K extends FieldKind = FieldKind, P extends b
   readonly accept?: 'image' | 'pdf'
   /** `richText`: the extra formats the editor offers and the sanitizer keeps. */
   readonly formats?: ReadonlyArray<RichTextFormat>
+  /** `text`: checked by the server on every save. */
+  readonly pattern?: TextPattern
+  /** `text`: no two items of the collection may hold the same value. */
+  readonly unique?: boolean
   /** `number`: bounds, also shown by the widget. `list`: the least and most items. */
   readonly min?: number
   readonly max?: number
@@ -177,10 +195,31 @@ const make = <T, K extends FieldKind, P extends boolean>(
 
 const text = (maxLength: number) => Schema.String.check(Schema.isMaxLength(maxLength))
 
+interface TextRules {
+  /** The format every value must have; an empty value is not checked. */
+  readonly pattern?: TextPattern
+  /**
+   * Refuses a value another item of the collection holds, in its draft or published (default
+   * false). Only for a collection's own fields, not in a list; per language when localized.
+   */
+  readonly unique?: boolean
+}
+
+const textRules = ({ pattern, unique }: TextRules) => ({
+  ...(pattern && {
+    pattern: {
+      regex: new RegExp(`^(?:${pattern.regex.source})$`, pattern.regex.flags.replace(/[gmy]/g, '')),
+      message: pattern.message,
+    },
+  }),
+  ...(unique && { unique }),
+})
+
 /** Field builders. Text kinds are localized by default, the others are not. */
 export const fields = {
-  text: <P extends boolean = false>(o: FieldOptions<P> & { readonly maxLength?: number }) =>
-    make('text', text(o.maxLength ?? 300), o, true),
+  text: <P extends boolean = false>(
+    o: FieldOptions<P> & { readonly maxLength?: number } & TextRules,
+  ) => make('text', text(o.maxLength ?? 300), o, true, textRules(o)),
   textarea: <P extends boolean = false>(o: FieldOptions<P> & { readonly maxLength?: number }) =>
     make('textarea', text(o.maxLength ?? 5000), o, true),
   /**
@@ -293,13 +332,20 @@ export const allFields = (group: FieldGroup): Array<[string, Field]> =>
 
 /**
  * Every stored value of a group's fields with its field: one per locale of a localized field,
- * and those of list items, where `where` names the item (`"Cards", item 2: `).
+ * and those of list items, where `list` and `where` name the item (`"Cards", item 2: `).
  */
 export const storedValues = (
   group: FieldGroup,
   data: Readonly<Record<string, unknown>>,
   where = '',
-): Array<{ name: string; field: Field; value: unknown; where: string }> =>
+): Array<{
+  name: string
+  field: Field
+  value: unknown
+  where: string
+  locale?: string
+  list?: { label: Label; item: number }
+}> =>
   Object.entries(group.fields).flatMap(([name, field]) => {
     const value = data[name]
     if (field.kind === 'list')
@@ -308,10 +354,11 @@ export const storedValues = (
           { fields: field.item ?? {} },
           item.data,
           `${where}"${labelText(field.label, 'en')}", item ${index + 1}: `,
-        ),
+        ).map((stored) => ({ ...stored, list: { label: field.label, item: index + 1 } })),
       )
-    const values = field.localized && isRecord(value) ? Object.values(value) : [value]
-    return values.map((one) => ({ name, field, value: one, where }))
+    return field.localized && isRecord(value)
+      ? Object.entries(value).map(([locale, one]) => ({ name, field, value: one, where, locale }))
+      : [{ name, field, value, where }]
   })
 
 /** Anything holding a set of fields: a section type, a collection, the site settings. */
@@ -463,6 +510,12 @@ export const defineCms = <
     for (const [name, field] of allFields(group))
       if (field.kind === 'reference' && !Object.hasOwn(collections, field.collection ?? ''))
         fail(`field "${name}" of ${owner} references the unknown collection "${field.collection}".`)
+  for (const [owner, group] of groups)
+    for (const [name, field] of allFields(group))
+      if (field.unique && !(owner.startsWith('collection ') && group.fields[name] === field))
+        fail(
+          `field "${name}" of ${owner} cannot be unique; only a collection's own text field can.`,
+        )
   for (const [key, collection] of Object.entries(collections))
     if (collection.titleField !== undefined && !(collection.titleField in collection.fields))
       fail(`the title field "${collection.titleField}" of collection "${key}" is not a field.`)
@@ -500,6 +553,8 @@ export const defineCms = <
         )
       }
       for (const { name, field, value, where } of storedValues(sectionType, data)) {
+        if (field.pattern && breaksPattern(field.pattern, value))
+          fail(`${owner} ("${type}") ${where}field "${name}" does not match its pattern.`)
         if (field.kind !== 'link' || !Schema.is(Link)(value)) continue
         const problem = linkProblem({ systemPages }, value)
         if (problem) fail(`${owner} ("${type}") ${where}field "${name}": ${problem}`)

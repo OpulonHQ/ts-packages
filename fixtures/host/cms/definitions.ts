@@ -138,6 +138,18 @@ export const definitions = defineCms({
         name: fields.text({ label: { en: 'Name', sk: 'Názov' }, required: true }),
         position: fields.number({ label: { en: 'Position', sk: 'Poradie' } }),
         online: fields.boolean({ label: { en: 'Online', sk: 'Online' } }),
+        key: fields.text({
+          label: { en: 'URL key', sk: 'Kľúč v URL' },
+          localized: false,
+          pattern: {
+            regex: /[a-z0-9]+(?:-[a-z0-9]+)*/,
+            message: {
+              en: 'Use lowercase letters, digits and dashes.',
+              sk: 'Použite malé písmená, číslice a pomlčky.',
+            },
+          },
+          unique: true,
+        }),
       },
     },
   },

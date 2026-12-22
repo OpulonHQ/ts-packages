@@ -10,16 +10,17 @@ import { useRouter } from 'vue-router'
 import { labelText, type PageSummary, type PageTemplate } from '../api.ts'
 import LocaleChips from './LocaleChips.vue'
 import {
-  failureMessage,
   languageFilter,
   pageTitle,
   useCmsContext,
+  useFailures,
   useLanguageColumn,
   usePages,
 } from './use-cms.ts'
 
 const { t, locale } = useI18n()
 const pages = usePages()
+const { failureMessage } = useFailures()
 const { definitions } = useCmsContext()
 const router = useRouter()
 const creating = ref(false)

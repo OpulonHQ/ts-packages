@@ -20,6 +20,7 @@ import {
   type Field,
   type ItemDocument,
   type ItemQuery,
+  type Label,
   labelText,
   type MenuDocument,
   type PageDocument,
@@ -27,6 +28,7 @@ import {
   type SettingsDocument,
   type PageSummary,
   type RedirectInput,
+  type RefusedField,
 } from '../api.ts'
 import { httpUrl } from '../site/live-preview.ts'
 
@@ -219,7 +221,7 @@ export const useContentLocale = (
   const chosen = useCmsContext().contentLocale
   watch(status, (result) => {
     if (result?.kind !== 'error') return
-    const refused = refusedLocale(result.message, locales())
+    const refused = result.contentLocale ?? refusedLocale(result.message, locales())
     if (refused !== undefined) chosen.value = refused
   })
   return computed({
@@ -231,6 +233,7 @@ export const useContentLocale = (
 export interface ActionResult {
   kind: 'ok' | 'error' | 'conflict'
   message: string
+  contentLocale?: string
 }
 
 export const useDraftChanges = <D>(options: {
@@ -299,6 +302,7 @@ export const useFocusReturn = (locked: () => boolean, form: () => HTMLElement | 
  * An action of several requests checks `current()` between them: false once navigated away.
  */
 export const useAction = (failed: () => string) => {
+  const { failureStatus } = useFailures()
   const pending = ref(false)
   const status = ref<ActionResult>()
   let ticket = 0
@@ -342,11 +346,33 @@ export const pageTitle = (
   return system ? labelText(system.label, locale) : page.title
 }
 
-/** The editor-facing message of a failure: the server's own for validation and conflicts. */
-export const failureMessage = (error: unknown, fallback: string) =>
-  error instanceof CmsInvalid || error instanceof CmsConflict ? error.message : fallback
-
-export const failureStatus = (error: unknown, fallback: string): ActionResult => ({
-  kind: error instanceof CmsConflict && error.reason === 'draft_changed' ? 'conflict' : 'error',
-  message: failureMessage(error, fallback),
-})
+export const useFailures = () => {
+  const { t, locale } = useI18n()
+  const { me } = useAdmin()
+  const hints = useLocaleHints(() => me.value?.contentLocales ?? [])
+  const refusal = ({ label, rule, locale: code, list, section }: RefusedField) => {
+    const text = (own: Label) => labelText(own, locale.value)
+    const language = code === undefined ? undefined : hints.language(code)
+    const place = [
+      ...(section ? [`${section.number}. ${text(section.label)}`] : []),
+      ...(list ? [text(list.label), t('cms.list.item', { n: list.item })] : []),
+      language ? `${text(label)} (${language})` : text(label),
+    ].join(' › ')
+    return `${place}: ${rule === undefined ? t('cms.errors.taken') : text(rule)}`
+  }
+  const refused = (error: unknown) =>
+    error instanceof CmsInvalid || error instanceof CmsConflict ? error : undefined
+  const failureMessage = (error: unknown, fallback: string) => {
+    const known = refused(error)
+    return known?.field ? refusal(known.field) : (known?.message ?? fallback)
+  }
+  const failureStatus = (error: unknown, fallback: string): ActionResult => {
+    const code = refused(error)?.field?.locale
+    return {
+      kind: error instanceof CmsConflict && error.reason === 'draft_changed' ? 'conflict' : 'error',
+      message: failureMessage(error, fallback),
+      ...(code === undefined ? {} : { contentLocale: code }),
+    }
+  }
+  return { failureMessage, failureStatus }
+}

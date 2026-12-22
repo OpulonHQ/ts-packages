@@ -45,6 +45,12 @@ export const definitions = defineCms({
           unique: true,
         }),
         slogan: fields.text({ label: { en: 'Slogan', sk: 'Slogan' }, unique: true }),
+        importKey: fields.text({
+          label: 'Import key',
+          localized: false,
+          private: true,
+          unique: true,
+        }),
       },
     },
     services: {

@@ -29,10 +29,11 @@ import {
   publicData,
 } from '../localize.ts'
 import { publicPath } from '../public.ts'
-import { checkFields, cleanData, cleanLocales, requiredLocales } from './document.ts'
+import { checkFields, cleanData, cleanLocales, invalidIn, requiredLocales } from './document.ts'
 import { type DocumentRow, documentState, makeDocuments } from './documents.ts'
 import { listItems } from './item-query.ts'
 import { imageIds, resolveImages } from './rich-text-images.ts'
+import { checkUnique } from './unique.ts'
 
 /** Cache-Tags of one item's public responses and of its collection's lists. */
 export const itemTags = (id: string, collection: string) => [
@@ -134,9 +135,7 @@ export class Items extends Context.Service<
             return yield* f(collection).pipe(
               Effect.mapError((error) =>
                 error instanceof CmsInvalid
-                  ? new CmsInvalid({
-                      message: `${labelText(collection.label, 'en')}: ${error.message}`,
-                    })
+                  ? invalidIn(labelText(collection.label, 'en'), error)
                   : error,
               ),
             )
@@ -182,6 +181,14 @@ export class Items extends Context.Service<
                 document.data,
               ),
             ),
+          checkUnique: (id, key, document) => {
+            const collection = collectionOf(key)
+            return key !== null && collection
+              ? checkUnique(id, key, collection, document.data).pipe(
+                  Effect.provideService(SqlClient, sql),
+                )
+              : Effect.void
+          },
           routes: (document) => document.locales,
         })
 

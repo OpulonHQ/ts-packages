@@ -67,6 +67,11 @@ export interface DocumentSpec<D> {
   readonly normalize: (key: string | null, document: D) => Effect.Effect<D, CmsInvalid>
   /** Publishing needs these to pass on top of `normalize`. */
   readonly checkRequired: (key: string | null, document: D) => Effect.Effect<void, CmsInvalid>
+  readonly checkUnique?: (
+    id: string | null,
+    key: string | null,
+    document: D,
+  ) => Effect.Effect<void, CmsConflict>
   /** Routed documents (pages, items) have a path and availability per content locale. */
   readonly routes?: (document: D) => Readonly<Record<string, PageLocale>>
   /** Refuses deleting some documents (system pages). */
@@ -188,6 +193,11 @@ export const makeDocuments = Effect.gen(function* () {
           where id = ${row.id} returning ${sql.literal(columns)}`,
         ref,
       )
+    const checkTaken = (id: string | null, key: string | null, draft: D) =>
+      Effect.gen(function* () {
+        if (spec.routes) yield* checkPaths(id, spec.routes(draft))
+        if (spec.checkUnique) yield* spec.checkUnique(id, key, draft)
+      })
     const checkVersion = (row: DocumentRow<D>, version: number) =>
       row.version === version
         ? Effect.void
@@ -286,7 +296,7 @@ export const makeDocuments = Effect.gen(function* () {
               yield* checkVersion(row, version)
               const snapshot = yield* revision(row.id, revisionId)
               const draft = yield* spec.normalize(row.key, snapshot.document)
-              if (spec.routes) yield* checkPaths(row.id, spec.routes(draft))
+              yield* checkTaken(row.id, row.key, draft)
               const restored = yield* writeDraft(row, draft, ref)
               yield* Audit.record({
                 action: spec.actions.restored,
@@ -331,7 +341,7 @@ export const makeDocuments = Effect.gen(function* () {
           const draft = yield* spec.normalize(key, input)
           return yield* withTransaction(
             Effect.gen(function* () {
-              if (spec.routes) yield* checkPaths(null, spec.routes(draft))
+              yield* checkTaken(null, key, draft)
               const [raw] = yield* decodeRows(
                 yield* sql`insert into cms.document (id, kind, key, draft)
                   values (${crypto.randomUUID()}, ${spec.kind}, ${key}, ${JSON.stringify(draft)}::jsonb)
@@ -353,7 +363,7 @@ export const makeDocuments = Effect.gen(function* () {
               const row = yield* find(ref, true)
               yield* checkVersion(row, version)
               const draft = yield* spec.normalize(row.key, input)
-              if (spec.routes) yield* checkPaths(row.id, spec.routes(draft))
+              yield* checkTaken(row.id, row.key, draft)
               return yield* writeDraft(row, draft, ref)
             }),
           )
@@ -393,7 +403,7 @@ export const makeDocuments = Effect.gen(function* () {
               // Again, as the definitions may have changed since the draft was saved.
               const draft = yield* spec.normalize(row.key, row.draft)
               yield* spec.checkRequired(row.key, draft)
-              if (spec.routes) yield* checkPaths(row.id, spec.routes(draft))
+              yield* checkTaken(row.id, row.key, draft)
               const document = JSON.stringify(draft)
               const revisionId = crypto.randomUUID()
               yield* sql`insert into cms.revision
