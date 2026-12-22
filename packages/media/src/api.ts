@@ -42,8 +42,8 @@ const extensions: Readonly<Record<MediaMime, string>> = {
 }
 
 /**
- * A URL-safe filename: ASCII letters, digits, `-` and `_`, max 80 characters, with the
- * extension of the sniffed type (never the uploaded one).
+ * The filename an upload is stored under: ASCII letters, digits, `-` and `_`, max 80 characters
+ * before the extension, which follows `mime`, the type of the content (never the uploaded name).
  */
 export const safeFilename = (name: string, mime: MediaMime): string => {
   const base = name
