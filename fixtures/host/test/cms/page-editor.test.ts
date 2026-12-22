@@ -790,3 +790,18 @@ test('Unpublish and Delete sit in the More actions menu', async () => {
     .poll(() => document.querySelector('[role="dialog"]')?.textContent)
     .toContain('Vymazať túto stránku?')
 })
+
+test.each([
+  ['en', 'Lowercase letters, digits, dashes and underscores.'],
+  ['sk', 'Malé písmená, číslice, pomlčky a podčiarkovníky.'],
+  ['it', 'Lettere minuscole, cifre, trattini e trattini bassi.'],
+])('the path field names the allowed characters in %s', async (language, allowed) => {
+  const created = (await host.create(page({ en: `/hint-${language}` }))).body
+  const text = admin.mount(`/admin/cms/pages/${created.id}`, {
+    fetch: host.fetch,
+    modules: adminModules,
+    locales: [language],
+  })
+  await expect.poll(() => input('locales.en.path')?.value).toBe(`/hint-${language}`)
+  expect(text()).toContain(allowed)
+})

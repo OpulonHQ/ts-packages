@@ -15,8 +15,7 @@ import { linkProblem, maxPathLength, maxSections, uuid } from '../document-rules
 import { availableLocales, emptyLocale, isRecord, listItems } from '../localize.ts'
 import { cleanFields, cleanLocaleText, isLink, maxJsonLdLength, present } from '../sanitize.ts'
 
-/** Locale-relative path: `/` or lowercase segments of letters, digits and dashes. */
-const pathPattern = /^\/(?:[\p{Ll}\p{Lo}\p{N}-]+(?:\/[\p{Ll}\p{Lo}\p{N}-]+)*)?$/u
+const pathPattern = /^\/(?:[\p{Ll}\p{Lo}\p{N}_-]+(?:\/[\p{Ll}\p{Lo}\p{N}_-]+)*)?$/u
 const canonicalPattern = /^(?:https?:\/\/|\/(?!\/))\S*$/i
 
 const invalid = (message: string) => new CmsInvalid({ message })
@@ -54,7 +53,7 @@ const cleanLocale = (locale: string, given: PageLocale | undefined, withPaths = 
     const path = clean.path
     if (path !== '' && !pathPattern.test(path))
       return yield* invalid(
-        `The ${locale} path "${path}" must start with "/" and use lowercase letters, digits and dashes.`,
+        `The ${locale} path "${path}" must start with "/" and use lowercase letters, digits, dashes and underscores.`,
       )
     if (path.length > maxPathLength)
       return yield* invalid(`The ${locale} path is longer than ${maxPathLength} characters.`)

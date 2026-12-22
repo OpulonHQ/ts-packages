@@ -47,7 +47,8 @@ export default {
     back: 'Pagine',
     system: 'Pagina di sistema',
     path: 'Percorso',
-    pathHelp: 'Inizia con "/", ad es. /chi-siamo. Lettere minuscole, cifre e trattini.',
+    pathHelp:
+      'Inizia con "/", ad es. /chi-siamo. Lettere minuscole, cifre, trattini e trattini bassi.',
     available: 'Disponibile sul sito',
     languages: 'Lingue',
     languagesHelp: 'Pubblicata solo nelle lingue selezionate.',

@@ -1,6 +1,6 @@
-import type { Redirect, RedirectImportResult } from '@opulonjs/cms/api'
+import type { Item, Redirect, RedirectImportResult, ResolveResult } from '@opulonjs/cms/api'
 import { beforeEach, expect, test } from 'vitest'
-import { page, useCmsHost } from './helpers.ts'
+import { locale, page, useCmsHost } from './helpers.ts'
 
 const host = useCmsHost()
 // Tests share one database; each starts without redirects.
@@ -481,4 +481,82 @@ test('a publish that would push a redirect over the length limit is refused and 
   expect((await resolve('/offer-long')).body).toMatchObject({ kind: 'page', id: created.id })
   expect((await resolve(end)).body).toMatchObject({ kind: 'not_found' })
   expect(await rules()).toEqual([`en /promo-long -> /offer-long?${query} 301`])
+})
+
+const resolve = async (path: string) =>
+  (
+    await host.call<ResolveResult>('GET', `/resolve?path=${encodeURIComponent(path)}`, {
+      as: null,
+    })
+  ).body
+const sitemapUrls = async (file: string) => {
+  const response = await host.publicFetch(`https://host.test/api/cms/sitemaps/${file}`)
+  return [...(await response.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
+}
+
+test('a page and an item with underscores in their path save, publish, resolve and are in the sitemap', async () => {
+  const created = await host.create(page({ en: '/practice_areas', it: '/aree_di_attivita' }))
+  expect(created.status).toBe(200)
+  expect(created.body.draft.locales.en?.path).toBe('/practice_areas')
+  expect((await host.publish(created.body.id)).status).toBe(200)
+  expect(await resolve('/practice_areas')).toMatchObject({ kind: 'page', id: created.body.id })
+  expect(await resolve('/it/aree_di_attivita')).toMatchObject({
+    kind: 'page',
+    id: created.body.id,
+  })
+  const pages = await sitemapUrls('cms.pages.xml')
+  expect(pages).toContain('https://host.test/practice_areas')
+  expect(pages).toContain('https://host.test/it/aree_di_attivita')
+
+  const item = await host.call<Item>('POST', '/collections/posts/items', {
+    body: {
+      locales: { en: locale('/practice_areas/italian-real-estate') },
+      data: { title: { en: 'Italian real estate' } },
+    },
+  })
+  expect(item.status).toBe(200)
+  expect((await host.publishDraft(`/items/${item.body.id}`)).status).toBe(200)
+  expect(await resolve('/practice_areas/italian-real-estate')).toMatchObject({
+    kind: 'item',
+    id: item.body.id,
+  })
+  expect(await sitemapUrls('cms.items.posts.xml')).toContain(
+    'https://host.test/practice_areas/italian-real-estate',
+  )
+})
+
+test('paths that differ only by "_" and "-" are different paths, for pages and redirects', async () => {
+  const underscore = (await host.create(page({ en: '/our_office' }))).body
+  const dash = (await host.create(page({ en: '/our-office' }))).body
+  expect((await host.publish(underscore.id)).status).toBe(200)
+  expect((await host.publish(dash.id)).status).toBe(200)
+  expect(await resolve('/our_office')).toMatchObject({ id: underscore.id })
+  expect(await resolve('/our-office')).toMatchObject({ id: dash.id })
+
+  await host.save(underscore.id, page({ en: '/the_office' }))
+  await host.publish(underscore.id)
+  expect(await rules()).toEqual(['en /our_office -> /the_office 301 auto'])
+  expect(await resolve('/our_office')).toMatchObject({ kind: 'redirect', to: '/the_office' })
+  expect(await resolve('/our-office')).toMatchObject({ kind: 'page', id: dash.id })
+
+  expect((await create({ from: '/the_office', to: '/x' })).body).toMatchObject({
+    reason: 'path_taken',
+  })
+  expect((await create({ from: '/the-office', to: '/the_office' })).status).toBe(200)
+  expect(await resolve('/the-office')).toMatchObject({ kind: 'redirect', to: '/the_office' })
+})
+
+test('a refused path names the allowed characters; uppercase, dots and spaces stay refused', async () => {
+  for (const path of [
+    '/Practice_areas',
+    '/practice.areas',
+    '/practice areas',
+    '/practice_areas/',
+  ]) {
+    const refused = await host.create(page({ en: path }))
+    expect(refused.status, path).toBe(400)
+    expect(refused.body).toMatchObject({
+      message: expect.stringContaining('lowercase letters, digits, dashes and underscores'),
+    })
+  }
 })
