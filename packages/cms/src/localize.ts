@@ -1,5 +1,4 @@
 import type { Field, FieldGroup, ListItem, PageLocale } from './api.ts'
-import { publicGroup } from './definitions.ts'
 
 export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -56,6 +55,17 @@ export const localizeValue = (field: Field, value: unknown, locale: string, fall
   const values = isRecord(value) ? value : {}
   return values[locale] ?? values[fallback] ?? null
 }
+
+export const publicGroup = (group: FieldGroup): FieldGroup => ({
+  fields: Object.fromEntries(
+    Object.entries(group.fields)
+      .filter(([, field]) => !field.private)
+      .map(([name, field]) => [
+        name,
+        field.item ? { ...field, item: publicGroup({ fields: field.item }).fields } : field,
+      ]),
+  ),
+})
 
 export const publicData = (
   group: FieldGroup,

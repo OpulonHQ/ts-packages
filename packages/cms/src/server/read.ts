@@ -15,7 +15,6 @@ import {
   MenuDocument,
   PageDocument,
   type PublicData,
-  publicGroup,
   type PublicItems,
   publicPath,
   type PublicSite,
@@ -24,7 +23,7 @@ import {
 } from '../api.ts'
 import { cacheTags } from './cache.ts'
 import { uuid } from '../document-rules.ts'
-import { mapFields, publicData } from '../localize.ts'
+import { mapFields, publicData, publicGroup } from '../localize.ts'
 import { maxPathLength } from '../document-rules.ts'
 import { canonicalPath, Redirects, splitPublicPath, splitTarget, withQuery } from './redirects.ts'
 import { imageIds, resolveImages } from './rich-text-images.ts'
