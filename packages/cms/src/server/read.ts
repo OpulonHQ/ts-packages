@@ -23,14 +23,13 @@ import {
 } from '../api.ts'
 import { cacheTags } from './cache.ts'
 import { uuid } from '../document-rules.ts'
-import { mapFields, publicData, publicGroup } from '../localize.ts'
+import { availableLocales, listLocale, mapFields, publicData, publicGroup } from '../localize.ts'
 import { maxPathLength } from '../document-rules.ts'
 import { canonicalPath, Redirects, splitPublicPath, splitTarget, withQuery } from './redirects.ts'
 import { imageIds, resolveImages } from './rich-text-images.ts'
 import { allLinks, resolveLinks, resolveMenuItems } from './site.ts'
 import { fieldSortRule, parseFieldSort } from '../document-rules.ts'
 import { documentOrder } from './document-order.ts'
-import { availableLocales, listLocale } from '../localize.ts'
 
 /** A Read API answer and its Cache-Tags. */
 export interface Tagged<A> {

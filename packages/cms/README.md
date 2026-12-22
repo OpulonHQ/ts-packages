@@ -207,6 +207,9 @@ const bySlug = (slug: string) =>
   rows.find((row) => row.alternates?.some((a) => a.path?.endsWith(`/${slug}`)))
 ```
 
+A slug is unique only within one language and folder, so two people can share one across languages.
+When you know the whole public path, compare `a.path === path` instead.
+
 - `path` stays the path in the requested locale, and is `null` when that locale does not offer the
   item.
 - `data` holds one language. An item that the requested locale does not offer has the data of the

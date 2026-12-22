@@ -1,9 +1,35 @@
-import type { ItemDocument, PublicItems } from '@opulonjs/cms/api'
+import { fields, type ItemDocument, type PublicItems } from '@opulonjs/cms/api'
+import { cms } from '@opulonjs/cms/server'
 import { createCmsClient } from '@opulonjs/cms/site'
+import { composeServer, core } from '@opulonjs/core'
+import { emails } from '@opulonjs/emails/server'
+import { media } from '@opulonjs/media/server'
+import { users } from '@opulonjs/users/server'
 import { beforeAll, expect, test } from 'vitest'
-import { locale, useCmsHost } from './helpers.ts'
+import { contentLocales, definitions } from '../../cms/definitions.ts'
+import { files } from '../media/helpers.ts'
+import { locale, page, useCmsHost } from './helpers.ts'
 
-const host = useCmsHost()
+const people = {
+  label: 'People',
+  routed: true,
+  fields: { photo: fields.media({ label: 'Photo' }), office: fields.link({ label: 'Office' }) },
+}
+
+const host = useCmsHost(
+  composeServer({
+    modules: [
+      core(),
+      emails({ from: 'Test <noreply@example.test>', brand: { name: 'Test' } }),
+      users(),
+      media({ widths: [320] }),
+      cms({
+        definitions: { ...definitions, collections: { ...definitions.collections, people } },
+      }),
+    ],
+    contentLocales,
+  }),
+)
 
 const read = <Body = PublicItems>(path: string) =>
   host.call<Body>('GET', `/collections/${path}`, { as: null })
@@ -36,6 +62,10 @@ beforeAll(async () => {
   italianOnly = await publish('posts', {
     locales: { en: withheld('/people/draft'), it: locale('/persone/carla') },
     data: { title: { en: 'Withheld', it: 'Carla' }, date: '2026-01-01' },
+  })
+  await publish('posts', {
+    locales: { en: withheld('/people/nobody'), it: withheld('/persone/nessuno') },
+    data: { title: { en: 'Offered nowhere' }, categories: [news], date: '2026-04-01' },
   })
 })
 
@@ -98,6 +128,30 @@ test('an item the locale does not offer has the data the list in its fallback lo
     await data(`locale=en&ids=${englishOnly}`),
   )
   await host.call('POST', `/items/${id}/unpublish`)
+})
+
+test('a fallback row has its media and links in its own locale, and the answer their cache tags', async () => {
+  const photo = await host.upload(files.png(800, 600), 'ann.png', {
+    en: 'Portrait',
+    it: 'Ritratto',
+  })
+  const office = (await host.create(page({ en: '/office', it: '/ufficio' }))).body.id
+  expect((await host.publish(office)).status).toBe(200)
+  const english = await publish('people', {
+    locales: { en: locale('/team/ann') },
+    data: { photo, office: { type: 'page', id: office } },
+  })
+  const italian = await publish('people', { locales: { it: locale('/squadra/ugo') }, data: {} })
+
+  const { headers, body } = await read('people?locale=it&locales=all')
+  expect(ids(body)).toEqual([italian, english])
+  expect(body.rows[1]?.data).toMatchObject({
+    photo: { id: photo, alt: 'Portrait' },
+    office: { href: '/office' },
+  })
+  expect(headers.get('cache-tag')?.split(',')).toEqual(
+    expect.arrayContaining([`cms:page:${office}`, `media:${photo}`]),
+  )
 })
 
 test('without the option a list holds only what the locale offers, with no alternates', async () => {
