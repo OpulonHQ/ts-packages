@@ -1,3 +1,4 @@
+import type { Item, ShareLink } from '@opulonjs/cms/api'
 import {
   CmsRequestError,
   createCmsClient,
@@ -6,7 +7,7 @@ import {
   systemPageLink,
 } from '@opulonjs/cms/site'
 import { expect, test } from 'vitest'
-import { page, section, useCmsHost } from './helpers.ts'
+import { locale, page, section, useCmsHost } from './helpers.ts'
 
 const host = useCmsHost()
 const client = () =>
@@ -94,4 +95,27 @@ test('preview reads a draft with the editor session; anonymous preview is refuse
     sections: [{ type: 'rich_text', data: { body: '<p>Draft</p>' } }],
   })
   await expect(client().previewPage(created.body.id)).rejects.toMatchObject({ status: 401 })
+})
+
+test("a share link's token opens the draft without a session and stays out of the error's address", async () => {
+  const created = await host.create(page({ en: '/shared' }))
+  const { id } = created.body
+  const link = await host.call<ShareLink>('POST', `/pages/${id}/share-link`)
+  const cms = client()
+  expect(await cms.previewPage(id, 'en', link.body.token)).toMatchObject({ id, path: '/shared' })
+
+  const item = await host.call<Item>('POST', '/collections/posts/items', {
+    body: { locales: { en: locale('/blog/shared') }, data: { title: { en: 'Shared post' } } },
+  })
+  const itemLink = await host.call<ShareLink>('POST', `/items/${item.body.id}/share-link`)
+  expect(await cms.previewItem(item.body.id, undefined, itemLink.body.token)).toMatchObject({
+    data: { title: 'Shared post' },
+  })
+
+  const refused = await cms.previewPage(id, 'en', 'expired-token').catch((e: unknown) => e)
+  expect(refused).toMatchObject({
+    status: 401,
+    url: `https://host.test/api/cms/pages/${id}/preview?locale=en`,
+  })
+  expect(String(refused)).not.toContain('expired-token')
 })

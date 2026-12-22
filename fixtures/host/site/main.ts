@@ -52,17 +52,19 @@ const components = sectionComponents<typeof definitions>({ hero: Hero, stats: St
 const params = new URLSearchParams(location.search)
 const cms = createCmsClient({ fetch: (input, init) => fetch(input, init) })
 
+const token = params.get('token') ?? undefined
+
 const failure = () =>
   h(
     'p',
     { role: 'alert' },
-    'This page preview could not be loaded. Sign in to the admin and reload.',
+    'This page preview could not be loaded. Sign in to the admin and reload, or ask for a new link.',
   )
 
 const ItemApp = defineComponent(() => {
   const item = shallowRef<ItemPreview>()
   const failed = shallowRef(false)
-  cms.previewItem(params.get('preview') ?? '', params.get('locale') ?? undefined).then(
+  cms.previewItem(params.get('preview') ?? '', params.get('locale') ?? undefined, token).then(
     (preview) => (item.value = preview),
     () => (failed.value = true),
   )
@@ -77,7 +79,7 @@ const ItemApp = defineComponent(() => {
 const App = defineComponent(() => {
   const initial = shallowRef<PagePreview>()
   const failed = shallowRef(false)
-  cms.previewPage(params.get('preview') ?? '', params.get('locale') ?? undefined).then(
+  cms.previewPage(params.get('preview') ?? '', params.get('locale') ?? undefined, token).then(
     (preview) => (initial.value = preview),
     () => (failed.value = true),
   )

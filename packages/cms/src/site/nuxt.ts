@@ -21,7 +21,8 @@ export interface CmsRequestContext {
   readonly fetch: typeof fetch
   /** The union of the Cache-Tags of every cms answer read for this page. */
   readonly tags: Set<string>
-  /** The page was requested with `?preview`: the session is forwarded, the HTML not cached. */
+  /** The page was requested with `?preview`: the HTML is not cached, and the session is forwarded
+   *  unless a share link's `?token` came along. */
   readonly preview: boolean
   /**
    * Some cms answer read for this page was not publicly cacheable, or a read carried the
@@ -90,6 +91,8 @@ const notCached = 'private, no-store'
  *   its headers before its reads finish.
  * Only `?preview` requests forward the visitor's cookie, and only to the page's own origin
  * (credentials the page passes itself are dropped), so a draft is never read for a cached page.
+ * A share link's request (`?preview` with `?token`) forwards no cookie, and its answer is sent
+ * with `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow`.
  * A host installs them with `cmsNitroPlugin`, which also makes private the default.
  */
 export const cmsNitroHooks = <Env>(worker: CmsWorker<Env>) => ({
@@ -102,7 +105,13 @@ export const cmsNitroHooks = <Env>(worker: CmsWorker<Env>) => ({
       cloudflare.request?.url ?? `http://${event.headers.get('host')}`,
     )
     const preview = url.searchParams.has('preview')
-    const cookie = event.headers.get('cookie')
+    const shared = preview && url.searchParams.has('token')
+    const cookie = shared ? null : event.headers.get('cookie')
+    const visitor = shared ? event.headers.get('cf-connecting-ip') : null
+    if (shared) {
+      event.node?.res?.setHeader('referrer-policy', 'no-referrer')
+      event.node?.res?.setHeader('x-robots-tag', 'noindex, nofollow')
+    }
     const tags = new Set<string>()
     const fetch: typeof globalThis.fetch = async (input, init) => {
       // The public origin: sitemap answers build their URLs from the request's.
@@ -116,6 +125,7 @@ export const cmsNitroHooks = <Env>(worker: CmsWorker<Env>) => ({
         request.headers.set('cookie', cookie)
         context.uncacheable = true
       }
+      if (visitor) request.headers.set('cf-connecting-ip', visitor)
       // The env is the Worker's own (`cloudflare.env`); the host types it through `worker`.
       const response = await worker.fetch(
         request,

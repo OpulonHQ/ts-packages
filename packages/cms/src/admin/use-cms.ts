@@ -138,6 +138,31 @@ export const useContent = () => {
   }
 }
 
+export interface ShareTarget {
+  readonly kind: 'page' | 'item'
+  readonly id: string
+}
+
+export const useShareLink = (target: () => ShareTarget) => {
+  const cms = useApiClient(CmsGroup)
+  const request = () => ({ params: { id: target().id } })
+  const isPage = () => target().kind === 'page'
+  return {
+    get: () =>
+      cms((client) =>
+        isPage() ? client.getPageShareLink(request()) : client.getItemShareLink(request()),
+      ),
+    create: () =>
+      cms((client) =>
+        isPage() ? client.createPageShareLink(request()) : client.createItemShareLink(request()),
+      ),
+    revoke: () =>
+      cms((client) =>
+        isPage() ? client.revokePageShareLink(request()) : client.revokeItemShareLink(request()),
+      ),
+  }
+}
+
 const usable = (el: HTMLElement) =>
   !el.matches(':disabled, [tabindex="-1"], [aria-hidden="true"], [hidden] *') &&
   el.checkVisibility?.() !== false

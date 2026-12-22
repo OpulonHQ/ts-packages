@@ -5,6 +5,8 @@ import ConfirmDialog from '@opulonjs/ui/components/ConfirmDialog'
 import StatusBadge from '@opulonjs/ui/components/StatusBadge'
 import { computed, ref } from 'vue'
 import type { PageStatus } from '../api.ts'
+import ShareDraft from './ShareDraft.vue'
+import type { ShareTarget } from './use-cms.ts'
 
 const props = defineProps<{
   status: PageStatus
@@ -15,6 +17,7 @@ const props = defineProps<{
   deletable?: boolean
   liveUrl?: string
   draftUrl?: string
+  share?: ShareTarget
 }>()
 const emit = defineEmits<{ publish: []; unpublish: []; delete: [] }>()
 
@@ -75,6 +78,7 @@ const more = computed<DropdownMenuItem[]>(() => [
     color="neutral"
     variant="outline"
   />
+  <ShareDraft v-if="share && draftUrl && canEdit" :target="share" :draft-url="draftUrl" />
   <UButton
     v-if="canEdit && canPublish"
     :label="t('cms.page.publish')"

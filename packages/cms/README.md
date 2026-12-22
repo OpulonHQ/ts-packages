@@ -508,6 +508,39 @@ item and unset for a page. `path` is relative to the locale; `publicPath` from
 locales. A site that previews items separately from pages branches on `collection`. A URL that is not `http(s)` shows no link, and so does a missing
 option. Items of collections that are not routed have neither link.
 
+### Share a draft
+
+Next to View draft, **Share draft** makes a link for a person without an admin account. The link is
+`preview.url` with a `token` parameter added. It opens the saved draft of that one page or item,
+later saves included, for 7 days or until someone revokes it. Whoever may edit the document may
+create and revoke its link. A document has one link: a new one replaces it. The admin shows a link
+once, when it is made, because the database holds only a hash of its token.
+
+The preview route has to pass the token on. `previewPage` and `previewItem` take it after the
+locale:
+
+```ts
+const query = new URL(url).searchParams
+const token = query.get('token') ?? undefined
+const page = await cms.previewPage(id, locale, token)
+```
+
+The API answers a token with the saved draft of its own document and nothing else. An unknown,
+expired or revoked token answers 401, like a request without a session, and 429 after 30 wrong
+ones in a minute from one address. Menus and settings on the shared page are the published ones,
+as the Read API serves them.
+
+With `cmsNitroPlugin` or `cmsNitroHooks`, a request with `?preview` and `?token` does not forward
+the visitor's cookie, is never cached publicly, and is answered with `Referrer-Policy: no-referrer`
+and `X-Robots-Tag: noindex, nofollow`. A site that uses `createCmsClient` alone sets these itself
+on its preview route, so the address does not reach other sites or search engines:
+
+```html
+<meta name="referrer" content="no-referrer" /> <meta name="robots" content="noindex" />
+```
+
+The token is part of the page's address, so the site's own access logs hold it until it expires.
+
 ## Hide a section
 
 Each section in the page editor has a **Hide on the site** switch, whatever its type. A hidden
