@@ -38,8 +38,8 @@ const pickerScreen = defineAdminModule({
   messages: { en: async () => ({ default: {} }), sk: async () => ({ default: {} }) },
 })
 
-const mountAdmin = (path: string) =>
-  admin.mount(path, { fetch: host.fetch, modules: [...adminModules, pickerScreen] })
+const mountAdmin = (path: string, fetch: typeof host.fetch = host.fetch) =>
+  admin.mount(path, { fetch, modules: [...adminModules, pickerScreen] })
 
 const button = (label: string) =>
   [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)
@@ -115,6 +115,63 @@ test('MediaPicker picks an active image and sets the v-model to its id', async (
 
   button('Odstrániť')!.click()
   await expect.poll(text).toContain('picked:none')
+})
+
+test.each([
+  { outcome: 'is picked', status: 201, settled: 'held.png' },
+  { outcome: 'fails', status: 500, settled: 'Akcia zlyhala' },
+])('leaving asks while a MediaPicker upload runs, not once it $outcome', async (c) => {
+  const upload = admin.gate()
+  let uploading = false
+  const text = mountAdmin('/admin/picker', async (input, init) => {
+    const request = new Request(input, init)
+    if (request.method !== 'POST' || !request.url.endsWith('/api/media/items'))
+      return host.fetch(request)
+    uploading = true
+    const response = c.status === 201 ? await host.fetch(request) : new Response('{}', c)
+    await upload.promise
+    return response
+  })
+  const closingTabAsks = () => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  const goTo = (path: string) => {
+    history.pushState(null, '', path)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }
+  const questions = () =>
+    [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].filter((d) =>
+      d.textContent?.includes('Zahodiť neuložené zmeny?'),
+    )
+  await expect.poll(text).toContain('picked:none')
+  button('Vybrať médium')!.click()
+  const fileInput = () =>
+    document.querySelector<HTMLInputElement>('[role="dialog"] input[type="file"]')
+  await expect.poll(fileInput).toBeTruthy()
+  expect(closingTabAsks()).toBe(false)
+
+  Object.defineProperty(fileInput(), 'files', {
+    value: [new File([files.png(12, 12).slice()], 'held.png', { type: 'image/png' })],
+    configurable: true,
+  })
+  fileInput()!.dispatchEvent(new Event('change'))
+  await expect.poll(() => uploading).toBe(true)
+  expect(closingTabAsks()).toBe(true)
+  goTo('/admin/media')
+  await expect.poll(questions).toHaveLength(1)
+  button('Pokračovať v úpravách')!.click()
+  await expect.poll(() => location.pathname).toBe('/admin/picker')
+  await expect.poll(questions).toHaveLength(0)
+
+  upload.resolve()
+  await expect.poll(text).toContain(c.settled)
+  await expect.poll(closingTabAsks).toBe(false)
+  goTo('/admin/media')
+  await expect.poll(() => button('Nahrať')).toBeDefined()
+  await expect.poll(text).not.toContain('picked:')
+  expect(questions()).toHaveLength(0)
 })
 
 test('unsaved alt text survives Replace file and Archive; closing the details asks first', async () => {

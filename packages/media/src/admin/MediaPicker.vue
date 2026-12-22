@@ -9,7 +9,7 @@
  * the caller's own control, which calls `open`. `pickedClose` fires when the dialog closes after a
  * pick, before the focus returns to that control: prevent the event to put the focus elsewhere.
  */
-import { useI18n } from '@opulonjs/admin'
+import { useI18n, useLeaveGuard } from '@opulonjs/admin'
 import { UButton, UIcon, UModal } from '@opulonjs/ui'
 import DataTable from '@opulonjs/ui/components/DataTable'
 import { computed, ref, shallowRef, useId, watch } from 'vue'
@@ -87,6 +87,7 @@ watch(
     pick(uploaded)
   },
 )
+useLeaveGuard(() => uploading.value || held !== undefined)
 
 function pick(row: MediaItem) {
   item.value = row

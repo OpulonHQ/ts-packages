@@ -150,7 +150,7 @@ test.each([
   { upload: 'finished and held', inFlight: false },
   { upload: 'still in flight', inFlight: true },
 ])(
-  'an upload $upload while one item saves is dropped when the editor moves to another item',
+  'moving to another item asks about an upload $upload while one item saves, then drops it',
   async (c) => {
     const kept = await host.upload(files.png(20, 20), 'kept-cover.png')
     const first = await post({ title: { en: 'First cover owner' } })
@@ -170,6 +170,9 @@ test.each([
     } else await finishUploadWhileLocked(filename)
     history.pushState(null, '', `/admin/cms/items/${second.id}`)
     window.dispatchEvent(new PopStateEvent('popstate'))
+    await expect.poll(() => button('Zahodiť zmeny')).toBeTruthy()
+    expect(cover()?.textContent).not.toContain('kept-cover.png')
+    button('Zahodiť zmeny')!.click()
     await expect.poll(() => cover()?.textContent).toContain('kept-cover.png')
     expect(locked()).toBe(false)
     release()
