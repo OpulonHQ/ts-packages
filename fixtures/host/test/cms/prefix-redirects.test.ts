@@ -193,15 +193,54 @@ test('redirects that would loop through a prefix are refused, whichever is writt
     }
 })
 
-test('deleting an exact redirect or unpublishing a page cannot open a loop', async () => {
-  const published = (await host.create(page({ en: '/a/live' }))).body
-  await host.publish(published.id)
-  await create('/a/x', '/end')
-  await create('/a/*', '/b')
-  expect(await create('/b', '/a/live')).toMatchObject(looping)
-  await create('/c/*', '/a/x')
-  expect(await targetOf('/c/1')).toBe('/a/x')
-  expect(await create('/b', '/c/1')).toMatchObject(looping)
+const crossingTrees = [
+  ['/catalog/*', '/archive/*'],
+  ['/catalog/eu/*', '/eu-store/*'],
+  ['/archive/eu/basic', '/catalog/eu/premium'],
+] as const
+
+test('rules that only cross where a longer prefix or an exact redirect wins are not a loop', async () => {
+  for (const [from, to] of crossingTrees) expect((await create(from, to)).status, from).toBe(200)
+  expect((await create('/eu-store/premium', '/catalog/eu/basic')).status).toBe(200)
+  expect(await targetOf('/eu-store/premium')).toBe('/catalog/eu/basic')
+  expect(await targetOf('/catalog/eu/basic')).toBe('/eu-store/basic')
+  expect(await targetOf('/eu-store/basic')).toBe('not_found')
+})
+
+test('a page is published under a prefix unless the rules really loop', async () => {
+  for (const [from, to] of crossingTrees) await create(from, to)
+  await create('/blog/*', '/latest')
+  for (const [before, after] of [
+    ['/eu-store/premium', '/catalog/eu/basic'],
+    ['/latest', '/blog/latest'],
+  ] as const) {
+    const { id } = (await host.create(page({ en: before }))).body
+    await host.publish(id)
+    await host.save(id, page({ en: after }))
+    expect((await host.publish(id)).status, after).toBe(200)
+    expect(await targetOf(before)).toBe(after)
+    expect(await resolve(after)).toMatchObject({ kind: 'page', id })
+  }
+})
+
+test('a loop through the default locale prefix, which resolve drops, is refused', async () => {
+  const set = [
+    ['/legacy/*', '/*'],
+    ['/blog/*', '/legacy/en/blog/*'],
+  ] as const
+  for (const [first, last] of [set, set.toReversed()]) {
+    await host.query('delete from cms.redirect')
+    expect((await create(...first!)).status, `${first}`).toBe(200)
+    expect(await create(...last!), `${last}`).toMatchObject(looping)
+  }
+})
+
+test('a target under its own prefix is refused even where another rule or a page answers there', async () => {
+  const { id } = (await host.create(page({ en: '/journal/all' }))).body
+  await host.publish(id)
+  await create('/journal/exact', '/elsewhere')
+  for (const to of ['/journal/all', '/journal/exact'])
+    expect(await create('/journal/*', to), to).toMatchObject(looping)
 })
 
 test('a rename adds an exact redirect and leaves prefix redirects as written', async () => {
