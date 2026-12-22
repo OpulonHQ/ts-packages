@@ -206,15 +206,19 @@ const devServer = async (plugins) => {
   return vite
 }
 const require = createRequire(resolve('package.json'))
+const showsInDev = async (vite, name, ...args) => {
+  const screen = spawn(process.execPath, [${JSON.stringify(join(import.meta.dirname, 'dev-screen.ts'))}, 'http://127.0.0.1:' + vite.httpServer.address().port + vite.config.base, vite.config.base + '@fs' + require.resolve('@opulonjs/admin'), ...args], { stdio: 'inherit' })
+  if ((await new Promise((done) => screen.on('exit', done))) !== 0) throw new Error('admin dev does not render ' + name)
+  console.log('ok admin dev renders', name)
+}
 const loadsInDev = async (vite, label) => {
   const { raw, bundled, twice } = await packagesLoadedTwice(vite, '/main.ts')
   const prebundled = [...bundled].filter((name) => name.startsWith('@opulonjs/'))
   if (prebundled.length > 0) throw new Error(label + ' admin dev prebundles published packages: ' + prebundled.join(', '))
   if (twice.length > 0) throw new Error(label + ' admin dev loads packages both prebundled and raw, as two instances: ' + twice.join(', '))
   console.log('ok', label, 'admin dev loads', raw.size, 'packages raw and', bundled.size, 'prebundled, none in both')
-  const screen = spawn(process.execPath, [${JSON.stringify(join(import.meta.dirname, 'dev-screen.ts'))}, 'http://127.0.0.1:' + vite.httpServer.address().port + vite.config.base, vite.config.base + '@fs' + require.resolve('@opulonjs/admin')], { stdio: 'inherit' })
-  if ((await new Promise((done) => screen.on('exit', done))) !== 0) throw new Error('the cms Collections screen failed to load its items in ' + label + ' dev')
-  console.log('ok', label, 'admin dev renders the cms Collections screen with its decoded API response')
+  await showsInDev(vite, 'the cms Collections screen with its decoded API response, ' + label, 'cms/collections/posts', 'Decoded pack-check item')
+  await showsInDev(vite, 'the cms page editor, ' + label, 'cms/pages/p1', 'Decoded pack-check page')
 }
 let vite = await devServer(config.plugins)
 let adminModules
@@ -229,6 +233,7 @@ try {
   console.log('ok @opulonjs/cms/admin/screens')
   console.log('ok published admin dev imports use host kit overrides without prebundling')
   await loadsInDev(vite, 'overridden')
+  await showsInDev(vite, 'a host copy of the cms Collections screen', 'cms/collections/posts', 'Host copy of the Collections screen', vite.config.base + '@fs' + resolve('host/admin/overrides/CollectionsScreen.vue'))
 } finally { await vite.close() }
 vite = await devServer(opulonAdmin({ brand }))
 try {
@@ -349,6 +354,18 @@ for (const name of names) {
   for (const dir of ['server', 'modules', 'admin', 'cms']) {
     cpSync(join(root, 'fixtures/host', dir), join(scratch, 'host', dir), { recursive: true })
   }
+  cpSync(
+    join(root, 'fixtures/host/test/cms/overrides/CollectionsScreen.vue'),
+    join(scratch, 'host/admin/overrides/CollectionsScreen.vue'),
+  )
+  const main = join(scratch, 'host/admin/main.ts')
+  const mainSource = readFileSync(main, 'utf8')
+  const withCopy = mainSource.replace(
+    'overrides: {',
+    "overrides: { 'cms.collections': () => import('./overrides/CollectionsScreen.vue'),",
+  )
+  if (withCopy === mainSource) throw new Error('fixture main.ts has no overrides to extend')
+  writeFileSync(main, withCopy)
   await checkBrowserApi(scratch, tarballs)
   await checkPublicSite(scratch)
   run('node', ['--input-type=module', '-e', adminCheck], scratch)
