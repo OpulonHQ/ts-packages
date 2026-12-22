@@ -21,7 +21,9 @@ import singletons from './migrations/0003_singletons.ts'
 import itemListOrder from './migrations/0004_item_list_order.ts'
 import documentVersion from './migrations/0005_document_version.ts'
 import unroutedItemsAvailable from './migrations/0006_unrouted_items_available.ts'
+import previewLink from './migrations/0007_preview_link.ts'
 import { Pages } from './pages.ts'
+import { preview, previewTokenLayer } from './preview.ts'
 import { makeReader, type Tagged } from './read.ts'
 import { Redirects } from './redirects.ts'
 import { Menus, Settings } from './site.ts'
@@ -31,12 +33,6 @@ export interface CmsOptions {
   /** The host's definitions file (`defineCms`), shared with `cmsAdmin({ definitions })`. */
   readonly definitions: CmsDefinitions
 }
-
-const noStore = HttpEffect.appendPreResponseHandler((_request, response) =>
-  Effect.succeed(HttpServerResponse.setHeader(response, 'cache-control', 'private, no-store')),
-)
-/** Previews read drafts: answered `private, no-store`. */
-const preview = <A, E, R>(effect: Effect.Effect<A, E, R>) => noStore.pipe(Effect.andThen(effect))
 
 /** Read API answers are edge-cached under their Cache-Tags (successful ones only). */
 const cached = <A, E, R>(effect: Effect.Effect<Tagged<A>, E, R>) =>
@@ -100,12 +96,17 @@ export const cms = (options: CmsOptions) =>
         ),
         handlers(api),
       ),
-    layer: Layer.mergeAll(
-      Pages.layer(options.definitions),
-      Items.layer(options.definitions),
-      Settings.layer(options.definitions),
-      Menus.layer(options.definitions),
-    ).pipe(Layer.provideMerge(Redirects.layer)),
+    layer: previewTokenLayer.pipe(
+      Layer.provideMerge(
+        Layer.mergeAll(
+          Pages.layer(options.definitions),
+          Items.layer(options.definitions),
+          Settings.layer(options.definitions),
+          Menus.layer(options.definitions),
+        ),
+      ),
+      Layer.provideMerge(Redirects.layer),
+    ),
     contributes: [
       ...cmsPermissions.map(cachePurgeStatusAccess),
       documentsSource('cms.pages', 'page'),
@@ -126,6 +127,7 @@ export const cms = (options: CmsOptions) =>
           (key) => !options.definitions.collections[key]!.routed,
         ),
       ),
+      '0007_preview_link': previewLink,
     },
     permissions: cmsPermissions,
     auditActions: cmsAuditActions,
@@ -194,6 +196,12 @@ const handlers = (api: HttpApi.HttpApi<'opulon', typeof CmsGroup | typeof CmsRea
         .handle('previewItem', ({ params, query }) =>
           preview(items.preview(params.id, query.locale)),
         )
+        .handle('getPageShareLink', ({ params }) => pages.shareLink(params.id))
+        .handle('createPageShareLink', ({ params }) => pages.createShareLink(params.id))
+        .handle('revokePageShareLink', ({ params }) => pages.revokeShareLink(params.id))
+        .handle('getItemShareLink', ({ params }) => items.shareLink(params.id))
+        .handle('createItemShareLink', ({ params }) => items.createShareLink(params.id))
+        .handle('revokeItemShareLink', ({ params }) => items.revokeShareLink(params.id))
         .handle('getSettings', () => settings.get())
         .handle('saveSettingsDraft', ({ query, payload }) =>
           settings.saveDraft(query.version, payload),

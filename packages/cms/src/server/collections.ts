@@ -18,6 +18,8 @@ import {
   type ItemPage,
   type ItemQuery,
   labelText,
+  type ShareLink,
+  type ShareLinkInfo,
   titleFieldOf,
 } from '../api.ts'
 import {
@@ -74,6 +76,16 @@ export class Items extends Context.Service<
     ) => Effect.Effect<Item, Failure | CmsInvalid | CmsConflict>
     readonly unpublish: (id: string) => Effect.Effect<Item, Failure>
     readonly preview: (id: string, locale?: string) => Effect.Effect<ItemPreview, Failure>
+    /** `preview` for the holder of the item's share link, whoever asks. */
+    readonly previewShared: (
+      id: string,
+      token: string,
+      locale?: string,
+    ) => Effect.Effect<ItemPreview, CmsNotFound>
+    readonly shareLink: (id: string) => Effect.Effect<ShareLinkInfo | null, Failure>
+    /** A new share link of the item's draft; the one before it stops working. */
+    readonly createShareLink: (id: string) => Effect.Effect<ShareLink, Failure>
+    readonly revokeShareLink: (id: string) => Effect.Effect<void, Failure>
   }
 >()('@opulonjs/cms/Items') {
   static readonly layer = (definitions: CmsDefinitions) =>
@@ -155,6 +167,8 @@ export class Items extends Context.Service<
             published: 'cms.item.published',
             unpublished: 'cms.item.unpublished',
             deleted: 'cms.item.deleted',
+            shareLinkCreated: 'cms.item.shareLinkCreated',
+            shareLinkRevoked: 'cms.item.shareLinkRevoked',
           },
           subject: (row) => ({ type: 'item', id: row.id, label: toSummary(row).title }),
           tags: (row) => itemTags(row.id, row.key ?? ''),
@@ -185,6 +199,29 @@ export class Items extends Context.Service<
           routes: (document) => document.locales,
         })
 
+        const render = (row: DocumentRow<ItemDocument>, requested: string | undefined) =>
+          Effect.gen(function* () {
+            const locale = requested && locales.includes(requested) ? requested : defaultLocale
+            const own = row.draft.locales[locale] ?? emptyLocale()
+            const group = collectionOf(row.key) ?? { fields: {} }
+            const data = publicData(group, row.draft.data, locale, defaultLocale)
+            const ids: Array<string> = []
+            mapFields(group, data, (field, value) => ids.push(...imageIds(field, value)))
+            const images = yield* media
+              .resolve(ids, locale)
+              .pipe(Effect.provideService(ContentLocales, locales))
+            return {
+              id: row.id,
+              collection: row.key ?? '',
+              locale,
+              path: own.path,
+              seo: own.seo,
+              data: mapFields(group, data, (field, value) =>
+                resolveImages(field, value, (image) => images.get(image)),
+              ),
+            }
+          })
+
         return {
           listRevisions: (id, page) => documents.listRevisions(id, page),
           getRevision: (id, revisionId) => documents.getRevision(id, revisionId),
@@ -209,28 +246,12 @@ export class Items extends Context.Service<
           publish: (id, version) => documents.publish(id, version).pipe(Effect.map(toItem)),
           unpublish: (id) => documents.unpublish(id).pipe(Effect.map(toItem)),
           preview: (id, requested) =>
-            Effect.gen(function* () {
-              const row = yield* documents.get(id)
-              const locale = requested && locales.includes(requested) ? requested : defaultLocale
-              const own = row.draft.locales[locale] ?? emptyLocale()
-              const group = collectionOf(row.key) ?? { fields: {} }
-              const data = publicData(group, row.draft.data, locale, defaultLocale)
-              const ids: Array<string> = []
-              mapFields(group, data, (field, value) => ids.push(...imageIds(field, value)))
-              const images = yield* media
-                .resolve(ids, locale)
-                .pipe(Effect.provideService(ContentLocales, locales))
-              return {
-                id: row.id,
-                collection: row.key ?? '',
-                locale,
-                path: own.path,
-                seo: own.seo,
-                data: mapFields(group, data, (field, value) =>
-                  resolveImages(field, value, (image) => images.get(image)),
-                ),
-              }
-            }),
+            documents.get(id).pipe(Effect.flatMap((row) => render(row, requested))),
+          previewShared: (id, token, requested) =>
+            documents.getShared(id, token).pipe(Effect.flatMap((row) => render(row, requested))),
+          shareLink: (id) => documents.shareLink(id),
+          createShareLink: (id) => documents.createShareLink(id),
+          revokeShareLink: (id) => documents.revokeShareLink(id),
         }
       }),
     )

@@ -15,6 +15,8 @@ import {
   PageDocument,
   type PagePreview,
   type PageSummary,
+  type ShareLink,
+  type ShareLinkInfo,
 } from '../api.ts'
 import { availableLocales, emptyLocale, listLocale } from '../localize.ts'
 import { publicPath } from '../public.ts'
@@ -70,6 +72,16 @@ export class Pages extends Context.Service<
       draft: PageDocument,
       locale?: string,
     ) => Effect.Effect<PagePreview, PagesError>
+    /** `preview` for the holder of the page's share link, whoever asks. */
+    readonly previewShared: (
+      id: string,
+      token: string,
+      locale?: string,
+    ) => Effect.Effect<PagePreview, CmsNotFound>
+    readonly shareLink: (id: string) => Effect.Effect<ShareLinkInfo | null, PagesError>
+    /** A new share link of the page's draft; the one before it stops working. */
+    readonly createShareLink: (id: string) => Effect.Effect<ShareLink, PagesError>
+    readonly revokeShareLink: (id: string) => Effect.Effect<void, PagesError>
   }
 >()('@opulonjs/cms/Pages') {
   static readonly layer = (definitions: CmsDefinitions) =>
@@ -141,6 +153,8 @@ export class Pages extends Context.Service<
             published: 'cms.page.published',
             unpublished: 'cms.page.unpublished',
             deleted: 'cms.page.deleted',
+            shareLinkCreated: 'cms.page.shareLinkCreated',
+            shareLinkRevoked: 'cms.page.shareLinkRevoked',
           },
           subject: (row) => ({ type: 'page', id: row.id, label: toSummary(row).title }),
           tags: (row) => pageTags(row.id),
@@ -204,6 +218,13 @@ export class Pages extends Context.Service<
             documents.get(id).pipe(Effect.flatMap((row) => render(id, row.draft, requested))),
           previewDraft: (id, draft, requested) =>
             documents.get(id).pipe(Effect.flatMap(() => render(id, draft, requested))),
+          previewShared: (id, token, requested) =>
+            documents
+              .getShared(id, token)
+              .pipe(Effect.flatMap((row) => render(id, row.draft, requested))),
+          shareLink: (id) => documents.shareLink(id),
+          createShareLink: (id) => documents.createShareLink(id),
+          revokeShareLink: (id) => documents.revokeShareLink(id),
         }
       }),
     )
