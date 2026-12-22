@@ -9,21 +9,23 @@ const { setTimeout, Date } = globalThis
 type Call = { readonly chainedOn?: Promise<unknown>; parks: number }
 type Calls = {
   readonly busy: Map<Promise<unknown>, Call>
+  started: number
   readonly rejected: Array<{ readonly call: Watched<unknown>; readonly error: unknown }>
 }
 
 const running = new AsyncLocalStorage<Call>()
 
 const follow = (calls: Calls, promise: Promise<unknown>, call: Call = { parks: 0 }) => {
+  calls.started++
   calls.busy.set(promise, call)
   const done = () => void calls.busy.delete(promise)
   Promise.prototype.then.call(promise, done, done)
 }
 
-const staysIdle = async (idle: () => boolean, deadline: number) => {
-  for (let ticks = 0; ticks < 2;) {
+const staysIdle = async (calls: Calls, idle: () => boolean, deadline: number) => {
+  for (let ticks = 0, seen = calls.started; ticks < 2; seen = calls.started) {
     await new Promise((resolve) => setTimeout(resolve, 0))
-    if (idle()) ticks++
+    if (idle() && calls.started === seen) ticks++
     else if (Date.now() > deadline) return false
     else ticks = 0
   }
@@ -83,6 +85,7 @@ export const useAdminLifetime = () => {
     gates: [],
     gatesOpen: false,
     busy: new Map(),
+    started: 0,
     rejected: [],
   })
   let current = fresh('before the first test')
@@ -117,7 +120,7 @@ export const useAdminLifetime = () => {
         }
         lifetime.gatesOpen = true
         for (const release of lifetime.gates) release()
-        settled = await staysIdle(() => lifetime.busy.size === 0, deadline)
+        settled = await staysIdle(lifetime, () => lifetime.busy.size === 0, deadline)
       } while (settled && unmounted < lifetime.unmounts.length && Date.now() <= deadline)
       document.body.replaceChildren()
       if (!settled)
@@ -167,10 +170,11 @@ export const useAdminLifetime = () => {
       }),
     /** Waits until every call the test started has settled or is parked at a gate. */
     settled: async () => {
-      const { busy, name } = current
+      const calls = current
+      const { busy, name } = calls
       const waits = ({ chainedOn, parks }: Call) =>
         parks > 0 || (chainedOn !== undefined && busy.has(chainedOn))
-      if (!(await staysIdle(() => [...busy.values()].every(waits), Date.now() + 5000)))
+      if (!(await staysIdle(calls, () => [...busy.values()].every(waits), Date.now() + 5000)))
         throw new Error(`admin or host calls from ${name} still pending after 5s`)
     },
     gate: () => {
