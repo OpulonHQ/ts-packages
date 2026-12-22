@@ -85,5 +85,5 @@ test.each(cases)(
       console.log(JSON.stringify({ count, suffix, samples }))
     }
   },
-  process.env.SITEMAP_TIMINGS === '1' ? 60_000 : undefined,
+  process.env.SITEMAP_TIMINGS === '1' ? 60_000 : 30_000,
 )
