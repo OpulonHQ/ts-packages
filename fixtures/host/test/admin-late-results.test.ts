@@ -545,6 +545,33 @@ test('a language save from an unmounted admin that answers after the next admin 
   expect(counting.saves()).toBe(1)
 })
 
+test('a language save from an unmounted admin that answers during the next admin first read keeps its access check and shows the saved language', async () => {
+  const user = await seedUser(db.url, { name: 'Late During Load', locale: 'sk', permissions: [] })
+  const jar = { cookie: await host.signIn(user.email, user.password) }
+  const late = held(isLocaleSave)
+  const old = mount('/admin/', late.wrap(host.browserFetch(jar)))
+  await expect.poll(old.text).toContain('Prehľad')
+  await pickLanguage('Používateľské menu', 'Jazyk', 'English')
+  await expect.poll(late.reached).toBe(true)
+  old.unmount()
+
+  const isRead = (request: Request) => new URL(request.url).pathname === '/api/me'
+  const firstRead = held(isRead, 'answer')
+  const secondRead = held((request) => firstRead.reached() && isRead(request))
+  const next = mount('/admin/users', secondRead.wrap(firstRead.wrap(host.browserFetch(jar))))
+  await expect.poll(firstRead.reached).toBe(true)
+  late.release()
+  await expect.poll(late.done).toBe(true)
+  await lifetime.settled()
+  firstRead.release()
+  await expect.poll(secondRead.reached).toBe(true)
+  await lifetime.settled()
+  secondRead.release()
+  await expect.poll(() => location.pathname).toBe('/admin/')
+  await expect.poll(() => document.documentElement.lang).toBe('en')
+  await expect.poll(next.text).toContain('Dashboard')
+})
+
 test('a queued language pick is dropped when the shell shows another user before it is sent', async () => {
   const first = await seedUser(db.url, { name: 'Account A', locale: 'sk' })
   const other = await seedUser(db.url, { name: 'Account B', locale: 'sk', superAdmin: true })

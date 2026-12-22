@@ -115,6 +115,8 @@ const toI18n = (catalog: Messages, namespace?: string): Messages => {
   return { ...labels, ...(namespace ? { [namespace]: rest } : rest) }
 }
 
+const liveAdmins = new Set<() => void>()
+
 /**
  * The admin SPA, served at `/admin`: Nuxt UI dashboard layout, nav groups and dashboard
  * widgets filtered by the user's permissions, sign-in routing through the one auth provider,
@@ -467,7 +469,9 @@ export const createAdmin = (options: AdminOptions): App => {
         throw new Error(
           'another user is shown or a sign-out was seen, so this language was not saved',
         )
-      return save(userId)
+      return save(userId).finally(() => {
+        if (unmounted) for (const readAgain of liveAdmins) readAgain()
+      })
     })
     const picked = () => void waitingPicks.splice(waitingPicks.indexOf(pick), 1)
     lastLocaleSave = write.then(picked, picked)
@@ -648,8 +652,11 @@ export const createAdmin = (options: AdminOptions): App => {
     })
     .provide(adminStateKey, state)
     .provide(failedScreenKey, failedScreen)
+  const readAgain = () => void ready.then(read).catch((error: unknown) => console.warn(error))
+  liveAdmins.add(readAgain)
   app.onUnmount(() => {
     unmounted = true
+    liveAdmins.delete(readAgain)
     cancelPasswordWaits()
     router.options.history.destroy()
   })
