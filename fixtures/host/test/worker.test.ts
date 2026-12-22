@@ -1,10 +1,12 @@
-import { beforeAll, expect, inject, test } from 'vitest'
+import { beforeAll, expect, test } from 'vitest'
 import { adminQuery } from '../../../test/postgres/admin.ts'
+import { useCountedConnections } from '../../../test/postgres/connections.ts'
 import { useTestDatabase } from '../../../test/postgres/index.ts'
 import worker, { type Env } from '../worker.ts'
 import { makeHost, seedUser } from './support/users.ts'
 
 const db = useTestDatabase()
+const database = useCountedConnections(() => db.url)
 const host = makeHost(() => db.url)
 let cookie = ''
 beforeAll(async () => {
@@ -56,23 +58,16 @@ test('serves the demo module under /api/<module id> behind its policy', async ()
   })
 })
 
-const transactions = async () => {
-  const database = decodeURIComponent(new URL(db.url).pathname.slice(1))
-  const stat = (column: string, table: string) =>
-    adminQuery<{ n: string }>(
-      inject('pgAdminUrl'),
-      `select ${column} as n from ${table} where datname = '${database}'`,
-    ).then(([row]) => Number(row?.n))
-  await expect.poll(() => stat('count(*)', 'pg_stat_activity')).toBe(0)
-  return stat('xact_commit', 'pg_stat_database')
-}
-
 test('a signed-in read asks the database only for its session and its permissions', async () => {
-  const before = await transactions()
-  await request('/api/me', { cookie })
+  const counted = makeHost(() => database.url)
+  const { opened, transactions } = database
+  await counted.request('GET', '/me', { cookie })
+  const otherBackend = () => adminQuery(db.url, 'select 1')
+  await otherBackend()
   const sessionAndPermissions = 2
   const connections = 2
-  expect((await transactions()) - before).toBe(sessionAndPermissions + connections)
+  expect(database.transactions - transactions).toBe(sessionAndPermissions)
+  expect(database.opened - opened).toBe(connections)
 })
 
 test('a forged session cookie is refused without the database', async () => {

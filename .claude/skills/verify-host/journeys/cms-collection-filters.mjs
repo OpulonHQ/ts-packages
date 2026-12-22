@@ -64,6 +64,9 @@ export default async (ctx) => {
 
   await page.getByRole('link', { name: 'Categories' }).first().click()
   await page.getByRole('row').filter({ hasText: `Law ${run}` }).waitFor()
-  check((await page.locator('section [aria-haspopup="listbox"]').count()) === 0, 'categories list shows no filter')
-  await shot('categories-no-filters')
+  const filters = await page
+    .locator('section [aria-haspopup="listbox"]')
+    .evaluateAll((boxes) => boxes.map((box) => box.getAttribute('aria-label')))
+  check(filters.join() === 'Language', `categories list shows only the Language filter: ${filters.join(', ')}`)
+  await shot('categories-language-filter-only')
 }
