@@ -8,7 +8,7 @@ const maxTerms = 10
 export const searchRule = `1 to ${maxTerms} words in at most ${maxLength} characters`
 
 export const parseSearch = (search: string): ReadonlyArray<string> | undefined => {
-  const terms = [...new Set(search.split(/\s+/).filter((term) => term !== ''))]
+  const terms = [...new Set(search.split(/[\s\0]+/).filter((term) => term !== ''))]
   return search.length > maxLength || terms.length === 0 || terms.length > maxTerms
     ? undefined
     : terms

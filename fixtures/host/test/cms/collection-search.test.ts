@@ -183,7 +183,7 @@ test('sort, ref, ids and paging apply to the found items, and total counts them 
 
 test('a blank search, one over 200 characters and one over 10 words are refused', async () => {
   const words = Array.from({ length: 11 }, (_, i) => `w${i}`)
-  for (const text of ['', ' \t', 'x'.repeat(201), words.join(' ')]) {
+  for (const text of ['', ' \t', '\0', 'x'.repeat(201), words.join(' ')]) {
     const { status, body } = await read(`search=${encodeURIComponent(text)}`)
     expect(status, text).toBe(400)
     expect(body, text).toMatchObject({ _tag: 'CmsInvalid' })
