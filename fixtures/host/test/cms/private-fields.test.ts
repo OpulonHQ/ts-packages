@@ -81,6 +81,14 @@ const keys = {
       ],
     }),
     synced: fields.boolean({ label: 'Synced', private: true }),
+    manual: fields.richText({ label: 'Manual' }),
+    steps: fields.list({
+      label: 'Steps',
+      item: {
+        text: fields.richText({ label: 'Text' }),
+        draft: fields.richText({ label: 'Draft', private: true }),
+      },
+    }),
   },
 } as const
 
@@ -195,6 +203,7 @@ const publicAnswers = {
     ['/collections/events?locale=it', shows],
     ['/collections/events?locale=it&locales=all', shows],
     ['/collections/events?sort=hiddenCode:asc', 'CmsInvalid'],
+    ['/collections/events?search=visible', shows],
   ],
   sitemapIndex: [['/sitemap.xml', 'cms.items.events.xml']],
   sitemap: [
@@ -319,4 +328,28 @@ test('a private field is the default order and a filter of the admin list only',
 
   const sorted = await host.call('GET', '/collections/keys?sort=importKey:asc', { as: null })
   expect(sorted.status).toBe(400)
+})
+
+test('a public search never matches a private value, in the title, the text or a list', async () => {
+  const found = async (collection: string, text: string) => {
+    const path = `/collections/${collection}?search=${encodeURIComponent(text)}`
+    const { status, body } = await host.call<PublicItems>('GET', path, { as: null })
+    expect(status).toBe(200)
+    return body.rows.map((row) => row.id)
+  }
+  expect(await found('events', 'visible text')).toEqual([event.id])
+  for (const text of ['secret', 'secret-body', 'secret-part', 'secret-note', inlineImage])
+    expect(await found('events', text), text).toEqual([])
+
+  const key = await publishItem('keys', {
+    name: { en: 'Town hall' },
+    importKey: 'private-title',
+    manual: { en: '<p>Open manual</p>' },
+    steps: [
+      { id: target, data: { text: { en: '<p>Open step</p>' }, draft: { en: '<p>Shut</p>' } } },
+    ],
+  })
+  expect(await found('keys', 'open manual step')).toEqual([key.id])
+  for (const text of ['private-title', 'town', 'shut'])
+    expect(await found('keys', text), text).toEqual([])
 })

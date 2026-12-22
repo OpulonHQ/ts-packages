@@ -20,6 +20,7 @@ import {
   type PublicSite,
   type ResolveResult,
   SettingsDocument,
+  titleFieldOf,
 } from '../api.ts'
 import { cacheTags } from './cache.ts'
 import { uuid } from '../document-rules.ts'
@@ -30,6 +31,7 @@ import { imageIds, resolveImages } from './rich-text-images.ts'
 import { allLinks, resolveLinks, resolveMenuItems } from './site.ts'
 import { fieldSortRule, parseFieldSort } from '../document-rules.ts'
 import { documentOrder } from './document-order.ts'
+import { itemSearch, parseSearch, searchRule } from './item-search.ts'
 
 /** A Read API answer and its Cache-Tags. */
 export interface Tagged<A> {
@@ -299,6 +301,7 @@ export const makeReader = (definitions: CmsDefinitions) =>
         readonly sort?: string
         readonly ref?: string
         readonly ids?: string
+        readonly search?: string
       },
     ) =>
       Effect.gen(function* () {
@@ -318,14 +321,11 @@ export const makeReader = (definitions: CmsDefinitions) =>
         const across = query.locales === 'all'
         const paths = sql`select o.locale, o.path from cms.path o
           where o.document_id = d.id and o.locale in ${sql.in(locales)}`
+        const availableIn = (l: string) =>
+          sql`coalesce((d.published -> 'locales' -> ${l} ->> 'available')::boolean, true)`
         filters.push(
           !definition.routed
-            ? sql.or(
-                (across ? locales : [locale]).map(
-                  (l) =>
-                    sql`coalesce((d.published -> 'locales' -> ${l} ->> 'available')::boolean, true)`,
-                ),
-              )
+            ? sql.or((across ? locales : [locale]).map(availableIn))
             : across
               ? sql`exists (${paths})`
               : sql`p.path is not null`,
@@ -350,8 +350,31 @@ export const makeReader = (definitions: CmsDefinitions) =>
             return yield* new CmsInvalid({ message: '"ids" must list at most 100 item ids.' })
           filters.push(sql`d.id in ${sql.in(ids)}`)
         }
+        let search: ReturnType<typeof itemSearch> | undefined
+        if (query.search !== undefined) {
+          const terms = parseSearch(query.search)
+          if (!terms) return yield* new CmsInvalid({ message: `"search" must hold ${searchRule}.` })
+          const offers = (l: string) =>
+            definition.routed
+              ? sql`exists (select from cms.path o where o.document_id = d.id and o.locale = ${l})`
+              : availableIn(l)
+          search = itemSearch(sql, {
+            terms,
+            visible,
+            title: titleFieldOf(definition),
+            shown: across
+              ? sql`case ${sql.join(
+                  ' ',
+                  false,
+                )([locale, ...locales].map((l) => sql`when ${offers(l)} then ${l}::text`))} end`
+              : sql`${locale}::text`,
+            fallback: defaultLocale,
+          })
+          filters.push(...search.filters)
+        }
         const from = sql`cms.document d
           left join cms.path p on p.document_id = d.id and p.locale = ${locale}
+          ${search ? search.from : sql``}
           where ${sql.and(filters)}`
         const sort = parseSort(visible, query.sort ?? 'newest')
         if (!sort)
@@ -376,7 +399,7 @@ export const makeReader = (definitions: CmsDefinitions) =>
               select d.id, d.published, d.published_at, p.path
                 ${across ? sql`, (select jsonb_agg(o) from (${paths}) o) as paths` : sql``}
               from ${from}
-              order by ${order}
+              order by ${search ? sql`${search.titleHits} desc, ` : sql``}${order}
               limit ${perPage} offset ${(page - 1) * perPage}`,
           ],
           { concurrency: 'unbounded' },

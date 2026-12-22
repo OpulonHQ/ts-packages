@@ -1001,6 +1001,12 @@ export const PublicItemsQuery = {
   ref: Schema.optionalKey(Schema.String),
   /** Only these item ids, comma-separated (at most 100). */
   ids: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(3800))),
+  /**
+   * Only items whose title or rich text holds every word, in any case and also inside a word:
+   * 1 to 10 words in at most 200 characters. Items with more of the words in the title come
+   * first, then `sort` applies.
+   */
+  search: Schema.optionalKey(Schema.String),
 }
 
 const xml = Schema.String.pipe(HttpApiSchema.asText({ contentType: 'application/xml' }))
