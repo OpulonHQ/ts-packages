@@ -1,4 +1,5 @@
 import type { Redirect } from '@opulonjs/cms/api'
+import { useToast } from '@opulonjs/ui'
 import { beforeEach, expect, test } from 'vitest'
 import { useAdminLifetime } from '../admin-lifetime.ts'
 import { useCmsHost } from './helpers.ts'
@@ -240,3 +241,116 @@ test('Cmd/Ctrl+S saves the open redirect, but not behind its delete confirmation
   expect(writes).toEqual(['PUT', 'DELETE'])
   expect(await stored()).toEqual([])
 })
+
+const importCsv = (csv: string) => {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+  const file = new File([csv], 'redirects.csv', { type: 'text/csv' })
+  Object.defineProperty(input, 'files', { value: [file], configurable: true })
+  input.dispatchEvent(new Event('change'))
+}
+const editFirst = async () => {
+  row('/first')!.click()
+  await expect.poll(() => field('to')?.value).toBe('/one')
+}
+const saveFirst = async (to = '/uno') => {
+  await editFirst()
+  type('to', to)
+  button('Uložiť')!.click()
+}
+const deleteFirst = async () => {
+  await editFirst()
+  button('Vymazať')!.click()
+  await expect.poll(() => buttons('Vymazať').length).toBe(2)
+  buttons('Vymazať').at(-1)!.click()
+}
+const openSecond = { open: () => row('/second')!.click(), from: '/second' }
+const openNew = { open: () => button('Nové presmerovanie')!.click(), from: '' }
+
+test.for([
+  {
+    name: 'a save, another row',
+    act: () => saveFirst(),
+    next: openSecond,
+    asks: true,
+    reports: 'Presmerovanie uložené.',
+    listed: () => row('/first')?.textContent?.includes('/uno'),
+  },
+  {
+    name: 'a save, New redirect',
+    act: () => saveFirst(),
+    next: openNew,
+    asks: true,
+    reports: 'Presmerovanie uložené.',
+    listed: () => row('/first')?.textContent?.includes('/uno'),
+  },
+  {
+    name: 'a refused save, another row',
+    act: () => saveFirst('/booking?'),
+    next: openSecond,
+    asks: true,
+    reports: notAPath('/booking?'),
+    listed: () => row('/first')?.textContent?.includes('/one'),
+  },
+  {
+    name: 'a delete, another row',
+    act: deleteFirst,
+    next: openSecond,
+    asks: false,
+    reports: 'Presmerovanie vymazané.',
+    listed: () => row('/first') === undefined,
+  },
+  {
+    name: 'an import, New redirect',
+    act: async () => importCsv('from,to\n/csv,/target\n'),
+    next: openNew,
+    asks: false,
+    reports: 'Import dokončený: vytvorené 1, preskočené 0, s chybou 0.',
+    listed: () => row('/csv') !== undefined,
+  },
+])(
+  'a late answer keeps the editor opened since, with its input: $name',
+  async ({ act, next, asks, reports, listed }) => {
+    for (const [from, to] of [
+      ['/first', '/one'],
+      ['/second', '/two'],
+    ])
+      await host.call('POST', '/redirects', { body: { locale: 'en', from, to, status: 301 } })
+    const held = admin.gate()
+    let answered = false
+    const text = admin.mount('/admin/cms/redirects', {
+      fetch: async (input, init) => {
+        const request = new Request(input, init)
+        const response = await host.fetch(request)
+        if (request.method !== 'GET' && !answered) {
+          answered = true
+          await held.promise
+        }
+        return response
+      },
+    })
+    text.app.runWithContext(() => useToast().clear())
+    await expect.poll(() => row('/second')).toBeDefined()
+
+    await act()
+    await expect.poll(() => answered).toBe(true)
+    next.open()
+    if (asks) {
+      await expect.poll(discardDialog).toBeTruthy()
+      inDialog('Zahodiť zmeny').click()
+    }
+    await expect.poll(() => field('from')?.value).toBe(next.from)
+    type('from', '/later')
+    type('to', '/three')
+
+    held.resolve()
+    await expect.poll(text).toContain(reports)
+    await expect.poll(listed).toBe(true)
+    expect(field('from')?.value).toBe('/later')
+    expect(field('to')?.value).toBe('/three')
+    expect(field('to')!.closest('[role="dialog"]')!.textContent).not.toContain(reports)
+
+    button('Uložiť')!.click()
+    await expect.poll(() => field('from')).toBeNull()
+    expect((await stored()).find((r) => r.from === '/later')?.to).toBe('/three')
+  },
+)
