@@ -224,6 +224,9 @@ try {
   const table = await vite.transformRequest('/@fs/' + require.resolve('@opulonjs/ui/components/DataTable'))
   if (!table?.code.includes('/overrides/EmptyState.vue')) throw new Error('published DataTable bypassed the host override in dev')
   ;({ adminModules } = await vite.ssrLoadModule('/modules.ts'))
+  const { useCmsContext } = await vite.ssrLoadModule('@opulonjs/cms/admin/screens')
+  if (!useCmsContext) throw new Error('@opulonjs/cms/admin/screens does not export useCmsContext')
+  console.log('ok @opulonjs/cms/admin/screens')
   console.log('ok published admin dev imports use host kit overrides without prebundling')
   await loadsInDev(vite, 'overridden')
 } finally { await vite.close() }
@@ -332,7 +335,7 @@ for (const name of names) {
     if (key.endsWith('.json') || key.includes('*')) continue
     if (browserOnly.includes(name) && key !== './vite') continue
     // Module admin entries are browser code too; the admin module-list check loads them via Vite.
-    if (key === './admin') continue
+    if (key === './admin' || key.startsWith('./admin/')) continue
     const specifier = name + key.slice(1)
     await import(specifier)
     console.log('ok', specifier)

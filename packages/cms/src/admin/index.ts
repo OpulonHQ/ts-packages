@@ -12,29 +12,7 @@ import { cmsContextKey, type CmsLiveOptions, type CmsPreviewOptions } from './co
 import EditorFailed from './EditorFailed.vue'
 
 export type { CmsLiveOptions, CmsPreviewOptions, CmsUrlTarget } from './context.ts'
-export type { ActionResult, CmsWidgetProps, PageSelection } from './use-cms.ts'
-export {
-  failureMessage,
-  languageFilter,
-  pageTitle,
-  useAction,
-  useCmsContext,
-  useContent,
-  useContentLocale,
-  useDraftChanges,
-  useFocusReturn,
-  useLanguageColumn,
-  usePages,
-  useRedirects,
-  viewLinks,
-} from './use-cms.ts'
-export { default as FieldsForm } from './FieldsForm.vue'
-export { default as LocaleDetails } from './LocaleDetails.vue'
-export { default as MenuItemsEditor } from './MenuItemsEditor.vue'
-export type { EditedMenuItem } from './MenuItemsEditor.vue'
-export { default as PageOutline } from './PageOutline.vue'
-export { default as PreviewPane } from './PreviewPane.vue'
-export { default as RevisionHistory } from './RevisionHistory.vue'
+export type { CmsWidgetProps } from './use-cms.ts'
 
 /** Widgets cms ships, named after their field kind. */
 export const builtInWidgets = [

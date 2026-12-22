@@ -111,6 +111,31 @@ createAdmin({
 
 Module routes and the built-in `dashboard`, `core.audit`, and `notFound` routes accept replacements. The original path, navigation, module availability, and access checks remain attached to the route. Unknown names throw before startup. Pass a host component or a lazy loader returning a component or its default-export module. A dynamic import keeps the copied screen in a separate chunk. A host that copies screens but no UI components turns on the header checks with `opulonAdmin({ brand, overrides: {} })`.
 
+A copied cms screen works the same way, with the site's definitions and widgets from `cmsAdmin()`:
+
+```ts
+overrides: { 'cms.collections': () => import('./overrides/CollectionsScreen.vue') }
+```
+
+Change its imports from inside the package to public ones. `packages/cms/src/admin/CollectionsScreen.vue` becomes:
+
+```vue
+<!-- @opulonjs/source @opulonjs/cms@0.10.0 src/admin/CollectionsScreen.vue -->
+<script setup lang="ts">
+import {
+  failureMessage,
+  languageFilter,
+  useCmsContext,
+  useContent,
+  useLanguageColumn,
+} from '@opulonjs/cms/admin/screens'
+import { type ItemSummary, labelText } from '@opulonjs/cms/api'
+import LocaleChips from './LocaleChips.vue'
+// the rest of the file stays as it is
+```
+
+`@opulonjs/cms/admin/screens` exports every composable the cms screens use, and the components `FieldsForm`, `LocaleDetails`, `MenuItemsEditor`, `PageOutline`, `PreviewPane` and `RevisionHistory`. Copy `ActionStatus`, `LocaleAvailability`, `LocaleChips` and `PublishActions` next to the screen when it uses them. `emptyLocale`, `firstControl` and `maxPathLength` are not exported: write your own in the copy. The exports have their own entry, so a host that overrides no cms screen does not load them with the admin.
+
 For functional components that need Vue props, slots, or composables, use `defineComponent` or set the function's `displayName`, so Vue Router treats it as a component rather than invoking it as a loader.
 
 Register UI components in the Vite config:

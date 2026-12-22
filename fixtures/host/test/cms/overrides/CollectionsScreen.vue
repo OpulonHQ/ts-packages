@@ -14,7 +14,7 @@ import {
   useCmsContext,
   useContent,
   useLanguageColumn,
-} from '@opulonjs/cms/admin'
+} from '@opulonjs/cms/admin/screens'
 import { type ItemSummary, labelText } from '@opulonjs/cms/api'
 
 const { t, locale } = useI18n()

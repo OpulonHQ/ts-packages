@@ -8,6 +8,8 @@ TSPACK-41 extends the existing `core/api` contract with audit schemas so the she
 
 TSPACK-43 makes admin route names and UI component names host-facing contracts: renaming one breaks hosts' copy-in overrides.
 
+TSPACK-54 adds an optional `install(app)` to the admin module. `createAdmin` calls it once for each app, so what a module provides also reaches a host's override of its routes; a wrapper around the route's own component does not. The composables and components that `@opulonjs/cms/admin/screens` exports for copied cms screens are host-facing contracts too. They have their own entry because exporting them from `@opulonjs/cms/admin` put screen code in the admin's first load.
+
 Audit reads mask IP addresses and user agents past the configured IP retention window independently of the retention task. Server queries cap the offset at 10,000; the audit screen and timeline bound their page controls while retaining the actual match count and explaining the accessible history window.
 
 Composition reserves the module IDs `me` and `audit` for core’s root API routes. This breaks hosts that use either ID: those modules must be renamed before upgrading. Renaming requires migration of the module's schema and data, migration history, permission keys and audit-action keys.
