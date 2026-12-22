@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CachePurgeNotice, useCloseGuard, useI18n, useUnsavedChanges } from '@opulonjs/admin'
-import { queryRows, type TableQuery, UButton, USlideover } from '@opulonjs/ui'
+import { queryRows, type TableQuery, UButton, USlideover, useToast } from '@opulonjs/ui'
 import ConfirmDialog from '@opulonjs/ui/components/ConfirmDialog'
 import DataTable from '@opulonjs/ui/components/DataTable'
 import FieldSelect from '@opulonjs/ui/components/Field/Select'
@@ -9,7 +9,7 @@ import PageHeader from '@opulonjs/ui/components/PageHeader'
 import { computed, ref, shallowRef, useId } from 'vue'
 import { CmsInvalid, type Redirect, type RedirectImportResult, type RedirectInput } from '../api.ts'
 import { maxPathLength } from '../document-rules.ts'
-import { failureMessage, useRedirects } from './use-cms.ts'
+import { type ActionResult, failureMessage, useAction, useRedirects } from './use-cms.ts'
 
 interface RedirectForm {
   id?: string
@@ -17,12 +17,12 @@ interface RedirectForm {
 }
 
 const { t } = useI18n()
+const toast = useToast()
 const redirects = useRedirects()
+const { pending, status, run: start, invalidate } = useAction(() => t('cms.errors.failed'))
 const canEdit = computed(() => redirects.can('cms.redirects.edit'))
 const table = ref<{ refresh: () => void }>()
 const fileInput = ref<HTMLInputElement>()
-const pending = ref(false)
-const status = ref<{ kind: 'ok' | 'error'; message: string }>()
 const imported = ref<RedirectImportResult>()
 const confirming = ref(false)
 const editing = ref<RedirectForm>()
@@ -65,7 +65,8 @@ const refusal = (error: { reason?: string; value?: string }, message: string) =>
     : message
 
 function show(form: RedirectForm | undefined) {
-  status.value = undefined
+  invalidate()
+  confirming.value = false
   editing.value = form
   opened.value = form && structuredClone(form)
 }
@@ -80,25 +81,31 @@ async function startEdit(redirect: Redirect) {
   show({ id, input: { locale, from, to, status: code } })
 }
 
-async function run(action: () => Promise<unknown>, done: string) {
-  pending.value = true
-  status.value = undefined
-  try {
-    await action()
-    show(undefined)
-    status.value = { kind: 'ok', message: done }
-    table.value?.refresh()
-  } catch (error) {
-    status.value = {
+const outcome = (action: () => Promise<unknown>, done: string): Promise<ActionResult> =>
+  action().then(
+    () => ({ kind: 'ok', message: done }),
+    (error) => ({
       kind: 'error',
       message: refusal(
         error instanceof CmsInvalid ? error : {},
         failureMessage(error, t('cms.errors.failed')),
       ),
+    }),
+  )
+
+function run(action: () => Promise<unknown>, done: string) {
+  return start(async (current) => {
+    const result = await outcome(action, done)
+    const ok = result.kind === 'ok'
+    if (ok) table.value?.refresh()
+    if (!current()) {
+      if (result.message) toast.add({ title: result.message, color: ok ? 'success' : 'error' })
+      return
     }
-  } finally {
-    pending.value = false
-  }
+    if (ok) show(undefined)
+    else invalidate()
+    status.value = result
+  }, done)
 }
 
 function save() {
