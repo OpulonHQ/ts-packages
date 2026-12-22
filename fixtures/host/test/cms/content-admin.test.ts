@@ -12,7 +12,7 @@ import {
 } from '@opulonjs/cms/api'
 import { cmsAdmin } from '@opulonjs/cms/admin'
 import { expect, test } from 'vitest'
-import { defineComponent, h, provide, reactive, ref, type VNode } from 'vue'
+import { defineComponent, h, nextTick, provide, reactive, ref, type VNode } from 'vue'
 import { adminModules } from '../../admin/modules.ts'
 import { definitions } from '../../cms/definitions.ts'
 import RevisionView from '../../../../packages/cms/src/admin/RevisionView.vue'
@@ -485,6 +485,8 @@ test('a media-only editor sees one purge warning after edits, replacement, archi
     )
     await mediaOnly.sweep()
     button('Uložiť')!.click()
+    await nextTick()
+    await expect.poll(text).toContain('Uložené.')
     await expect.poll(warnings).toHaveLength(0)
   }
   await recover()
