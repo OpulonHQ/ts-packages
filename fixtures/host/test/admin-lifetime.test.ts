@@ -1,4 +1,14 @@
-import { afterAll, afterEach, beforeAll, describe, expect, onTestFinished, test } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest'
 import { useAdminLifetime } from './admin-lifetime.ts'
 
 const admin = useAdminLifetime()
@@ -177,6 +187,134 @@ test('settled returns as soon as the only call left parks at a gate', async () =
   expect(Date.now() - started).toBeLessThan(1000)
   gate.resolve()
   await call
+})
+
+const slowly = () => {
+  let attempts = 0
+  return vi.waitFor(() => expect(++attempts).toBe(3))
+}
+
+test('settled waits for other work while one call is parked at two gates', async () => {
+  const first = admin.gate()
+  const second = admin.gate()
+  let finished = false
+  const host = admin.track({
+    parkTwice: () => Promise.all([first.park(), second.park()]),
+    other: async () => {
+      await slowly()
+      finished = true
+    },
+  })
+  void host.parkTwice()
+  void host.other()
+  await admin.settled()
+  expect(finished).toBe(true)
+})
+
+test('every concurrent settled returns as soon as the last call parks', async () => {
+  const gate = admin.gate()
+  const host = admin.track({
+    run: async () => {
+      await slowly()
+      await gate.park()
+    },
+  })
+  void host.run()
+  const started = Date.now()
+  await Promise.all([admin.settled(), admin.settled()])
+  expect(Date.now() - started).toBeLessThan(1000)
+})
+
+test('settled does not wait for work chained on a parked call', async () => {
+  const gate = admin.gate()
+  let continued = false
+  void admin
+    .track({ run: async () => {} })
+    .run()
+    .then(() => gate.park())
+    .then(() => {
+      continued = true
+    })
+  await admin.settled()
+  expect(continued).toBe(false)
+  gate.resolve()
+  await admin.settled()
+  expect(continued).toBe(true)
+})
+
+test('settled waits for calls that short timers keep starting', async () => {
+  let attempts = 0
+  const host = admin.track({
+    retry: async () => {
+      if (++attempts < 16) setTimeout(() => void host.retry(), 0)
+    },
+  })
+  void host.retry()
+  await admin.settled()
+  expect(attempts).toBe(16)
+})
+
+describe('calls that short timers keep starting', () => {
+  const admin = useAdminLifetime()
+  let attempts = 0
+  const host = admin.track({
+    retry: async () => {
+      if (++attempts === 16) throw new Error('last retry failed')
+      setTimeout(() => void host.retry(), 0)
+    },
+  })
+  test.fails('fail their test when the last one rejects', () => {
+    onTestFinished(() => void host.retry())
+  })
+  test('are over before the next test starts', () => {
+    expect(attempts).toBe(16)
+  })
+})
+
+describe('a gate made by work that is still finishing', () => {
+  const admin = useAdminLifetime()
+  let passed = false
+  test('starts while its test ends', () => {
+    const held = admin.gate()
+    const host = admin.track({
+      run: async () => {
+        await held.promise
+        await admin.gate().promise
+        passed = true
+      },
+    })
+    void host.run()
+  })
+  test('is opened by cleanup', () => {
+    expect(passed).toBe(true)
+  })
+})
+
+describe('a test that leaves fake timers on', () => {
+  beforeEach(({ onTestFinished }) => onTestFinished(() => void vi.useRealTimers()))
+  useAdminLifetime()
+  test('is cleaned up', () => {
+    vi.useFakeTimers()
+  })
+  test('does not stop the next test', () => {})
+})
+
+describe('calls started after the last test', () => {
+  let finished = false
+  describe('of a suite', () => {
+    const admin = useAdminLifetime()
+    const host = admin.track({
+      run: async () => {
+        await slowly()
+        finished = true
+      },
+    })
+    afterAll(() => void host.run())
+    test('is over', () => {})
+  })
+  test('are waited for', () => {
+    expect(finished).toBe(true)
+  })
 })
 
 test.fails('a test that times out', { timeout: 50 }, () => new Promise(() => {}))
