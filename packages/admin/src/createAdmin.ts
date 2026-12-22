@@ -652,7 +652,10 @@ export const createAdmin = (options: AdminOptions): App => {
     })
     .provide(adminStateKey, state)
     .provide(failedScreenKey, failedScreen)
-  const readAgain = () => void ready.then(read).catch((error: unknown) => console.warn(error))
+  const readAgain = () =>
+    void ready
+      .then(() => (me.value ? read() : undefined))
+      .catch((error: unknown) => console.warn(error))
   liveAdmins.add(readAgain)
   app.onUnmount(() => {
     unmounted = true
