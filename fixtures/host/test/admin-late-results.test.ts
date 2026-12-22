@@ -518,6 +518,33 @@ test.each(['answers', 'fails', 'rejects'] as const)(
   },
 )
 
+test('a language save from an unmounted admin that answers after the next admin saved shows the language the server holds', async () => {
+  const user = await seedUser(db.url, { name: 'Late Old Language', locale: 'sk' })
+  const jar = { cookie: await host.signIn(user.email, user.password) }
+  const late = held(isLocaleSave)
+  const old = mount('/admin/', late.wrap(host.browserFetch(jar)))
+  await expect.poll(old.text).toContain('Prehľad')
+  await pickLanguage('Používateľské menu', 'Jazyk', 'English')
+  await expect.poll(late.reached).toBe(true)
+  old.unmount()
+
+  const counting = countingSaves(jar)
+  const next = mount('/admin/', counting)
+  await expect.poll(next.text).toContain('Prehľad')
+  await pickLanguage('Používateľské menu', 'Jazyk', 'Slovenčina')
+  await expect.poll(() => counting.saves()).toBe(1)
+  await lifetime.settled()
+  expect(document.documentElement.lang).toBe('sk')
+
+  late.release()
+  await expect.poll(late.done).toBe(true)
+  await lifetime.settled()
+  expect((await host.me(jar.cookie)).locale).toBe('en')
+  expect(document.documentElement.lang).toBe('en')
+  expect(next.text()).toContain('Dashboard')
+  expect(counting.saves()).toBe(1)
+})
+
 test('a queued language pick is dropped when the shell shows another user before it is sent', async () => {
   const first = await seedUser(db.url, { name: 'Account A', locale: 'sk' })
   const other = await seedUser(db.url, { name: 'Account B', locale: 'sk', superAdmin: true })
