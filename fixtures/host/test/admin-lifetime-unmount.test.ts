@@ -1,6 +1,6 @@
 import { defineAdminModule } from '@opulonjs/admin'
 import { defineComponent, h, nextTick, onBeforeUnmount, ref, watchEffect } from 'vue'
-import { afterAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeEach, describe, expect, test, type TestError } from 'vitest'
 import { useAdminLifetime } from './admin-lifetime.ts'
 
 const signal = ref(0)
@@ -55,5 +55,80 @@ describe.each([
     signal.value++
     await nextTick()
     expect(reactions, 'the admin still reacts after its unmount threw').toBe(before)
+  })
+})
+
+const closing = (...hooks: ReadonlyArray<() => void>) =>
+  defineAdminModule({
+    ...failsToUnmount,
+    routes: [
+      {
+        name: 'stuck.page',
+        path: '/stuck',
+        public: true,
+        component: async () => ({
+          default: defineComponent(() => {
+            for (const hook of hooks) onBeforeUnmount(hook)
+            return () => h('p', 'closing screen')
+          }),
+        }),
+      },
+    ],
+  })
+const fail = (message: string) => () => {
+  throw new Error(message)
+}
+
+describe('the report of a failed cleanup', () => {
+  let errors: ReadonlyArray<TestError> = []
+  beforeEach(({ task, onTestFinished }) =>
+    onTestFinished(() => {
+      errors = [...(task.result?.errors ?? [])]
+    }),
+  )
+
+  describe('with several causes', () => {
+    const admin = useAdminLifetime()
+    const host = admin.track({
+      reject: async () => fail('rejected call')(),
+      stuck: () => new Promise<never>(() => {}),
+    })
+    test.fails('fails its test', async () => {
+      const text = admin.mount('/admin/stuck', {
+        fetch: async () => new Response('', { status: 401 }),
+        modules: [closing(fail('first hook'), fail('second hook'))],
+      })
+      await expect.poll(text).toContain('closing screen')
+      void host.reject()
+      void host.stuck()
+    })
+  })
+  test('shows each of them with its stack', () => {
+    expect(errors.map(({ message }) => message)).toEqual([
+      'first hook',
+      'second hook',
+      'admin or host calls from "fails its test" still pending after 5s',
+      'rejected call',
+    ])
+    for (const index of [0, 1, 3])
+      expect(errors[index]?.stack).toContain('admin-lifetime-unmount.test.ts')
+  })
+
+  describe('that took too long', () => {
+    const admin = useAdminLifetime()
+    test.fails('fails its test', async () => {
+      const text = admin.mount('/admin/stuck', {
+        fetch: async () => new Response('', { status: 401 }),
+        modules: [
+          closing(() => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5100)),
+        ],
+      })
+      await expect.poll(text).toContain('closing screen')
+    })
+    test('says so and lets the next test run', () => {
+      expect(errors.map(({ message }) => message)).toEqual([
+        'cleanup of "fails its test" took more than 5s',
+      ])
+    })
   })
 })
