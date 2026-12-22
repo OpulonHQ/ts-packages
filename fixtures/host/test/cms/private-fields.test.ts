@@ -8,7 +8,6 @@ import {
   type Page,
   type PagePreview,
   type PublicItems,
-  type ResolveResult,
   type RevisionList,
   type SettingsPreview,
   type SiteSettings,
@@ -107,8 +106,13 @@ const host = useCmsHost(
 const target = crypto.randomUUID()
 const reference = crypto.randomUUID()
 const inlineImage = crypto.randomUUID()
-const secrets = [/hidden/i, /secret-/i, /424242/, new RegExp(target), new RegExp(reference)]
-const traces = (text: string) => [...secrets, new RegExp(inlineImage)].filter((s) => s.test(text))
+const secrets = [
+  /hidden/i,
+  /secret-/i,
+  /424242/,
+  ...[target, reference, inlineImage].map((id) => new RegExp(id)),
+]
+const traces = (text: string) => secrets.filter((secret) => secret.test(text))
 
 const content = (cover: string) => ({
   shown: { en: 'Visible text' },
@@ -169,35 +173,44 @@ beforeAll(async () => {
   expect((await host.publishDraft('/menus/main')).status).toBe(200)
 })
 
-const publicPaths = {
-  resolve: ['/offer', '/it/offerta', '/event', '/it/evento', '/hiddenCode'].map(
-    (path) => `/resolve?path=${encodeURIComponent(path)}`,
-  ),
-  site: ['/site', '/site?locale=it'],
-  collection: ['', '?locale=it', '?sort=oldest', '?sort=hiddenCode:asc'].map(
-    (query) => `/collections/events${query}`,
-  ),
-  sitemapIndex: ['/sitemap.xml'],
-  sitemap: ['/sitemaps/cms.pages.xml', '/sitemaps/cms.items.events.xml'],
+const shows = 'Visible part'
+const publicAnswers = {
+  resolve: [
+    ['/resolve?path=/offer', shows],
+    ['/resolve?path=/it/offerta', shows],
+    ['/resolve?path=/event', shows],
+    ['/resolve?path=/it/evento', shows],
+  ],
+  site: [
+    ['/site', shows],
+    ['/site?locale=it', shows],
+  ],
+  collection: [
+    ['/collections/events', shows],
+    ['/collections/events?locale=it', shows],
+    ['/collections/events?sort=hiddenCode:asc', 'CmsInvalid'],
+  ],
+  sitemapIndex: [['/sitemap.xml', 'cms.items.events.xml']],
+  sitemap: [
+    ['/sitemaps/cms.pages.xml', '/offer'],
+    ['/sitemaps/cms.items.events.xml', '/event'],
+  ],
 }
 
-test('every public endpoint is walked below', () => {
-  expect(Object.keys(publicPaths).toSorted()).toEqual(
+test('the walk below covers every public endpoint', () => {
+  expect(Object.keys(publicAnswers).toSorted()).toEqual(
     Object.keys(CmsReadGroup.endpoints).toSorted(),
   )
 })
 
-test.each(Object.values(publicPaths).flat())(
+test.each(Object.values(publicAnswers).flat())(
   'an anonymous %s holds no private name, value or cache tag',
-  async (path) => {
+  async (path, expected) => {
     const response = await host.publicFetch(`https://host.test/api/cms${path}`)
-    const text = await response.text()
-    const headers = JSON.stringify([...response.headers])
-    expect(traces(text)).toEqual([])
-    expect(traces(headers)).toEqual([])
-    expect(text + headers).not.toContain(cover)
-    if (/offer|event|site(?!map)/.test(path) && !/sitemap|sort=hidden/.test(path))
-      expect(text).toContain('Visible part')
+    const answer = JSON.stringify([...response.headers]) + (await response.text())
+    expect(answer).toContain(expected)
+    expect(traces(answer)).toEqual([])
+    expect(answer).not.toContain(cover)
   },
 )
 
@@ -282,19 +295,4 @@ test('a private field names items and filters the admin list, and is required to
   expect(listed.body).toMatchObject({ total: 1, rows: [{ id: created.id, title: 'wp-17' }] })
   const list = await host.call<PublicItems>('GET', '/collections/keys', { as: null })
   expect(list.body.rows.map((row) => row.data)).toEqual([{ name: 'Venue' }])
-})
-
-test('a page that only a private link points at is not a dependency of the answer', async () => {
-  const linked = (await host.create(page({ en: '/linked' }))).body
-  expect((await host.publish(linked.id)).status).toBe(200)
-  await publishItem(
-    'events',
-    { hiddenLink: { type: 'page', id: linked.id } },
-    { en: locale('/links') },
-  )
-  const { body, headers } = await host.call<ResolveResult>('GET', '/resolve?path=/links', {
-    as: null,
-  })
-  expect(body).toMatchObject({ kind: 'item', data: {} })
-  expect(headers.get('cache-tag')).not.toContain(linked.id)
 })

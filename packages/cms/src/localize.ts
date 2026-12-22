@@ -57,8 +57,6 @@ export const localizeValue = (field: Field, value: unknown, locale: string, fall
   return values[locale] ?? values[fallback] ?? null
 }
 
-/** Stored data as the public site may see it, in one locale. Every answer or preview a site
- *  renders starts here: private fields are gone before media, links or tags are resolved. */
 export const publicData = (
   group: FieldGroup,
   data: Readonly<Record<string, unknown>>,

@@ -322,16 +322,12 @@ export interface FieldGroup {
 /** The group as the public site knows it: without its private fields, list item fields included. */
 export const publicGroup = (group: FieldGroup): FieldGroup => ({
   fields: Object.fromEntries(
-    Object.entries(group.fields).flatMap(([name, field]) =>
-      field.private
-        ? []
-        : [
-            [
-              name,
-              field.item ? { ...field, item: publicGroup({ fields: field.item }).fields } : field,
-            ],
-          ],
-    ),
+    Object.entries(group.fields)
+      .filter(([, field]) => !field.private)
+      .map(([name, field]) => [
+        name,
+        field.item ? { ...field, item: publicGroup({ fields: field.item }).fields } : field,
+      ]),
   ),
 })
 
