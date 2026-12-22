@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { createApp, defineComponent, h, type Component } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import DataTable from '../src/components/DataTable.vue'
@@ -19,6 +19,7 @@ const mount = (props: Record<string, unknown>, onTestFinished: (fn: () => void) 
   app.mount('#table')
   onTestFinished(() => app.unmount())
   return {
+    unmount: () => app.unmount(),
     text: () => document.body.textContent ?? '',
     button: (label: string) =>
       [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === label),
@@ -72,6 +73,80 @@ test('a failed load offers Try again and does not also claim the list is empty',
   await expect.poll(table.text).toContain('Home')
   expect(table.text()).not.toContain('The pages could not be loaded.')
   expect(calls).toBe(2)
+})
+
+const consoleErrors = (onTestFinished: (fn: () => void) => void) => {
+  const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+  onTestFinished(() => spy.mockRestore())
+  return () => spy.mock.calls.map(([error]) => error as unknown)
+}
+const pendingLoads = () => {
+  const answers: PromiseWithResolvers<TablePage<Row>>[] = []
+  const load = () => {
+    const answer = Promise.withResolvers<TablePage<Row>>()
+    answers.push(answer)
+    return answer.promise
+  }
+  return { answers, load }
+}
+
+test('a load the browser cancels because the page is left is not a console error', async ({
+  onTestFinished,
+}) => {
+  const logged = consoleErrors(onTestFinished)
+  const { answers, load } = pendingLoads()
+  const table = mount({ columns, load, errorMessage: 'Not loaded.' }, onTestFinished)
+  await expect.poll(() => answers.length).toBe(1)
+  window.dispatchEvent(new Event('beforeunload'))
+  answers[0]!.reject(new TypeError('Failed to fetch'))
+  await expect.poll(table.text).toContain('Not loaded.')
+  expect(logged()).toEqual([])
+})
+
+test('a load whose table unmounted is not a console error', async ({ onTestFinished }) => {
+  const logged = consoleErrors(onTestFinished)
+  const { answers, load } = pendingLoads()
+  const table = mount({ columns, load }, onTestFinished)
+  await expect.poll(() => answers.length).toBe(1)
+  table.unmount()
+  answers[0]!.reject(new TypeError('Failed to fetch'))
+  await Promise.allSettled([answers[0]!.promise])
+  expect(logged()).toEqual([])
+})
+
+test('a load superseded by a newer one is not a console error', async ({ onTestFinished }) => {
+  const logged = consoleErrors(onTestFinished)
+  const { answers, load } = pendingLoads()
+  const sortable = [{ key: 'title', label: 'Title', sortable: true }]
+  const table = mount({ columns: sortable, load }, onTestFinished)
+  await expect.poll(() => answers.length).toBe(1)
+  table.button('Title')!.click()
+  await expect.poll(() => answers.length).toBe(2)
+  answers[0]!.reject(new TypeError('Failed to fetch'))
+  answers[1]!.resolve({ rows: [{ title: 'Home', status: 'draft' }], total: 1 })
+  await expect.poll(table.text).toContain('Home')
+  expect(logged()).toEqual([])
+})
+
+test('a real load failure is a console error, also after the user chose to stay on the page', async ({
+  onTestFinished,
+}) => {
+  const logged = consoleErrors(onTestFinished)
+  const { answers, load } = pendingLoads()
+  const table = mount({ columns, load, errorMessage: 'Not loaded.' }, onTestFinished)
+  await expect.poll(() => answers.length).toBe(1)
+  const first = new Error('offline')
+  answers[0]!.reject(first)
+  await expect.poll(table.text).toContain('Not loaded.')
+  expect(logged()).toEqual([first])
+
+  window.dispatchEvent(new Event('beforeunload'))
+  table.button('Try again')!.click()
+  await expect.poll(() => answers.length).toBe(2)
+  const second = new Error('still offline')
+  answers[1]!.reject(second)
+  await expect.poll(table.text).toContain('Not loaded.')
+  expect(logged()).toEqual([first, second])
 })
 
 test('a search without matches says so and Reset brings the rows back', async ({
