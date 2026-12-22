@@ -10,6 +10,7 @@ import {
   type CmsDefinitions,
   CmsNotFound,
   type FieldGroup,
+  type FieldKind,
   ItemDocument,
   Link,
   MenuDocument,
@@ -49,6 +50,21 @@ const PublishedRow = Schema.Struct({
   published_at: Schema.Date,
 })
 const decodePublished = Schema.decodeUnknownSync(Schema.Array(PublishedRow))
+
+const sortableKinds: ReadonlySet<FieldKind> = new Set(['text', 'number', 'select', 'custom'])
+
+const parseSort = (
+  { fields }: FieldGroup,
+  sort: string,
+): { readonly field?: string; readonly direction: 'asc' | 'desc' } | undefined => {
+  if (sort === 'newest') return { direction: 'desc' }
+  if (sort === 'oldest') return { direction: 'asc' }
+  const [, name, direction] = /^(.+):(asc|desc)$/.exec(sort) ?? []
+  const field = name !== undefined && Object.hasOwn(fields, name) ? fields[name] : undefined
+  return field && !field.localized && sortableKinds.has(field.kind)
+    ? { field: name!, direction: direction === 'asc' ? 'asc' : 'desc' }
+    : undefined
+}
 
 export const resolveContent = (
   locale: string,
@@ -288,7 +304,7 @@ export const makeReader = (definitions: CmsDefinitions) =>
         readonly locale?: string
         readonly page?: number
         readonly perPage?: number
-        readonly sort?: 'newest' | 'oldest'
+        readonly sort?: string
         readonly ref?: string
         readonly ids?: string
       },
@@ -334,13 +350,27 @@ export const makeReader = (definitions: CmsDefinitions) =>
         const from = sql`cms.document d
           left join cms.path p on p.document_id = d.id and p.locale = ${locale}
           where ${sql.and(filters)}`
-        const order = sql.literal(query.sort === 'oldest' ? 'asc' : 'desc')
+        const sort = parseSort(definition, query.sort ?? 'newest')
+        if (!sort)
+          return yield* new CmsInvalid({
+            message:
+              '"sort" must be "newest", "oldest", or "<field>:asc" or "<field>:desc" with a text, number, select or custom field that is not localized.',
+          })
+        const direction = sql.literal(sort.direction)
+        const order = [sql`d.published_at ${direction}`, sql`d.id ${direction}`]
+        if (sort.field !== undefined) {
+          const value = sql`d.published->'data'->${sort.field}`
+          order.unshift(
+            sql`case when jsonb_typeof(${value}) = 'number' then (${value})::numeric end ${direction} nulls last`,
+            sql`case when jsonb_typeof(${value}) = 'string' then ${value} #>> '{}' end collate "C" ${direction} nulls last`,
+          )
+        }
         const [count, rows] = yield* Effect.all(
           [
             sql<{ total: string }>`select count(*) as total from ${from}`,
             sql<{ id: string; published: unknown; published_at: Date; path: string | null }>`
               select d.id, d.published, d.published_at, p.path from ${from}
-              order by d.published_at ${order}, d.id ${order}
+              order by ${sql.csv(order)}
               limit ${perPage} offset ${(page - 1) * perPage}`,
           ],
           { concurrency: 'unbounded' },

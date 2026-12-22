@@ -108,6 +108,48 @@ whose draft holds the chosen value (a many reference: among its items). The Admi
 same filter as `GET /collections/posts/items?filter=categories:<item id>`, repeatable, and
 answers 400 for a field `filters` does not name.
 
+## Sort a public list by a field
+
+`collection()` orders a list by publish time, `newest` first or `oldest` first. Every publish sets
+that time, so an old article moves to the top when an editor fixes a typo in it. To keep the
+order, give the collection its own date field and sort by it:
+
+```ts
+collections: {
+  posts: {
+    label: 'Posts',
+    fields: {
+      title: fields.text({ label: 'Title' }),
+      date: fields.text({ label: 'Date', localized: false, required: true }),
+    },
+  },
+}
+```
+
+```ts
+const news = await cms.collection('posts', { sort: 'date:desc', perPage: 10 })
+```
+
+The Read API takes the same value: `GET /api/cms/collections/posts?sort=date:desc`. An import that
+fills the field keeps the original order, whatever order it publishes the items in.
+
+There is no date field kind. Store an ISO date (`2024-03-09`) in a text or custom field, in one
+format for the whole collection: ISO dates sort by time as text.
+
+`sort=<field>:asc` and `sort=<field>:desc` work for a text, number, select or custom field that is
+not localized. Text fields are localized by default, so set `localized: false`. The order follows
+these rules:
+
+- Values come from the published item, not its draft.
+- Numbers sort by value. Text sorts by character code, so `Z` comes before `a`. A select sorts by
+  its stored value, not its label.
+- A custom field sorts when it holds a string or a number. Numbers come before strings in
+  ascending and descending order.
+- Items without a value come last in both directions. Items with the same value sort by publish
+  time in the list's direction.
+
+An unknown field, or one that cannot be sorted by, answers 400.
+
 ## Turn on extra rich text formats
 
 A rich text field offers bold, italic, underline, strikethrough, links, lists, two heading levels
