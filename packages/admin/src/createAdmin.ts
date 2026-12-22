@@ -264,8 +264,8 @@ export const createAdmin = (options: AdminOptions): App => {
   let reading: Promise<void> | undefined
   const load = () => {
     const live = begin()
-    const loading = getMe().then(
-      async (first) => {
+    const loading = getMe()
+      .then(async (first) => {
         if (first === 'signedOut') {
           await applyLocale(i18n.global.locale.value, [auth], live).catch((error: unknown) =>
             console.error(error),
@@ -298,8 +298,8 @@ export const createAdmin = (options: AdminOptions): App => {
         lastWrite = undefined
         me.value = first
         status.value = 'ready'
-      },
-      (error: unknown) => {
+      })
+      .catch((error: unknown) => {
         console.error(error)
         if (!live()) return
         if (status.value !== 'ready') status.value = 'failed'
@@ -308,8 +308,7 @@ export const createAdmin = (options: AdminOptions): App => {
           const shows = () => live() && !waitsForPick(userId)
           Promise.resolve(apply(shows)).catch((error: unknown) => console.error(error))
         }
-      },
-    )
+      })
     reading = loading
     const settle = () => {
       if (reading === loading) reading = undefined
