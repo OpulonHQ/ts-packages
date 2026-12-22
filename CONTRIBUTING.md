@@ -45,11 +45,13 @@ export default defineConfig({
 })
 ```
 
-`editorChunkGroup` is also exported from `@opulonjs/ui/vite`. A host that sets its own chunking keeps it untouched; to split the editor as well, add the group to its own `codeSplitting.groups`. `pnpm pack:check` builds the packed fixture admin with the group and fails if the first route fetches table or editor code, goes over 326 kB gzip JS + CSS, or Vite warns about chunk size. It also fails if the admin entry, or the first route of a user who sees no dashboard widget, loads effect http-api code; a widget that calls its API loads the client itself.
+`editorChunkGroup` is also exported from `@opulonjs/ui/vite`. A host that sets its own chunking keeps it untouched; to split the editor as well, add the group to its own `codeSplitting.groups`. `pnpm pack:check` builds the packed fixture admin with the group and fails if the first route fetches table or editor code, goes over 327 kB gzip JS + CSS, or Vite warns about chunk size. It also fails if the admin entry, or the first route of a user who sees no dashboard widget, loads effect http-api code; a widget that calls its API loads the client itself.
 
 ## Package graph
 
 `eslint.config.js` enforces the package graph from ADR 0001 with `no-restricted-imports`: on the server `users` may use `emails`, `cms` may use `media`, and every package may use `core`; in the browser `admin` uses `ui` and the client-safe `core/api` contract, and a package's `src/admin/**` entry may use `admin` and `ui`. `@nuxt/ui` may only be imported inside `packages/ui`.
+
+A module's permission and audit-action lists live in its `catalogs.ts`, which imports no http-api code; its `api.ts` re-exports them.
 
 ## Database tests
 
