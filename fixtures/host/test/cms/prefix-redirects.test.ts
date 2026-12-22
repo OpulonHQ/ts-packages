@@ -224,10 +224,10 @@ test('a page is published under a prefix unless the rules really loop', async ()
 })
 
 test('a loop through the default locale prefix, which resolve drops, is refused', async () => {
-  const set = [
+  const set: ReadonlyArray<readonly [string, string]> = [
     ['/legacy/*', '/*'],
     ['/blog/*', '/legacy/en/blog/*'],
-  ] as const
+  ]
   for (const [first, last] of [set, set.toReversed()]) {
     await host.query('delete from cms.redirect')
     expect((await create(...first!)).status, `${first}`).toBe(200)
