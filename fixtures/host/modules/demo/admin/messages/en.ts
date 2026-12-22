@@ -33,4 +33,5 @@ export default {
     stampFailed: 'The note could not be stamped.',
   },
   permissions: { 'demo.notes.view': 'View notes' },
+  permissionGroups: { demo: 'Field notes' },
 }

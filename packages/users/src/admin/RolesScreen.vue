@@ -15,7 +15,7 @@ interface RoleForm {
   permissions: string[]
 }
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const { me } = useAdmin()
 const users = useUsersClient()
 const roles = shallowRef<ReadonlyArray<RoleInfo>>()
@@ -53,6 +53,10 @@ void load()
 
 const label = (key: string) => t(`permissions.${key}`)
 const name = (role: RoleInfo) => (role.builtIn ? t('users.roles.superAdmin') : role.name)
+const heading = (id: string) => {
+  const key = `permissionGroups.${id}`
+  return te(key) ? t(key) : humanize(id)
+}
 
 /** The composed catalog grouped by module id, in catalog order. */
 const groups = computed(() => {
@@ -203,7 +207,7 @@ async function remove() {
             required
           />
           <fieldset v-for="group in groups" :key="group.id" class="space-y-2">
-            <legend class="font-medium">{{ humanize(group.id) }}</legend>
+            <legend class="font-medium">{{ heading(group.id) }}</legend>
             <UCheckbox
               v-for="key in group.keys"
               :key="key"

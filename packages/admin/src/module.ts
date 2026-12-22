@@ -14,7 +14,9 @@ export type Labels<Keys extends string> = { readonly [K in Keys]: string }
 /**
  * A module's English catalog. It must label every permission and audit action the module
  * declares in its `/api` catalogs; the shell serves them as `permissions.<key>` and
- * `audit.<key>`, everything else under the module id (`<id>.<key>`).
+ * `audit.<key>`, everything else under the module id (`<id>.<key>`). An optional
+ * `permissionGroups` entry names a permission group on the Roles screen by the first segment
+ * of its keys.
  */
 export type ModuleMessages<P extends string = never, A extends string = never> = Messages &
   ([P] extends [never] ? unknown : { readonly permissions: Labels<P> }) &

@@ -153,6 +153,8 @@ test('the roles screen offers a host permission under its own heading, with the 
   await expect.poll(text).toContain('View orders')
   const legends = [...document.querySelectorAll('legend')].map((l) => l.textContent)
   expect(legends).toContain('Shop')
+  expect(legends).toContain('Field notes')
+  expect(legends).not.toContain('Demo')
   type('name', 'Order desk')
   check('View orders')
   button('Save')!.click()

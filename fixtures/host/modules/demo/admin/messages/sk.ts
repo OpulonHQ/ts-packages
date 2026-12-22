@@ -33,4 +33,5 @@ export default {
     stampFailed: 'Poznámku sa nepodarilo opečiatkovať.',
   },
   permissions: { 'demo.notes.view': 'Zobraziť poznámky' },
+  permissionGroups: { demo: 'Terénne poznámky' },
 }
