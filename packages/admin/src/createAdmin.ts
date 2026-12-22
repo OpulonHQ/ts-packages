@@ -334,10 +334,11 @@ export const createAdmin = (options: AdminOptions): App => {
     apply: NonNullable<typeof lastWrite>['apply'],
   ) => {
     const userId = me.value?.user.id
+    const sentIn = session
     const order = ++writeOrder
     try {
       await write
-      if (userId && order > armedWriteOrder) {
+      if (userId && sentIn === session && order > armedWriteOrder) {
         armedWriteOrder = order
         lastWrite = { userId, apply }
       }
@@ -471,9 +472,8 @@ export const createAdmin = (options: AdminOptions): App => {
     const picked = () => void waitingPicks.splice(waitingPicks.indexOf(pick), 1)
     lastLocaleSave = write.then(picked, picked)
     await afterWrite(write, async (live) => {
-      const shows = () => live() && session === pick.session
-      await applyLocale(locale, enabled.value, shows)
-      if (me.value && shows()) me.value = { ...me.value, locale }
+      await applyLocale(locale, enabled.value, live)
+      if (me.value && live()) me.value = { ...me.value, locale }
     })
   }
   const editors = shallowReactive<ShellEditor[]>([])

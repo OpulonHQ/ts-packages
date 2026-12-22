@@ -1,4 +1,4 @@
-import { type AdminState, createAdmin, useAdmin } from '@opulonjs/admin'
+import { type AdminOptions, type AdminState, createAdmin, useAdmin } from '@opulonjs/admin'
 import { expect, onTestFinished, test } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { useTestDatabase } from '../../../test/postgres/index.ts'
@@ -542,11 +542,15 @@ test('a queued language pick is dropped when the shell shows another user before
   expect((await host.me(cookieB)).locale).toBe('sk')
 })
 
-const mountWithState = (fetch: typeof globalThis.fetch) => {
+const mountWithState = (
+  fetch: typeof globalThis.fetch,
+  modules: AdminOptions['modules'] = adminModules,
+) => {
   let state: AdminState | undefined
   lifetime.mount('/admin/', {
     buildId: 'b1',
     fetch,
+    modules,
     overrides: {
       dashboard: defineComponent(() => {
         state = useAdmin()
@@ -649,6 +653,60 @@ test('a pick answered after a sign-out is not the language shown when a read fai
   expect(state.me.value?.locale).toBe('sk')
   expect(document.documentElement.lang).toBe('sk')
 })
+
+test.each(['/me', 'catalog'] as const)(
+  'a sign-out answered after the same user signed in again keeps them signed in when the %s read fails',
+  async (failure) => {
+    const user = await seedUser(db.url, { name: `Late Sign-out ${failure}`, locale: 'sk' })
+    const jar = { cookie: await host.signIn(user.email, user.password) }
+    const answer = held(
+      (request) => new URL(request.url).pathname.endsWith('/auth/sign-out'),
+      'answer',
+    )
+    let failing = false
+    let failed = 0
+    const server: typeof globalThis.fetch = async (input, init) => {
+      const { pathname } = new URL(new Request(input, init).url)
+      if (failing && failure === '/me' && pathname === '/api/me') {
+        failed++
+        return new Response('down', { status: 503 })
+      }
+      return host.browserFetch(jar)(input, init)
+    }
+    const modules = adminModules.map((m) => {
+      const { sk } = m.messages
+      if (!m.auth || !sk) return m
+      const load: typeof sk = async () => {
+        if (failing && failure === 'catalog') {
+          failed++
+          throw new Error('catalog unavailable')
+        }
+        return sk()
+      }
+      return { ...m, messages: { ...m.messages, sk: load } }
+    })
+    const state = await mountWithState(answer.wrap(server), modules)()
+    const ended = jar.cookie
+    const signOut = state.signOut!()
+    await expect
+      .poll(async () => (await host.request('GET', '/me', { cookie: ended })).status)
+      .toBe(401)
+    await state.refresh()
+    expect(state.status.value).toBe('signedOut')
+
+    jar.cookie = await host.signIn(user.email, user.password)
+    await state.refresh()
+    expect(state.status.value).toBe('ready')
+    failing = true
+    answer.release()
+    await signOut
+    await lifetime.settled()
+
+    expect(failed).toBeGreaterThan(0)
+    expect(state.status.value).toBe('ready')
+    expect(state.me.value?.user.email).toBe(user.email)
+  },
+)
 
 test.each(['refresh', 'navigation'] as const)(
   'a pick queued before a %s showed another user is not sent after the first user returns',
