@@ -1,4 +1,4 @@
-import type { Component } from 'vue'
+import type { App, Component } from 'vue'
 
 /** A lazily imported module (`() => import('./Screen.vue')`). */
 export type Lazy<T> = () => Promise<{ readonly default: T }>
@@ -130,6 +130,11 @@ export interface AdminModule<Id extends string = string> {
    */
   readonly messages: ModuleCatalogs
   readonly auth?: AuthProvider
+  /**
+   * Called once for each admin, before it mounts. What it provides on the app also reaches a
+   * host's override of the module's routes.
+   */
+  readonly install?: (app: App) => void
 }
 
 /**

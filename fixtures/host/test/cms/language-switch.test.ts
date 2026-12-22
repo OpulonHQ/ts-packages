@@ -308,6 +308,22 @@ test('a new admin, as after a reload, opens on the default language again', asyn
   expect(shown('data.title.en')).toBe(true)
 })
 
+test('two admins on one page keep their own content language', async () => {
+  const post = await createPost()
+  admin.mount(`/admin/cms/items/${post.id}`, { fetch: host.fetch })
+  await expect.poll(() => input('data.title.en')).toBeTruthy()
+  const first = document.querySelector('#app')!
+  const firstPage = [...document.body.childNodes]
+  chooseLanguage('Taliančina')
+  await expect.poll(() => chosenLanguage(first)).toBe('Taliančina')
+
+  admin.mount(`/admin/cms/items/${post.id}`, { fetch: host.fetch })
+  document.body.append(...firstPage)
+  const second = document.querySelector('#app')!
+  await expect.poll(() => chosenLanguage(second)).toBe('Angličtina')
+  expect(chosenLanguage(first)).toBe('Taliančina')
+})
+
 test('a publish refused for a missing English value turns an editor showing Italian to English', async () => {
   const post = await createPost({ it: 'Solo italiano' })
   const text = admin.mount(`/admin/cms/items/${post.id}`, { fetch: host.fetch })
