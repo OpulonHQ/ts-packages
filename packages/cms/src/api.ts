@@ -806,11 +806,16 @@ type PublicValue<F> = F extends { readonly kind: 'list'; readonly item: infer I 
         ? ResolvedLink | null
         : T | null
     : unknown
-type PublicFields<Fields> = { readonly [Name in keyof Fields]?: PublicValue<Fields[Name]> }
+type PublicFields<Fields> = {
+  readonly [
+    Name in keyof Fields as Fields[Name] extends { readonly private: true } ? never : Name
+  ]?: PublicValue<Fields[Name]>
+}
 
 /**
  * The `PublicData` of one field group, typed from its fields: `PublicDataOf<typeof
  * definitions.collections.posts>`. A list field holds its items in order, each `{ id, data }`.
+ * A private field is left out, as the Read API leaves it out.
  */
 export type PublicDataOf<Group extends FieldGroup> = PublicFields<Group['fields']>
 

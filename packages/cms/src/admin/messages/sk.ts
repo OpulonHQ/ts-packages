@@ -165,7 +165,7 @@ export default {
     addChild: 'Pridať podpoložku',
     remove: 'Odstrániť položku',
   },
-  fields: { allLanguages: 'Všetky jazyky' },
+  fields: { allLanguages: 'Všetky jazyky', private: 'Neverejné' },
   list: {
     item: 'Položka {n}',
     add: 'Pridať položku',

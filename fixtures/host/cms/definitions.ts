@@ -58,6 +58,10 @@ export const definitions = defineCms({
               label: { en: 'Category', sk: 'Kategória' },
               collection: 'categories',
             }),
+            supplier: fields.text({
+              label: { en: 'Supplier', sk: 'Dodávateľ' },
+              private: true,
+            }),
           },
         }),
       },
@@ -99,6 +103,10 @@ export const definitions = defineCms({
           },
         }),
         date: fields.text({ label: { en: 'Date', sk: 'Dátum' }, localized: false, maxLength: 10 }),
+        internalNote: fields.textarea({
+          label: { en: 'Internal note', sk: 'Interná poznámka' },
+          private: true,
+        }),
       },
     },
     categories: {
@@ -119,6 +127,7 @@ export const definitions = defineCms({
             { value: 'it', label: 'Italian' },
           ],
         }),
+        importKey: fields.text({ label: 'Import key', localized: false, private: true }),
       },
     },
     topics: {
@@ -140,6 +149,18 @@ export const definitions = defineCms({
       item: {
         city: fields.text({ label: { en: 'City', sk: 'Mesto' }, localized: false, required: true }),
         map: fields.link({ label: { en: 'Map', sk: 'Mapa' }, localized: true }),
+      },
+    }),
+    bookingLink: fields.link({
+      label: { en: 'Booking link', sk: 'Rezervačný odkaz' },
+      private: true,
+    }),
+    discounts: fields.list({
+      label: { en: 'Discounts', sk: 'Zľavy' },
+      private: true,
+      item: {
+        code: fields.text({ label: { en: 'Code', sk: 'Kód' }, localized: false }),
+        price: fields.number({ label: { en: 'Price', sk: 'Cena' } }),
       },
     }),
   },

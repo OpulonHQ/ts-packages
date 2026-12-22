@@ -179,6 +179,61 @@ these rules:
 
 An unknown field, or one that cannot be sorted by, answers 400.
 
+## Keep a field private
+
+Every field is public by default: anyone can read its published value through the Read API. Set
+`private: true` on a field only editors and imports may read:
+
+```ts
+collections: {
+  venues: {
+    label: 'Venues',
+    fields: {
+      name: fields.text({ label: 'Name', required: true }),
+      importKey: fields.text({
+        label: 'Import key',
+        help: 'The id of this venue in the old system.',
+        localized: false,
+        private: true,
+      }),
+    },
+  },
+}
+```
+
+The import writes `importKey` through the Admin API and reads it back there to find the item it
+created last time. The public list of venues holds `name` only.
+
+`private` works for every field kind, in a section type, a collection, the site settings and the
+items of a list field. A private `fields.list` is left out as a whole.
+
+**Who can read it.** Signed-in editors with the cms permission for that content, in the admin and
+through the Admin API. Its value is also in drafts, revisions and the database. The public site
+cannot: the Read API and the page, item and settings previews drop the field before they resolve
+media, links and images. For a visitor the field does not exist:
+
+- No answer holds its name or value, and no cache tag comes from it.
+- `sort` by it answers 400, as for an unknown field, and `ref` does not match it.
+- `SectionData` and `PublicDataOf` leave it out, so a component that reads it fails typecheck. Write
+  `private: true` in the definition: a value TypeScript only knows as `boolean` keeps the field in
+  the type.
+
+**What it does not hide.** The admin's JavaScript holds your definitions, so anyone who downloads
+it can read a private field's name, label and options, and any value a page template prefills it
+with. Never put a secret in those. A media file
+has a public URL, so a private media field hides which file it is, not the file. A value
+that must reach some visitors, such as a price behind a code, needs a route of your own that
+checks the visitor.
+
+In the admin the field shows "Not public" next to its label and otherwise works like any other:
+`required` still blocks publishing, and it can be the `titleField`, the `defaultSort` or one of the
+`filters`, which only the admin uses. A private title also names the item in the audit log.
+
+**Making a public field private.** Deploying the change does not purge answers that are already
+cached. They keep the old value for up to an hour. To remove it sooner, publish each affected page,
+item or the site settings again, which purges their answers. Copies that visitors, search engines
+or other caches already took stay out of reach, so replace a value that must stay secret.
+
 ## Turn on extra rich text formats
 
 A rich text field offers bold, italic, underline, strikethrough, links, lists, two heading levels

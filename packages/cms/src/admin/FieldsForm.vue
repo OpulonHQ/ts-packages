@@ -5,11 +5,11 @@
  * language; the other locales' controls stay mounted and hidden, so nothing typed in them is lost
  * and focus can find them. With several content locales a field every locale shares says "All
  * languages" next to its label, and a localized control's description names its language for
- * screen readers. Edits `data` in place.
+ * screen readers. A private field says "Not public" next to its label. Edits `data` in place.
  */
 import { useI18n } from '@opulonjs/admin'
 import { computed } from 'vue'
-import { type FieldGroup, labelText } from '../api.ts'
+import { type Field, type FieldGroup, labelText } from '../api.ts'
 import FieldControl from './FieldControl.vue'
 import ListControl from './ListControl.vue'
 import { shownLocale, useLocaleHints } from './use-cms.ts'
@@ -24,9 +24,14 @@ const props = defineProps<{
   disabled?: boolean
 }>()
 
-const { locale: adminLocale } = useI18n()
+const { t, locale: adminLocale } = useI18n()
 const shown = computed(() => shownLocale(props.locales, props.locale))
 const hints = useLocaleHints(() => props.locales)
+
+const privateHint = (field: Field, language?: string) =>
+  field.private
+    ? [t('cms.fields.private'), language].filter((text) => text !== undefined).join(' · ')
+    : undefined
 
 /** A localized field's `{ [locale]: value }`, created on first use. */
 const localized = (data: Record<string, unknown>, field: string) => {
@@ -47,6 +52,7 @@ const localized = (data: Record<string, unknown>, field: string) => {
         :locale="locale"
         :name="`${name}.${key}`"
         :label="labelText(field.label, adminLocale)"
+        :hint="privateHint(field)"
         :disabled="disabled"
       />
       <template v-else-if="field.localized">
@@ -56,6 +62,7 @@ const localized = (data: Record<string, unknown>, field: string) => {
             :field="field"
             :name="`${name}.${key}.${code}`"
             :label="labelText(field.label, adminLocale)"
+            :hint="privateHint(field, hints.language(code))"
             :sr-hint="hints.language(code)"
             :disabled="disabled"
           />
@@ -67,7 +74,7 @@ const localized = (data: Record<string, unknown>, field: string) => {
         :field="field"
         :name="`${name}.${key}`"
         :label="labelText(field.label, adminLocale)"
-        :hint="hints.shared()"
+        :hint="privateHint(field, hints.shared()) ?? hints.shared()"
         :disabled="disabled"
       />
     </div>

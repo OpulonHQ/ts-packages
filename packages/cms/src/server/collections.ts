@@ -20,7 +20,14 @@ import {
   labelText,
   titleFieldOf,
 } from '../api.ts'
-import { availableLocales, emptyLocale, listLocale, localizeData, mapFields } from '../localize.ts'
+import {
+  availableLocales,
+  emptyLocale,
+  listLocale,
+  localizeValue,
+  mapFields,
+  publicData,
+} from '../localize.ts'
 import { publicPath } from '../public.ts'
 import { checkFields, cleanData, cleanLocales, requiredLocales } from './document.ts'
 import { type DocumentRow, documentState, makeDocuments } from './documents.ts'
@@ -94,11 +101,9 @@ export class Items extends Context.Service<
             collection?.routed ?? false,
           )
           const shown = listLocale(locales, available)
-          const field = collection && titleFieldOf(collection)
-          const value =
-            collection && field !== undefined
-              ? localizeData(collection, row.draft.data, shown, shown)[field]
-              : undefined
+          const name = (collection && titleFieldOf(collection)) ?? ''
+          const field = collection?.fields[name]
+          const value = field && localizeValue(field, row.draft.data[name], shown, shown)
           const own = row.draft.locales[shown]
           return {
             id: row.id,
@@ -209,7 +214,7 @@ export class Items extends Context.Service<
               const locale = requested && locales.includes(requested) ? requested : defaultLocale
               const own = row.draft.locales[locale] ?? emptyLocale()
               const group = collectionOf(row.key) ?? { fields: {} }
-              const data = localizeData(group, row.draft.data, locale, defaultLocale)
+              const data = publicData(group, row.draft.data, locale, defaultLocale)
               const ids: Array<string> = []
               mapFields(group, data, (field, value) => ids.push(...imageIds(field, value)))
               const images = yield* media

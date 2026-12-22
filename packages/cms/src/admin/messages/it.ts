@@ -172,7 +172,7 @@ export default {
     addChild: 'Aggiungi sottovoce',
     remove: 'Rimuovi voce',
   },
-  fields: { allLanguages: 'Tutte le lingue' },
+  fields: { allLanguages: 'Tutte le lingue', private: 'Non pubblico' },
   list: {
     item: 'Elemento {n}',
     add: 'Aggiungi elemento',

@@ -25,7 +25,7 @@ import {
 } from '../api.ts'
 import { cacheTags } from './cache.ts'
 import { linkProblem, uuid } from '../document-rules.ts'
-import { localizeData } from '../localize.ts'
+import { publicData } from '../localize.ts'
 import { checkFields, cleanData } from './document.ts'
 import { type DocumentRow, documentState, makeDocuments } from './documents.ts'
 
@@ -191,7 +191,7 @@ export class Settings extends Context.Service<
               const locale = requested && locales.includes(requested) ? requested : defaultLocale
               return {
                 locale,
-                data: localizeData(definitions.settings, row.draft.data, locale, defaultLocale),
+                data: publicData(definitions.settings, row.draft.data, locale, defaultLocale),
               }
             }),
         }
