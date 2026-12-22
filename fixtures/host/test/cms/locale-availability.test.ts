@@ -195,7 +195,8 @@ test('migration 0006 makes stored unrouted items available in every locale witho
     [changed]: ['changed', []],
   })
 
-  await host.query(`delete from cms.migrations where migration_id = 6`)
+  await host.query('drop table cms.preview_link')
+  await host.query(`delete from cms.migrations where migration_id >= 6`)
   await runOpulon(['migrate', '--server', 'fixtures/host/server/opulon.ts'], {
     DATABASE_URL_DIRECT: host.db.url,
   })

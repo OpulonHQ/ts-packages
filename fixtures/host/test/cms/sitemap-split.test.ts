@@ -18,7 +18,7 @@ test.each(cases)(
   'cms pages sitemap preserves every URL at the $name',
   async ({ suffix }) => {
     const count = 50_001
-    await host.query('truncate cms.path, cms.revision, cms.document')
+    await host.query('truncate cms.path, cms.revision, cms.preview_link, cms.document')
     await host.query(`
     with seeded as (
       insert into cms.document (id, kind, draft, published, published_at)
