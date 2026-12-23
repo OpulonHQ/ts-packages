@@ -59,7 +59,11 @@ export default async (ctx) => {
     check((await done).status() === 200, 'Publish: POST .../publish 200')
     await page.getByRole('status').filter({ hasText: 'Published.' }).waitFor()
   }
-  await body.locator('h3').last().click()
+  const clickHeading = async (heading, text) => {
+    await heading.click()
+    await page.waitForFunction(([el, wanted]) => el.editor.state.selection.$from.parent.textContent === wanted, [await body.elementHandle(), text])
+  }
+  await clickHeading(body.locator('h3').last(), 'two')
   await page.keyboard.press('End')
   await page.keyboard.press('Enter')
   await page.keyboard.type('tail')
@@ -67,7 +71,7 @@ export default async (ctx) => {
   check((await body.locator('> *').last().evaluate((el) => el.tagName)) === 'P', 'Enter at the end of the last heading starts a paragraph below it')
   await publish()
 
-  await body.locator('h2').click()
+  await clickHeading(body.locator('h2'), 'What it costs')
   await page.keyboard.press('End')
   await page.keyboard.type(', reworded')
   await body.locator('h2').filter({ hasText: 'What it costs, reworded' }).waitFor()
