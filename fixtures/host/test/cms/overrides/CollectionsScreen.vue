@@ -10,12 +10,15 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   languageFilter,
+  noindexFilter,
+  statusFilter,
   useCmsContext,
   useContent,
   useFailures,
   useLanguageColumn,
+  useStateFilters,
 } from '@opulonjs/cms/admin/screens'
-import { type ItemSummary, labelText } from '@opulonjs/cms/api'
+import { type ItemSummary, labelText, PageStatus } from '@opulonjs/cms/api'
 
 const { t, locale } = useI18n()
 const content = useContent()
@@ -70,6 +73,7 @@ watch(
   { immediate: true },
 )
 const languages = useLanguageColumn(() => content.contentLocales.value)
+const stateFilters = useStateFilters(() => collection.value?.routed === true)
 const filters = computed(() => [
   ...(collection.value?.filters ?? []).flatMap((name) => {
     const field = collection.value?.fields[name]
@@ -94,18 +98,27 @@ const filters = computed(() => [
     ]
   }),
   ...languages.filters.value,
+  ...stateFilters.value,
 ])
 
 const load = async (query: TableQuery) => {
   if (!current.value) return { rows: [], total: 0 }
   const sort = query.sort?.column
-  const { [languageFilter]: language, ...fields } = query.filters
+  const {
+    [languageFilter]: language,
+    [statusFilter]: wantedStatus,
+    [noindexFilter]: noindex,
+    ...fields
+  } = query.filters
+  const status = PageStatus.literals.find((value) => value === wantedStatus)
   return content.listItems(current.value, {
     page: query.page,
     perPage: query.perPage,
     search: query.search,
     filter: Object.entries(fields).map(([name, value]) => `${name}:${value}`),
     ...(language === undefined ? {} : { availableIn: String(language) }),
+    ...(status === undefined ? {} : { status }),
+    ...(noindex === 'true' || noindex === 'false' ? { noindex } : {}),
     ...(sort === 'title' || sort === 'path' || sort === 'status' || sort === 'updatedAt'
       ? { sort }
       : {}),

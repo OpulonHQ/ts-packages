@@ -40,9 +40,11 @@ export default {
     languages: 'Lingue',
     language: 'Lingua',
     status: 'Stato',
+    searchEngines: 'Motori di ricerca',
     updatedAt: 'Aggiornato',
   },
   status: { draft: 'Bozza', published: 'Pubblicato', changed: 'Modifiche non pubblicate' },
+  searchEngines: { hidden: 'Nascosti', notHidden: 'Non nascosti' },
   page: {
     back: 'Pagine',
     system: 'Pagina di sistema',

@@ -126,12 +126,15 @@ Change its imports from inside the package to public ones. `packages/cms/src/adm
 <script setup lang="ts">
 import {
   languageFilter,
+  noindexFilter,
+  statusFilter,
   useCmsContext,
   useContent,
   useFailures,
   useLanguageColumn,
+  useStateFilters,
 } from '@opulonjs/cms/admin/screens'
-import { type ItemSummary, labelText } from '@opulonjs/cms/api'
+import { type ItemSummary, labelText, PageStatus } from '@opulonjs/cms/api'
 import LocaleChips from './LocaleChips.vue'
 // the rest of the file stays as it is
 ```

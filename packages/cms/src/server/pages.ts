@@ -130,6 +130,7 @@ export class Pages extends Context.Service<
             title: own?.seo.title || labelText(system?.label, 'en') || own?.path || 'Untitled',
             path: own?.path ? publicPath(locales, shown, own.path) : '',
             locales: available,
+            noindex: available.some((locale) => row.draft.locales[locale]?.seo.noindex),
             ...documentState(row),
           }
         }

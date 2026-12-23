@@ -38,9 +38,11 @@ export default {
     languages: 'Jazyky',
     language: 'Jazyk',
     status: 'Stav',
+    searchEngines: 'Vyhľadávače',
     updatedAt: 'Upravené',
   },
   status: { draft: 'Koncept', published: 'Zverejnená', changed: 'Nezverejnené zmeny' },
+  searchEngines: { hidden: 'Skryté', notHidden: 'Neskryté' },
   page: {
     back: 'Stránky',
     system: 'Systémová stránka',

@@ -53,6 +53,7 @@ const at = (path: string, available = true) => ({
 const page = (draft: PageDocument, published: PageDocument | null = null): Page => ({
   ...state,
   systemKey: null,
+  noindex: false,
   draft,
   published,
 })

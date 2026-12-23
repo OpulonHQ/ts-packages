@@ -29,6 +29,14 @@ export const listItems = Effect.fn('Items.list')(
     const each = locales.map((code) => sql`case when ${availableIn(code)} then ${code}::text end`)
     const available = sql`array_remove(array[${sql.csv(each)}], null)`
 
+    const status = sql`case when published is null then 'draft' when draft = published then 'published' else 'changed' end`
+    const hidden = sql.or(
+      locales.map(
+        (code) =>
+          sql`(${availableIn(code)} and coalesce((draft -> 'locales' -> ${code} -> 'seo' ->> 'noindex')::boolean, false))`,
+      ),
+    )
+
     const field = titleFieldOf(definition)
     const value =
       field === undefined
@@ -81,6 +89,9 @@ export const listItems = Effect.fn('Items.list')(
         : undefined
     if (!order) return yield* new CmsInvalid({ message: `The list cannot be sorted by "${sort}".` })
     if (query.availableIn !== undefined) filters.push(availableIn(query.availableIn))
+    if (query.status !== undefined) filters.push(sql`${status} = ${query.status}`)
+    if (query.noindex !== undefined)
+      filters.push(query.noindex === 'true' ? hidden : sql`not ${hidden}`)
     const result = yield* sql`with documents as not materialized (
       select *, ${available} as locales from cms.document
       where kind = 'item' and key = ${collection}
@@ -95,7 +106,7 @@ export const listItems = Effect.fn('Items.list')(
         from documents) d
     ), summaries as not materialized (
       select id, key as collection, ${title} as title, ${path} as path, locales,
-        case when published is null then 'draft' when draft = published then 'published' else 'changed' end as status,
+        ${status} as status,
         updated_at, published_at, version
         ${fieldSort ? sql`, draft -> 'data' -> ${fieldSort.field} as sort_value` : sql``}
       from shown

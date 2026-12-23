@@ -85,6 +85,8 @@ export const PageSummary = Schema.Struct({
   path: Schema.String,
   /** The content locales the draft is available in, in content-locale order. */
   locales: Schema.Array(Schema.String),
+  /** The draft is hidden from search engines in at least one locale it is available in. */
+  noindex: Schema.Boolean,
   ...documentState,
 })
 export type PageSummary = typeof PageSummary.Type
@@ -172,6 +174,10 @@ export const ItemQuery = Schema.Struct({
   ),
   /** A content locale: only items whose draft is available in it. */
   availableIn: Schema.optionalKey(Schema.String),
+  status: Schema.optionalKey(PageStatus),
+  /** `true`: only items whose draft is hidden from search engines in at least one content locale
+   *  it is available in; `false`: only the others. */
+  noindex: Schema.optionalKey(Schema.Literals(['true', 'false'])),
   ...listLocaleQuery,
 }).check(Schema.makeFilter(listOffsetWithinLimit))
 export type ItemQuery = typeof ItemQuery.Type

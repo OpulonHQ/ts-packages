@@ -26,6 +26,7 @@ import {
   type PageDocument,
   type PageLocale,
   type SettingsDocument,
+  PageStatus,
   type PageSummary,
   type RedirectInput,
   type RefusedField,
@@ -256,6 +257,33 @@ export const useLanguageColumn = (locales: () => ReadonlyArray<string>) => {
     ),
   }
 }
+
+export const statusFilter = ':status'
+export const noindexFilter = ':noindex'
+
+export const useStateFilters = (havePages: () => boolean) => {
+  const { t } = useI18n()
+  return computed(() => [
+    {
+      key: statusFilter,
+      label: t('cms.columns.status'),
+      options: PageStatus.literals.map((value) => ({ label: t(`cms.status.${value}`), value })),
+    },
+    ...(havePages()
+      ? [
+          {
+            key: noindexFilter,
+            label: t('cms.columns.searchEngines'),
+            options: [
+              { label: t('cms.searchEngines.hidden'), value: 'true' },
+              { label: t('cms.searchEngines.notHidden'), value: 'false' },
+            ],
+          },
+        ]
+      : []),
+  ])
+}
+
 export const useContentLocale = (
   locales: () => ReadonlyArray<string>,
   status: Ref<ActionResult | undefined>,

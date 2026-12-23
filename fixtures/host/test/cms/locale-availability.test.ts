@@ -1,4 +1,4 @@
-import type { Item, ItemDocument, ItemPage, PageSummary } from '@opulonjs/cms/api'
+import type { Item, ItemDocument, ItemPage, PageDocument, PageSummary } from '@opulonjs/cms/api'
 import { expect, test } from 'vitest'
 import { runOpulon } from '../../../../test/opulon.ts'
 import { locale, section, useCmsHost } from './helpers.ts'
@@ -46,6 +46,22 @@ test('a page in Italian only lists with its Italian title, Italian path and its 
     path: '',
     locales: [],
   })
+})
+
+test('a page row says whether search engines are kept out of a language the page is available in', async () => {
+  const hidden = { seo: { ...seo(''), noindex: true } }
+  const create = async (locales: PageDocument['locales']) =>
+    (await host.create({ locales, sections: [] })).body.id
+  const visible = await create({ en: locale('/seen'), it: locale('/vista') })
+  const italian = await create({ en: locale('/half'), it: locale('/meta', hidden) })
+  const unavailableOnly = await create({
+    en: locale('/open'),
+    it: locale('/chiusa', { ...hidden, available: false }),
+  })
+
+  const rows = await listPages()
+  const noindex = (id: string) => rows.find((row) => row.id === id)?.noindex
+  expect([visible, italian, unavailableOnly].map(noindex)).toEqual([false, true, false])
 })
 
 test('an item in Italian only lists with its Italian title and path, searchable and sortable', async () => {
