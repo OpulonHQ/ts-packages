@@ -209,6 +209,17 @@ export default {
     target: 'Target',
     collection: 'Collection',
   },
+  linkTarget: {
+    search: 'Find a page or item',
+    page: 'Page',
+    results: 'Pages and items',
+    headings: 'Headings of {title}',
+    loading: 'Loading…',
+    empty: 'Nothing found.',
+    noHeadings: 'There are no headings to link to here.',
+    unaddressed:
+      'Some headings are missing here because they have no address yet. Open the page or item, copy the address of one in its link dialog, then save and publish.',
+  },
   errors: {
     failed: 'The action failed. Try again.',
     taken: 'Another item already has this value.',

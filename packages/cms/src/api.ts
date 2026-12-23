@@ -142,6 +142,14 @@ const ItemIds = Schema.String.check(
     return ids.length <= listMaxPerPage && ids.every(isItemId)
   }),
 )
+
+const listLocaleQuery = {
+  /** The content locale to give titles and paths in, where the draft is available in it; an item
+   *  list searches and sorts by them too. Elsewhere, and without it, a row stays in its list
+   *  locale. */
+  locale: Schema.optionalKey(Schema.String),
+}
+
 export const ItemQuery = Schema.Struct({
   ...ListQuery.fields,
   /** `<field>:asc` or `<field>:desc` takes the field of the collection's `defaultSort` only and
@@ -164,6 +172,7 @@ export const ItemQuery = Schema.Struct({
   ),
   /** A content locale: only items whose draft is available in it. */
   availableIn: Schema.optionalKey(Schema.String),
+  ...listLocaleQuery,
 }).check(Schema.makeFilter(listOffsetWithinLimit))
 export type ItemQuery = typeof ItemQuery.Type
 
@@ -520,6 +529,7 @@ export const CmsGroup = HttpApiGroup.make('cms')
   )
   .add(
     HttpApiEndpoint.get('listPages', '/pages', {
+      query: listLocaleQuery,
       success: Schema.Struct({ rows: Schema.Array(PageSummary), total: Schema.Number }),
     }).annotate(Policy, 'cms.pages.view'),
   )

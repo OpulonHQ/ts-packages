@@ -71,7 +71,7 @@ export const usePages = () => {
   const cms = useApiClient(CmsGroup)
   const admin = useAdmin()
   return {
-    list: () => cms((client) => client.listPages()),
+    list: () => cms((client) => client.listPages({ query: {} })),
     get: (id: string) => cms((client) => client.getPage({ params: { id } })),
     create: (draft: PageDocument) => cms((client) => client.createPage({ payload: draft })),
     save: (id: string, version: number, draft: PageDocument) =>
@@ -135,7 +135,9 @@ export const useContent = () => {
     publishMenu: (key: string, version: number) =>
       cms((client) => client.publishMenu({ params: { key }, query: { version } })),
     unpublishMenu: (key: string) => cms((client) => client.unpublishMenu({ params: { key } })),
-    listPages: () => cms((client) => client.listPages()),
+    listPages: (query: { readonly locale?: string } = {}) =>
+      cms((client) => client.listPages({ query })),
+    getPage: (id: string) => cms((client) => client.getPage({ params: { id } })),
     can: admin.can,
     contentLocales: computed(() => admin.me.value?.contentLocales ?? []),
   }
@@ -179,13 +181,17 @@ export const shownLocale = (locales: ReadonlyArray<string>, locale: string | und
 
 type Locales = { readonly locales: Readonly<Record<string, PageLocale>> }
 
+export const publishedOrDraft = <D extends Locales>(
+  { draft, published }: { readonly draft: D; readonly published: D | null },
+  locale: string,
+): D => (published?.locales[locale]?.available ? published : draft)
+
 export const documentPath = (
   locales: ReadonlyArray<string>,
-  { draft, published }: { readonly draft: Locales; readonly published: Locales | null },
+  document: { readonly draft: Locales; readonly published: Locales | null },
   locale: string,
 ) => {
-  const live = published?.locales[locale]
-  const path = live?.available ? live.path : draft.locales[locale]?.path.trim()
+  const path = publishedOrDraft(document, locale).locales[locale]?.path.trim()
   return path ? publicPath(locales, locale, path) : undefined
 }
 

@@ -5,7 +5,8 @@
  * restricted to the toolbar's marks and nodes (no code blocks or mentions); the server still
  * sanitizes what it stores. The `image` tool needs `resolveImage` and the `image` slot, where
  * the caller renders its picker: `button` holds the toolbar button's props, `insert` takes the
- * picked id, `focus` puts the focus back at the cursor.
+ * picked id, `focus` puts the focus back at the cursor. The `link-target` slot adds to the link
+ * dialog: `pick` puts an address in its address field, which Apply stores.
  */
 import type { EditorCustomHandlers, EditorSlots, EditorToolbarItem } from '@nuxt/ui'
 import UButton from '@nuxt/ui/components/Button.vue'
@@ -298,7 +299,10 @@ function removeLink(editor: Editor) {
             @click="openLink(editor)"
           />
           <template #content>
-            <div class="w-64 space-y-2 p-3">
+            <div
+              class="max-h-(--reka-popover-content-available-height) max-w-(--reka-popover-content-available-width) space-y-2 overflow-y-auto p-3"
+              :class="$slots['link-target'] ? 'w-80' : 'w-64'"
+            >
               <UInput
                 v-model="linkUrl"
                 size="sm"
@@ -326,6 +330,7 @@ function removeLink(editor: Editor) {
                 <UButton size="xs" :label="text.linkApply" @click="applyLink(editor)" />
               </div>
               <p role="status" class="text-xs text-muted empty:sr-only">{{ linkNotice }}</p>
+              <slot name="link-target" :pick="(href: string) => (linkUrl = href)" />
               <div
                 v-if="headings(editor).length > 0"
                 role="group"

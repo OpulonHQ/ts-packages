@@ -33,10 +33,10 @@ type PagesError = Forbidden | CmsNotFound
 export class Pages extends Context.Service<
   Pages,
   {
-    readonly list: () => Effect.Effect<
-      { rows: ReadonlyArray<PageSummary>; total: number },
-      Forbidden
-    >
+    /** `locale` is the content locale to give titles and paths in, where a page is available. */
+    readonly list: (
+      locale?: string,
+    ) => Effect.Effect<{ rows: ReadonlyArray<PageSummary>; total: number }, Forbidden>
     readonly listRevisions: (id: string, page?: number) => Effect.Effect<RevisionList, PagesError>
     readonly getRevision: (
       id: string,
@@ -119,9 +119,9 @@ export class Pages extends Context.Service<
             Effect.provideService(ContentLocales, locales),
           )
 
-        const toSummary = (row: DocumentRow<PageDocument>): PageSummary => {
+        const toSummary = (row: DocumentRow<PageDocument>, requested?: string): PageSummary => {
           const available = availableLocales(locales, row.draft.locales, true)
-          const shown = listLocale(locales, available)
+          const shown = listLocale(locales, available, requested)
           const own = row.draft.locales[shown]
           const system = row.key === null ? undefined : definitions.systemPages[row.key]
           return {
@@ -200,12 +200,12 @@ export class Pages extends Context.Service<
           getRevision: (id, revisionId) => documents.getRevision(id, revisionId),
           restoreRevision: (id, revisionId, version) =>
             documents.restoreRevision(id, revisionId, version).pipe(Effect.map(toPage)),
-          list: () =>
+          list: (locale) =>
             Effect.gen(function* () {
               yield* requirePermission('cms.pages.view')
               yield* ensureSystemPages
               const rows = yield* documents.list(null)
-              return { rows: rows.map(toSummary), total: rows.length }
+              return { rows: rows.map((row) => toSummary(row, locale)), total: rows.length }
             }),
           get: (id) => documents.get(id).pipe(Effect.map(toPage)),
           create: (draft) => documents.create(null, draft).pipe(Effect.map(toPage)),

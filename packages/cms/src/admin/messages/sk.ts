@@ -208,6 +208,17 @@ export default {
     target: 'Cieľ',
     collection: 'Kolekcia',
   },
+  linkTarget: {
+    search: 'Nájsť stránku alebo položku',
+    page: 'Stránka',
+    results: 'Stránky a položky',
+    headings: 'Nadpisy: {title}',
+    loading: 'Načítava sa…',
+    empty: 'Nič sa nenašlo.',
+    noHeadings: 'Nie sú tu žiadne nadpisy, na ktoré sa dá odkázať.',
+    unaddressed:
+      'Niektoré nadpisy chýbajú, lebo ešte nemajú adresu. Otvorte stránku alebo položku, v jej dialógu odkazu skopírujte adresu jedného z nich, potom uložte a publikujte.',
+  },
   errors: {
     failed: 'Akcia zlyhala. Skúste to znova.',
     taken: 'Túto hodnotu už má iná položka.',

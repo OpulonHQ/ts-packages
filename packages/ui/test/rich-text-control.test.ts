@@ -658,3 +658,45 @@ test('an image that cannot be looked up is announced as an image and keeps its r
   expect(editable()?.querySelector('img')?.hasAttribute('src')).toBe(false)
   expect(state.value).toBe(stored)
 })
+
+test('the link dialog offers what the caller puts in its link-target slot, and only Apply stores a picked address', async () => {
+  const state = reactive<{ value: string | null }>({ value: '<p>word</p>' })
+  document.body.innerHTML = '<div id="rich-text-target"></div>'
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/', component: defineComponent(() => () => h('div')) }],
+  })
+  const root = defineComponent(
+    () => () =>
+      h(UApp, null, {
+        default: () =>
+          h(
+            FieldRichText,
+            {
+              name: 'body',
+              label: 'Body',
+              modelValue: state.value,
+              'onUpdate:modelValue': (value: string | null | undefined) =>
+                (state.value = value ?? null),
+            },
+            {
+              'link-target': ({ pick }: { pick: (href: string) => void }) =>
+                h('button', { type: 'button', onClick: () => pick('/prices#fees') }, 'Prices'),
+            },
+          ),
+      }),
+  )
+  const app = createApp(root).use(uiPlugin).use(router)
+  app.mount('#rich-text-target')
+  onTestFinished(() => app.unmount())
+  await expect.poll(() => editable()?.textContent).toBe('word')
+
+  selectAll()
+  button('Link')?.click()
+  await expect.poll(() => button('Prices')).toBeDefined()
+  button('Prices')?.click()
+  await expect.poll(() => linkUrl()?.value).toBe('/prices#fees')
+  expect(state.value).toBe('<p>word</p>')
+  button('Apply')?.click()
+  await expect.poll(() => state.value).toBe('<p><a href="/prices#fees">word</a></p>')
+})

@@ -20,6 +20,7 @@ const server = { deps: { inline: [/better-auth/, /@opentelemetry\/semantic-conve
 const adminTests = [
   'fixtures/host/test/{shell,admin-languages,admin-catalogs,packages,email-log,email-templates,users-admin,audit-admin,admin-lifetime,admin-lifetime-drain,admin-lifetime-unmount,admin-lifetime-late-mount}.test.ts',
   'packages/{ui,admin}/test/**/*.test.ts',
+  'packages/cms/test/link-target.test.ts',
   'fixtures/host/test/media/admin.test.ts',
   'fixtures/host/test/admin-late-results.test.ts',
   'fixtures/host/test/turnstile-admin.test.ts',

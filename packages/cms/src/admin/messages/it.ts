@@ -215,6 +215,17 @@ export default {
     target: 'Destinazione',
     collection: 'Raccolta',
   },
+  linkTarget: {
+    search: 'Trova una pagina o un elemento',
+    page: 'Pagina',
+    results: 'Pagine ed elementi',
+    headings: 'Titoli di {title}',
+    loading: 'Caricamento…',
+    empty: 'Nessun risultato.',
+    noHeadings: 'Qui non ci sono titoli a cui collegarsi.',
+    unaddressed:
+      'Alcuni titoli mancano perché non hanno ancora un indirizzo. Apri la pagina o l’elemento, copia l’indirizzo di uno di essi nella finestra del link, poi salva e pubblica.',
+  },
   errors: {
     failed: 'L’azione non è riuscita. Riprova.',
     taken: 'Un altro elemento ha già questo valore.',

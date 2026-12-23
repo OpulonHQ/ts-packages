@@ -487,12 +487,23 @@ heading with no host code. Under a sticky header, offset the target in CSS:
 }
 ```
 
-To link to a heading from another page or item, use the copy button next to the heading in that
-list and paste the address in the other text's link dialog. The address is the public path of the
-page or item in the content language being edited, followed by `#<id>`. That is the published path
-while the document is published in that language, else the path in the form. The text of a document
-without a path, such as the site settings, gives `#<id>` alone. A heading that had no `id` gets one,
-so save and publish its document as well.
+To link to another page or item, search for it in the link dialog under "Find a page or item". The
+search covers the pages and the items of routed collections that are available in the content
+language being edited, by title and path, and shows only what the editor may view. Picking a result
+fills in its public path and lists its headings; picking a heading adds `#<id>`. Apply stores the
+address in the field. While the target is published in that language, the path and the headings are
+the published ones, else the draft's. Hidden sections and private fields are left out. A heading
+that has no `id` yet cannot be linked to, and the dialog says so. A heading that
+shares its `id` with an earlier one on the page is not listed, because a browser opens the earlier one.
+
+The link holds an address, not a reference. When the target's published path changes, the redirect
+that publishing adds sends visitors on, and browsers keep the `#<id>`. A deleted target leaves a
+broken link.
+
+The copy button next to a heading of the text being edited copies the same kind of address, to
+paste elsewhere: the published path while the document is published in that language, else the path
+in the form, followed by `#<id>`. The text of a document without a path, such as the site settings,
+gives `#<id>` alone. A heading that had no `id` gets one, so save and publish its document as well.
 
 Save keeps an `id` only on `h2` and `h3`, only when it is 1 to 64 letters, digits, `-` or `_`,
 and only the first time it appears in the field value. Any other `id` is dropped. Content written
@@ -509,7 +520,9 @@ document does not name, and the Read API's `collection()` lists it only in its a
 Admin lists show each row in its list locale: the default locale when available there, else the
 first available one, so the title and the public path (`/it/contatti`) are that locale's. Rows
 carry `locales`, the available ones, and `GET /collections/:collection/items?availableIn=it`
-lists the items available in Italian.
+lists the items available in Italian. With `?locale=it`, both `GET /pages` and the item list give the
+titles and paths of the rows available in Italian in Italian, and the item list searches and sorts by
+them. The other rows stay in their list locale.
 
 Publishing needs each required localized field filled in every available locale, or in the
 default locale, which the Read API falls back to.
