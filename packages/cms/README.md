@@ -710,6 +710,46 @@ discarded draft undoes them. The switch is per section, not per locale. A sectio
 key is visible, and showing a section again removes the key, so a page hidden and shown back
 equals its published version.
 
+## Publish a page for signed-in staff only
+
+The page settings have a **Signed-in staff only** switch. A page published with it opens at its
+normal address, but only for signed-in staff with the `cms.restricted.view` permission. The switch
+is part of the draft: it takes effect on publish, and revisions keep it. The pages list marks these
+pages, by the published version while there is one.
+
+`cms.restricted.view` opens these pages on the site and nothing else: no drafts, no cms screens.
+Super admins have it. Add it to your other staff roles yourself.
+
+For everyone else the address behaves as if the page were unpublished: `resolve()` answers not found,
+or the redirect rule that covers the address. Links, menus and system page paths to the page have the
+`href` null, and the sitemap leaves it out. Links typed as plain URLs and files in the media library
+are not protected.
+
+`createCmsClient().resolve(path)` handles these pages. When the public answer is an uncached not found
+or redirect, it asks `GET <apiPrefix>/cms/restricted?path=`, which answers the same page shape to
+permitted staff. In the browser the session cookie goes along on the site's own origin. With
+`cmsNitroPlugin` or `cmsNitroHooks`, server rendering forwards the visitor's cookie to that one
+endpoint and answers the HTML with `Cache-Control: private, no-store`, so a Nuxt site on them needs
+no change. A site that renders on a server without them does both itself:
+
+- It forwards the visitor's cookie to `<apiPrefix>/cms/restricted`, on its own origin, and to no
+  other read. Without the cookie staff get not found too.
+- It answers the HTML with `Cache-Control: private, no-store` whenever the answer it was built from
+  is not `public`, not found and redirects included. A cached page would be shown to everyone, and a
+  cached not found would be shown to staff.
+
+Host code that queries `cms.document` itself, such as a site search, must leave these pages out:
+
+```sql
+where published is not null and (published->>'restricted') is distinct from 'true'
+```
+
+`resolveLinks` from `@opulonjs/cms/server` leaves them out unless called with `{ restricted: true }`.
+
+An address with such a page answers `private, no-store`, while a missing one is publicly cacheable, so
+the headers show that something is there. **Unpublish these pages before you go back to a version of
+the package without this setting:** it would serve them to everyone.
+
 ## Redirect a whole path prefix
 
 A redirect whose source ends in `/*` matches every path below that prefix. Editors write it on
