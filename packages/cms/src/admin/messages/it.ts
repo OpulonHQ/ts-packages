@@ -254,6 +254,7 @@ export default {
     'cms.site.publish': 'Pubblicare le impostazioni del sito e i menu',
     'cms.redirects.view': 'Visualizzare i reindirizzamenti',
     'cms.redirects.edit': 'Creare, modificare e importare i reindirizzamenti',
+    'cms.restricted.view': 'Aprire sul sito le pagine per il personale che ha effettuato l’accesso',
   },
   audit: {
     'cms.page.restored': 'Pagina ripristinata nella bozza',

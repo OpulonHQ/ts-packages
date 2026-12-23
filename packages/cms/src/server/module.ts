@@ -94,7 +94,7 @@ export const cms = (options: CmsOptions) =>
               )
           }),
         ),
-        handlers(api),
+        handlers(api, options.definitions),
       ),
     layer: previewTokenLayer.pipe(
       Layer.provideMerge(
@@ -108,7 +108,7 @@ export const cms = (options: CmsOptions) =>
       Layer.provideMerge(Redirects.layer),
     ),
     contributes: [
-      ...cmsPermissions.map(cachePurgeStatusAccess),
+      ...cmsPermissions.filter((p) => p !== 'cms.restricted.view').map(cachePurgeStatusAccess),
       documentsSource('cms.pages', 'page'),
       ...Object.entries(options.definitions.collections)
         .filter(([, c]) => c.routed)
@@ -134,7 +134,10 @@ export const cms = (options: CmsOptions) =>
   })
 
 /** The editor (admin) endpoints. */
-const handlers = (api: HttpApi.HttpApi<'opulon', typeof CmsGroup | typeof CmsReadGroup>) =>
+const handlers = (
+  api: HttpApi.HttpApi<'opulon', typeof CmsGroup | typeof CmsReadGroup>,
+  definitions: CmsDefinitions,
+) =>
   HttpApiBuilder.group(api, 'cms', (h) =>
     Effect.gen(function* () {
       const pages = yield* Pages
@@ -142,6 +145,7 @@ const handlers = (api: HttpApi.HttpApi<'opulon', typeof CmsGroup | typeof CmsRea
       const settings = yield* Settings
       const menus = yield* Menus
       const redirects = yield* Redirects
+      const reader = yield* makeReader(definitions)
       return h
         .handle('listPageRevisions', ({ params, query }) =>
           pages.listRevisions(params.id, query.page),
@@ -224,5 +228,6 @@ const handlers = (api: HttpApi.HttpApi<'opulon', typeof CmsGroup | typeof CmsRea
         .handle('updateRedirect', ({ params, payload }) => redirects.update(params.id, payload))
         .handle('deleteRedirect', ({ params }) => redirects.remove(params.id))
         .handle('importRedirects', ({ payload }) => redirects.importCsv(payload.csv))
+        .handle('restricted', ({ query }) => preview(reader.restricted(query.path)))
     }),
   )

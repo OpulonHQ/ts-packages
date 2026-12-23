@@ -246,6 +246,7 @@ export default {
     'cms.site.publish': 'Zverejňovať nastavenia webu a menu',
     'cms.redirects.view': 'Zobraziť presmerovania',
     'cms.redirects.edit': 'Vytvárať, upravovať a importovať presmerovania',
+    'cms.restricted.view': 'Otvárať na webe stránky pre prihlásených zamestnancov',
   },
   audit: {
     'cms.page.restored': 'Stránka obnovená do konceptu',

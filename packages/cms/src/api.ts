@@ -436,11 +436,56 @@ export class PreviewToken extends HttpApiMiddleware.Service<PreviewToken>()(
   { error: PreviewRateLimited },
 ) {}
 
+/** One locale a page or item is published in, for hreflang and the locale switcher. */
+export const Alternate = Schema.Struct({ locale: Schema.String, path: Schema.String })
+export type Alternate = typeof Alternate.Type
+
+/** SEO of a page or item in one locale; `image` resolved (null when unset or gone). */
+export const PublicSeo = Schema.Struct({
+  title: Schema.String,
+  description: Schema.String,
+  image: Schema.NullOr(ResolvedMedia),
+  noindex: Schema.Boolean,
+  ...seoExtras,
+})
+export type PublicSeo = typeof PublicSeo.Type
+
+/**
+ * A field group's data in one locale: localized fields hold that locale's value (falling back
+ * to the default locale), media fields a `ResolvedMedia` (null when gone), link fields a
+ * `ResolvedLink`; reference fields keep item ids (read them with `collections/:key?ids=`).
+ */
+export const PublicData = Schema.Record(Schema.String, Schema.Unknown)
+export type PublicData = typeof PublicData.Type
+
+const routedFields = {
+  id: Schema.String,
+  locale: Schema.String,
+  /** The document's public path in `locale`: the canonical. */
+  path: Schema.String,
+  /** Every locale it is published in, this one included, in content locale order. */
+  alternates: Schema.Array(Alternate),
+  seo: PublicSeo,
+  publishedAt: Schema.String,
+}
+
+export const ResolvedPage = Schema.Struct({
+  kind: Schema.Literal('page'),
+  ...routedFields,
+  /** The system page key, or null for an editor's page. */
+  systemKey: Schema.NullOr(Schema.String),
+  sections: Schema.Array(
+    Schema.Struct({ id: Schema.String, type: Schema.String, data: PublicData }),
+  ),
+})
+export type ResolvedPage = typeof ResolvedPage.Type
+
 const id = { id: Schema.String }
 const collection = { collection: Schema.String }
 const key = { key: Schema.String }
 const loadedVersion = { version: Schema.NumberFromString.check(Schema.isInt()) }
 const localeQuery = { locale: Schema.optionalKey(Schema.String) }
+const pathQuery = { path: Schema.String.check(Schema.isMaxLength(2048)) }
 const previewQuery = { ...localeQuery, token: Schema.optionalKey(Schema.String) }
 
 export const CmsGroup = HttpApiGroup.make('cms')
@@ -822,6 +867,13 @@ export const CmsGroup = HttpApiGroup.make('cms')
       error: CmsInvalid,
     }).annotate(Policy, 'cms.redirects.edit'),
   )
+  .add(
+    HttpApiEndpoint.get('restricted', '/restricted', {
+      query: pathQuery,
+      success: ResolvedPage,
+      error: CmsNotFound,
+    }).annotate(Policy, 'cms.restricted.view'),
+  )
   .middleware(Authorization)
 
 // ---------------------------------------------------------------------------------------------
@@ -844,28 +896,6 @@ export const ResolvedLink = Schema.Union([
   Schema.Struct({ type: Schema.Literal('url'), url: Schema.String, ...href }),
 ])
 export type ResolvedLink = typeof ResolvedLink.Type
-
-/** One locale a page or item is published in, for hreflang and the locale switcher. */
-export const Alternate = Schema.Struct({ locale: Schema.String, path: Schema.String })
-export type Alternate = typeof Alternate.Type
-
-/** SEO of a page or item in one locale; `image` resolved (null when unset or gone). */
-export const PublicSeo = Schema.Struct({
-  title: Schema.String,
-  description: Schema.String,
-  image: Schema.NullOr(ResolvedMedia),
-  noindex: Schema.Boolean,
-  ...seoExtras,
-})
-export type PublicSeo = typeof PublicSeo.Type
-
-/**
- * A field group's data in one locale: localized fields hold that locale's value (falling back
- * to the default locale), media fields a `ResolvedMedia` (null when gone), link fields a
- * `ResolvedLink`; reference fields keep item ids (read them with `collections/:key?ids=`).
- */
-export const PublicData = Schema.Record(Schema.String, Schema.Unknown)
-export type PublicData = typeof PublicData.Type
 
 type PublicValue<F> = F extends { readonly kind: 'list'; readonly item: infer I }
   ? ReadonlyArray<{ readonly id: string; readonly data: PublicFields<I> }>
@@ -894,28 +924,6 @@ export type SectionData<
   Definitions extends { readonly sections: Readonly<Record<string, FieldGroup>> },
   Type extends keyof Definitions['sections'],
 > = PublicDataOf<Definitions['sections'][Type]>
-
-const routedFields = {
-  id: Schema.String,
-  locale: Schema.String,
-  /** The document's public path in `locale`: the canonical. */
-  path: Schema.String,
-  /** Every locale it is published in, this one included, in content locale order. */
-  alternates: Schema.Array(Alternate),
-  seo: PublicSeo,
-  publishedAt: Schema.String,
-}
-
-export const ResolvedPage = Schema.Struct({
-  kind: Schema.Literal('page'),
-  ...routedFields,
-  /** The system page key, or null for an editor's page. */
-  systemKey: Schema.NullOr(Schema.String),
-  sections: Schema.Array(
-    Schema.Struct({ id: Schema.String, type: Schema.String, data: PublicData }),
-  ),
-})
-export type ResolvedPage = typeof ResolvedPage.Type
 
 export const ResolvedItem = Schema.Struct({
   kind: Schema.Literal('item'),
@@ -1036,7 +1044,7 @@ const xml = Schema.String.pipe(HttpApiSchema.asText({ contentType: 'application/
 export const CmsReadGroup = HttpApiGroup.make('cms.read')
   .add(
     HttpApiEndpoint.get('resolve', '/resolve', {
-      query: { path: Schema.String.check(Schema.isMaxLength(2048)) },
+      query: pathQuery,
       success: ResolveResult,
     }),
   )

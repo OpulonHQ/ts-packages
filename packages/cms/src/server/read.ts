@@ -1,4 +1,4 @@
-import { ContentLocales } from '@opulonjs/core'
+import { ContentLocales, requirePermission } from '@opulonjs/core'
 import { mediaCacheTag } from '@opulonjs/media/api'
 import { MediaLibrary, type ResolvedMedia } from '@opulonjs/media/server'
 import { Effect, Option, Schema } from 'effect'
@@ -69,7 +69,11 @@ const parseSort = (
 export const resolveContent = (
   locale: string,
   contents: ReadonlyArray<{ readonly group: FieldGroup; readonly data: PublicData }>,
-  extra: { readonly media?: ReadonlyArray<string>; readonly links?: ReadonlyArray<Link> } = {},
+  extra: {
+    readonly media?: ReadonlyArray<string>
+    readonly links?: ReadonlyArray<Link>
+    readonly restricted?: boolean
+  } = {},
 ) =>
   Effect.gen(function* () {
     const media = yield* MediaLibrary
@@ -87,7 +91,7 @@ export const resolveContent = (
         if (field.kind === 'link' && isLink(value)) links.push(value)
       })
     const [resolved, linked] = yield* Effect.all(
-      [media.resolve(mediaIds, locale), resolveLinks(links, locale).pipe(Effect.orDie)],
+      [media.resolve(mediaIds, locale), resolveLinks(links, locale, extra).pipe(Effect.orDie)],
       { concurrency: 'unbounded' },
     )
     const mediaOf = (id: string | null): ResolvedMedia | null =>
@@ -110,7 +114,8 @@ export const resolveContent = (
 
 /**
  * The Read API (TSPACK-11 §11): published content only, for anyone. Every method answers with
- * the Cache-Tags its body depends on (see `cacheTags`).
+ * the Cache-Tags its body depends on (see `cacheTags`). `restricted` alone is for signed-in staff,
+ * and checks the actor's permission itself.
  */
 export const makeReader = (definitions: CmsDefinitions) =>
   Effect.gen(function* () {
@@ -153,7 +158,6 @@ export const makeReader = (definitions: CmsDefinitions) =>
         ? { body: { kind: 'redirect', locale, to, status }, tags: routes }
         : notFound(locale)
 
-    /** The published page or item at `path` in `locale`. */
     const publishedAt = (locale: string, path: string) =>
       sql`select d.id, d.kind, d.key, d.published, d.published_at,
           not ${unrestricted(sql)} as restricted
@@ -162,7 +166,6 @@ export const makeReader = (definitions: CmsDefinitions) =>
         Effect.map((rows) => decodePublished(rows)[0]),
       )
 
-    /** A row of `publishedAt`, rendered for the site. */
     const render = (row: typeof PublishedRow.Type, locale: string, path: string) =>
       Effect.gen(function* () {
         const paths = yield* sql<Alternate>`
@@ -193,7 +196,7 @@ export const makeReader = (definitions: CmsDefinitions) =>
           const content = yield* publicContent(
             locale,
             sections.map(({ section, group }) => ({ group, data: section.data })),
-            { media: seo.image === null ? [] : [seo.image] },
+            { media: seo.image === null ? [] : [seo.image], restricted: row.restricted },
           )
           return Option.some<Tagged<ResolveResult>>({
             body: {
@@ -230,25 +233,32 @@ export const makeReader = (definitions: CmsDefinitions) =>
         })
       })
 
+    const locate = (raw: string) => {
+      let decoded: string
+      try {
+        decoded = decodeURIComponent(raw)
+      } catch {
+        return { answer: notFound(defaultLocale) }
+      }
+      // Only site paths (the redirects' rules: no `//`, `\`, control characters, query or
+      // fragment), so a canonical redirect below never points off the site.
+      const canonical = canonicalPath(decoded)
+      if (canonical === undefined) return { answer: notFound(defaultLocale) }
+      const { locale, path, prefixed } = splitPublicPath(locales, canonical)
+      // Longer paths are refused on write: none is published.
+      if (path.length > maxPathLength) return { answer: notFound(locale) }
+      // One canonical form per page: no empty or dot segments, no trailing slash, no prefix
+      // for the default locale.
+      if (canonical !== decoded || (prefixed && locale === defaultLocale))
+        return { answer: redirect(locale, pathOf(locale, path), 301) }
+      return { locale, path }
+    }
+
     const resolve = (raw: string) =>
       Effect.gen(function* () {
-        let decoded: string
-        try {
-          decoded = decodeURIComponent(raw)
-        } catch {
-          return notFound(defaultLocale)
-        }
-        // Only site paths (the redirects' rules: no `//`, `\`, control characters, query or
-        // fragment), so a canonical redirect below never points off the site.
-        const canonical = canonicalPath(decoded)
-        if (canonical === undefined) return notFound(defaultLocale)
-        const { locale, path, prefixed } = splitPublicPath(locales, canonical)
-        // Longer paths are refused on write: none is published.
-        if (path.length > maxPathLength) return notFound(locale)
-        // One canonical form per page: no empty or dot segments, no trailing slash, no prefix
-        // for the default locale.
-        if (canonical !== decoded || (prefixed && locale === defaultLocale))
-          return redirect(locale, pathOf(locale, path), 301)
+        const at = locate(raw)
+        if (at.answer) return at.answer
+        const { locale, path } = at
         const row = yield* publishedAt(locale, path)
         if (row && !row.restricted) {
           const found = yield* render(row, locale, path)
@@ -262,6 +272,19 @@ export const makeReader = (definitions: CmsDefinitions) =>
         }
         return row?.restricted ? { ...answer, tags: null } : answer
       }).pipe(Effect.orDie)
+
+    const restricted = (raw: string) =>
+      Effect.gen(function* () {
+        yield* requirePermission('cms.restricted.view')
+        const missing = new CmsNotFound({ id: raw })
+        const at = locate(raw)
+        if (at.answer) return yield* missing
+        const row = yield* publishedAt(at.locale, at.path)
+        if (!row?.restricted) return yield* missing
+        const found = yield* render(row, at.locale, at.path)
+        if (Option.isNone(found) || found.value.body.kind !== 'page') return yield* missing
+        return found.value.body
+      }).pipe(Effect.catchTag('SqlError', Effect.die))
 
     const site = (requested: string | undefined) =>
       Effect.gen(function* () {
@@ -462,5 +485,5 @@ export const makeReader = (definitions: CmsDefinitions) =>
         }
       })
 
-    return { resolve, site, collection }
+    return { resolve, restricted, site, collection }
   })

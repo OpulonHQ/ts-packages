@@ -1,5 +1,12 @@
-import type { PageDocument, PageSummary, PublicSite, ResolveResult } from '@opulonjs/cms/api'
+import type {
+  PageDocument,
+  PageSummary,
+  PublicSite,
+  ResolvedPage,
+  ResolveResult,
+} from '@opulonjs/cms/api'
 import { expect, test } from 'vitest'
+import { files } from '../media/helpers.ts'
 import { page, section, useCmsHost } from './helpers.ts'
 
 const host = useCmsHost()
@@ -33,7 +40,7 @@ test('a restricted page answers as if it were unpublished, and nothing about its
   expect((await resolve('/handbook/other')).headers.get('cache-control')).toContain('public')
 })
 
-test('links, menus, system pages and the sitemap leave a restricted page out until it is published unrestricted', async () => {
+test('links, menus, system pages and the sitemap follow the published setting, not the draft', async () => {
   const target = page({ en: '/staff-news' })
   const id = await publish(restrict(target))
   const { rows } = (await host.call<{ rows: ReadonlyArray<PageSummary> }>('GET', '/pages')).body
@@ -89,10 +96,76 @@ test('links, menus, system pages and the sitemap leave a restricted page out unt
   await host.publish(id)
   expect(host.purged.flat()).toEqual(expect.arrayContaining([`cms:page:${id}`, 'cms:routes']))
   await host.publish(contact)
-  expect(await seen()).toEqual({
+  const shown = {
     menu: '/staff-news',
     system: '/contact',
     cards: cards('/staff-news'),
     sitemap: ['/contact', '/staff-news'],
+  }
+  expect(await seen()).toEqual(shown)
+
+  await host.save(id, restrict(target))
+  await host.save(contact, restrict(contactPage))
+  expect(await seen()).toEqual(shown)
+  await host.publish(id)
+  await host.publish(contact)
+  expect(await seen()).toEqual(leftOut)
+})
+
+const viewer = ['cms.restricted.view']
+const open = (path: string, as: ReadonlyArray<string> | null = viewer) =>
+  host.call<ResolvedPage>('GET', `/restricted?path=${encodeURIComponent(path)}`, { as })
+
+test('staff with the permission open a restricted page with its images and its links to other restricted pages', async () => {
+  const image = await host.upload(files.png(800, 600), 'rota.png', { en: 'Rota' })
+  const linked = await publish(restrict(page({ en: '/rota/archive', it: '/turni/archivio' })))
+  const card = { title: { en: 'Archive' }, link: { type: 'page', id: linked } }
+  const id = await publish(
+    restrict(
+      page({ en: '/rota', it: '/turni' }, [
+        section('hero', { title: { en: 'Rota' }, image }),
+        section('cards', { cards: [{ id: crypto.randomUUID(), data: card }] }),
+      ]),
+    ),
+  )
+
+  const answer = await open('/it/turni')
+  expect(answer.status).toBe(200)
+  expect(answer.body).toMatchObject({
+    kind: 'page',
+    id,
+    locale: 'it',
+    path: '/it/turni',
+    alternates: [
+      { locale: 'en', path: '/rota' },
+      { locale: 'it', path: '/it/turni' },
+    ],
+    sections: [
+      { data: { title: 'Rota', image: { id: image } } },
+      { data: { cards: [{ data: { link: { id: linked, href: '/it/turni/archivio' } } }] } },
+    ],
   })
+  expect(answer.headers.get('cache-control')).toBe('private, no-store')
+  expect(answer.headers.get('cache-tag')).toBeNull()
+
+  expect((await open('/rota', null)).status).toBe(401)
+  expect((await open('/rota', ['cms.pages.view', 'cms.pages.edit'])).status).toBe(403)
+})
+
+test('the restricted endpoint answers 404 for any page that is not published as restricted', async () => {
+  await publish(page({ en: '/open' }))
+  await host.create(restrict(page({ en: '/restricted-draft' })))
+  for (const path of ['/open', '/restricted-draft', '/nowhere', '/%2Fevil.example']) {
+    const answer = await open(path)
+    expect(answer.status, path).toBe(404)
+    expect(answer.headers.get('cache-control')).toBe('private, no-store')
+  }
+})
+
+test('cms.restricted.view alone opens no cms screen, preview or cache purge status', async () => {
+  const id = await publish(restrict(page({ en: '/staff-only' })))
+  for (const path of ['/pages', `/pages/${id}`, `/pages/${id}/preview`])
+    expect((await host.call('GET', path, { as: viewer })).status, path).toBe(403)
+  const purges = await host.fetchAs(viewer)('https://host.test/api/cache-purges')
+  expect(purges.status).toBe(403)
 })

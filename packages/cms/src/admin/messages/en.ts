@@ -247,6 +247,7 @@ export default {
     'cms.site.publish': 'Publish site settings and menus',
     'cms.redirects.view': 'View redirects',
     'cms.redirects.edit': 'Create, edit and import redirects',
+    'cms.restricted.view': 'Open pages for signed-in staff on the site',
   },
   audit: {
     'cms.page.restored': 'Page restored to draft',

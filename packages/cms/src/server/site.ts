@@ -44,11 +44,17 @@ const maxLabel = 100
  * Null when the target is not published (or not available) in the locale, or is published for
  * signed-in staff only. `tags` are the
  * Cache-Tags whose purge changes an href: the targets', or `cms:routes` for a system page that
- * does not exist yet.
+ * does not exist yet. `restricted` keeps the hrefs of pages for signed-in staff: only for an
+ * answer to staff who may open them.
  */
-export const resolveLinks = (links: ReadonlyArray<Link>, locale: string) =>
+export const resolveLinks = (
+  links: ReadonlyArray<Link>,
+  locale: string,
+  { restricted = false }: { readonly restricted?: boolean } = {},
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient
+    const visible = restricted ? sql`true` : unrestricted(sql)
     const locales = yield* ContentLocales
     const ids = [
       ...new Set(links.flatMap((l) => (l.type === 'page' || l.type === 'item' ? [l.id] : []))),
@@ -59,9 +65,10 @@ export const resolveLinks = (links: ReadonlyArray<Link>, locale: string) =>
         ? []
         : (yield* sql<{ id: string; path: string }>`select d.id, p.path
               from cms.path p join cms.document d on d.id = p.document_id
-              where p.locale = ${locale} and d.id in ${sql.in(ids)} and ${unrestricted(sql)}`).map(
-            (r) => [r.id, publicPath(locales, locale, r.path)],
-          ),
+              where p.locale = ${locale} and d.id in ${sql.in(ids)} and ${visible}`).map((r) => [
+            r.id,
+            publicPath(locales, locale, r.path),
+          ]),
     )
     const systemPages =
       keys.length === 0
@@ -69,7 +76,7 @@ export const resolveLinks = (links: ReadonlyArray<Link>, locale: string) =>
         : yield* sql<{ key: string; id: string; path: string | null }>`
             select d.key, d.id, p.path from cms.document d
             left join cms.path p on p.document_id = d.id and p.locale = ${locale}
-              and ${unrestricted(sql)}
+              and ${visible}
             where d.kind = 'page' and d.key in ${sql.in(keys)}`
     const byKey = new Map(
       systemPages.map((r) => [r.key, r.path === null ? null : publicPath(locales, locale, r.path)]),
