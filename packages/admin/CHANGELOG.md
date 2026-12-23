@@ -1,5 +1,12 @@
 # @opulonjs/admin
 
+## 0.12.0
+
+### Patch Changes
+
+- @opulonjs/core@0.12.0
+  - @opulonjs/ui@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes
