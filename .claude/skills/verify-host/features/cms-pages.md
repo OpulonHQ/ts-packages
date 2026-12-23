@@ -13,7 +13,7 @@ Editors create a page, set a path and availability per language, add sections, s
 - `read-api` `GET /api/cms/resolve?path=<path>` 200, Cache-Tag containing `cms` and `cms:page:<id>`, `public, max-age=0, s-maxage=3600`.
 - `redirects` changing a published path adds a redirect.
 - `prefix-redirects` (`journeys/cms-prefix-redirects.mjs`) the Redirects form saves `/blog/*` to `/news/*`, refuses the way back as a loop, and a CSV import adds more; the Read API keeps the rest of the address, and exact redirects, longer prefixes and published pages win.
-- `collection-filters` a collection's list offers one filter per field its definition's `filters` names (posts: Categories, Kind), then Language and Status; collections without `filters` show only the last two.
+- `collection-filters` a collection's list offers one filter per field its definition's `filters` names (posts: Categories, Kind).
 - `state-filters` (`journeys/cms-state-filters.mjs`) Pages and every collection list have a `Status` filter; Pages and routed collections also have `Search engines` (`Hidden`, `Not hidden`), where hidden means noindex in at least one language the draft is available in.
 - `list-field` a list field (`Cards` in the Cards section, `Questions` on posts, `Offices` in site settings) shows its items in order, each with `Move item <n> up`, `Move item <n> down`, `Remove item <n>` and a drag grip, and `Add item` below.
 - `live-preview` the page editor's three panes (Page outline, Preview, the selection's inputs): the frame (`/site/?preview=<id>&locale=<locale>`, served by the fixture Worker) shows unsaved edits, a click in the frame focuses that field's input, the panes stack at phone width.
