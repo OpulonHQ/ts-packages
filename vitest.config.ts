@@ -43,6 +43,7 @@ const adminTests = [
   'fixtures/host/test/cms/private-fields-admin.test.ts',
   'fixtures/host/test/cms/rich-text-formats-admin.test.ts',
   'fixtures/host/test/cms/rich-text-images-admin.test.ts',
+  'fixtures/host/test/cms/rich-text-links-admin.test.ts',
 ]
 
 export default defineConfig({

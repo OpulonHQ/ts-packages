@@ -36,4 +36,8 @@ export interface CmsAdminContext {
   readonly contentLocale: Ref<string | undefined>
 }
 
+export const documentPathKey: InjectionKey<Ref<string | undefined>> = Symbol(
+  '@opulonjs/cms/documentPath',
+)
+
 export const cmsContextKey: InjectionKey<CmsAdminContext> = Symbol('@opulonjs/cms/admin')

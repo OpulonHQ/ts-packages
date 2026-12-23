@@ -8,10 +8,11 @@ import { UCard } from '@opulonjs/ui'
 import ConfirmDialog from '@opulonjs/ui/components/ConfirmDialog'
 import LocaleSwitch from '@opulonjs/ui/components/LocaleSwitch'
 import PageHeader from '@opulonjs/ui/components/PageHeader'
-import { computed, ref, shallowRef, watch, useTemplateRef } from 'vue'
+import { computed, provide, ref, shallowRef, watch, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { type Item, type ItemDocument, labelText, type PageLocale } from '../api.ts'
 import { emptyLocale } from '../localize.ts'
+import { documentPathKey } from './context.ts'
 import RevisionHistory from './RevisionHistory.vue'
 import FieldsForm from './FieldsForm.vue'
 import LocaleAvailability from './LocaleAvailability.vue'
@@ -19,6 +20,7 @@ import LocaleDetails from './LocaleDetails.vue'
 import PublishActions from './PublishActions.vue'
 import ActionStatus from './ActionStatus.vue'
 import {
+  documentPath,
   useAction,
   useCmsContext,
   useContent,
@@ -53,6 +55,18 @@ const canEdit = computed(() => content.can('cms.collections.edit'))
 const locked = computed(() => !canEdit.value || pending.value || revisionPending.value)
 const contentLocale = useContentLocale(() => locales.value, status)
 const form = useTemplateRef<HTMLFormElement>('form')
+provide(
+  documentPathKey,
+  computed(() =>
+    item.value && draft.value
+      ? documentPath(
+          locales.value,
+          { draft: draft.value, published: item.value.published },
+          contentLocale.value,
+        )
+      : undefined,
+  ),
+)
 useFocusReturn(
   () => pending.value || revisionPending.value,
   () => form.value,

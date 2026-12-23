@@ -30,6 +30,7 @@ import {
   type RedirectInput,
   type RefusedField,
 } from '../api.ts'
+import { publicPath } from '../public.ts'
 import { httpUrl } from '../site/live-preview.ts'
 
 /**
@@ -177,6 +178,16 @@ export const shownLocale = (locales: ReadonlyArray<string>, locale: string | und
   locale !== undefined && locales.includes(locale) ? locale : (locales[0] ?? '')
 
 type Locales = { readonly locales: Readonly<Record<string, PageLocale>> }
+
+export const documentPath = (
+  locales: ReadonlyArray<string>,
+  { draft, published }: { readonly draft: Locales; readonly published: Locales | null },
+  locale: string,
+) => {
+  const live = published?.locales[locale]
+  const path = live?.available ? live.path : draft.locales[locale]?.path.trim()
+  return path ? publicPath(locales, locale, path) : undefined
+}
 
 export const viewLinks = (
   { live, preview }: Pick<CmsAdminContext, 'live' | 'preview'>,

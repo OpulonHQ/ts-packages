@@ -9,8 +9,9 @@ import FieldText from '@opulonjs/ui/components/Field/Text'
 import FieldTextarea from '@opulonjs/ui/components/Field/Textarea'
 import FieldToggle from '@opulonjs/ui/components/Field/Toggle'
 import { defaultRichTextToolbar, type RichTextTool, UButton } from '@opulonjs/ui'
-import { computed, defineAsyncComponent } from 'vue'
+import { computed, defineAsyncComponent, inject } from 'vue'
 import { type Field, labelText } from '../api.ts'
+import { documentPathKey } from './context.ts'
 import LinkControl from './LinkControl.vue'
 import ReferenceControl from './ReferenceControl.vue'
 import EditorFailed from './EditorFailed.vue'
@@ -33,6 +34,7 @@ const props = defineProps<{
 
 const { locale } = useI18n()
 const { widgets } = useCmsContext()
+const path = inject(documentPathKey, undefined)
 const help = computed(() => labelText(props.field.help, locale.value) || undefined)
 const items = computed(() =>
   (props.field.options ?? []).map((o) => ({
@@ -117,6 +119,7 @@ const select = computed({
     :disabled="disabled"
     :resolve-image="resolveImage"
     heading-ids
+    :path="path"
   >
     <template #image="{ insert, focus, button }">
       <MediaPicker
