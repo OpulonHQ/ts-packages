@@ -5,10 +5,11 @@ import LocaleSwitch from '@opulonjs/ui/components/LocaleSwitch'
 import FieldToggle from '@opulonjs/ui/components/Field/Toggle'
 import PageHeader from '@opulonjs/ui/components/PageHeader'
 import { useResizable } from '@opulonjs/ui'
-import { computed, nextTick, ref, shallowRef, useId, watch, useTemplateRef } from 'vue'
+import { computed, nextTick, provide, ref, shallowRef, useId, watch, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Page, PageDocument, PageLocale } from '../api.ts'
 import { emptyLocale } from '../localize.ts'
+import { documentPathKey } from './context.ts'
 import RevisionHistory from './RevisionHistory.vue'
 import FieldsForm from './FieldsForm.vue'
 import LocaleAvailability from './LocaleAvailability.vue'
@@ -18,6 +19,7 @@ import PreviewPane from './PreviewPane.vue'
 import PublishActions from './PublishActions.vue'
 import ActionStatus from './ActionStatus.vue'
 import {
+  documentPath,
   firstControl,
   type PageSelection,
   pageTitle,
@@ -68,6 +70,18 @@ const canEdit = computed(() => pages.can('cms.pages.edit'))
 const locked = computed(() => !canEdit.value || pending.value || revisionPending.value)
 const form = useTemplateRef<HTMLFormElement>('form')
 const contentLocale = useContentLocale(() => locales.value, status)
+provide(
+  documentPathKey,
+  computed(() =>
+    page.value && draft.value
+      ? documentPath(
+          locales.value,
+          { draft: draft.value, published: page.value.published },
+          contentLocale.value,
+        )
+      : undefined,
+  ),
+)
 useFocusReturn(
   () => pending.value || revisionPending.value,
   () => form.value,

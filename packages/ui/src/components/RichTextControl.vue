@@ -43,6 +43,8 @@ const props = withDefaults(
      * only where the stored HTML keeps `id` on h2/h3, as the cms sanitizer does.
      */
     headingIds?: boolean
+    /** The public path of the document the text belongs to: a copied heading address starts with it. */
+    path?: string | undefined
     /** Offers "Open in new tab" in the link popover; turn it off where the stored HTML drops it. */
     newTabLinks?: boolean
     /** Looks up the image to show for an id the model holds. */
@@ -195,10 +197,12 @@ const linkOpen = ref(false)
 const linkUrl = ref('')
 const linkNewTab = ref(false)
 const linkNewTabId = useId()
+const linkNotice = ref('')
 function openLink(editor: Editor) {
   const { href, target } = editor.getAttributes('link')
   linkUrl.value = String(href ?? '')
   linkNewTab.value = target === '_blank'
+  linkNotice.value = ''
 }
 function applyLink(editor: Editor) {
   const href = linkUrl.value.trim()
@@ -233,6 +237,19 @@ function linkHeading(editor: Editor, pos: number) {
     })
     .run()
   linkOpen.value = false
+}
+async function copyHeading(editor: Editor, heading: { pos: number; text: string }) {
+  const id = (): unknown => editor.state.doc.nodeAt(heading.pos)?.attrs.id
+  if (!id()) editor.view.dispatch(assignHeadingIds(editor.state.tr))
+  const address = `${props.path ?? ''}#${String(id())}`
+  linkNotice.value = ''
+  try {
+    await navigator.clipboard.writeText(address)
+    linkNotice.value = text.value.linkCopied(heading.text)
+  } catch {
+    linkUrl.value = address
+    linkNotice.value = text.value.linkCopyRefused
+  }
 }
 function removeLink(editor: Editor) {
   editor.chain().focus().extendMarkRange('link').unsetLink().run()
@@ -308,6 +325,7 @@ function removeLink(editor: Editor) {
                 />
                 <UButton size="xs" :label="text.linkApply" @click="applyLink(editor)" />
               </div>
+              <p role="status" class="text-xs text-muted empty:sr-only">{{ linkNotice }}</p>
               <div
                 v-if="headings(editor).length > 0"
                 role="group"
@@ -315,17 +333,29 @@ function removeLink(editor: Editor) {
                 class="flex max-h-48 flex-col gap-1 overflow-y-auto border-t border-default pt-2"
               >
                 <p class="text-xs text-muted">{{ text.linkHeadings }}</p>
-                <UButton
+                <div
                   v-for="heading in headings(editor)"
                   :key="heading.pos"
-                  size="xs"
-                  color="neutral"
-                  variant="ghost"
-                  icon="i-lucide-heading"
-                  :label="heading.text"
-                  class="justify-start text-left"
-                  @click="linkHeading(editor, heading.pos)"
-                />
+                  class="flex items-center gap-1"
+                >
+                  <UButton
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    icon="i-lucide-heading"
+                    :label="heading.text"
+                    class="min-w-0 flex-1 justify-start text-left"
+                    @click="linkHeading(editor, heading.pos)"
+                  />
+                  <UButton
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    icon="i-lucide-copy"
+                    :aria-label="text.linkCopyHeading(heading.text)"
+                    @click="copyHeading(editor, heading)"
+                  />
+                </div>
               </div>
             </div>
           </template>

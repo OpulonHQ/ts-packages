@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { createApp, defineComponent, h, reactive } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import FieldRichText from '../src/components/Field/RichText.vue'
@@ -10,7 +10,7 @@ import {
   type RichTextImage,
   type RichTextTool,
 } from '../src/fields.ts'
-import { UApp, uiPlugin } from '../src/index.ts'
+import { nuxtUiEn, nuxtUiIt, nuxtUiSk, UApp, uiPlugin } from '../src/index.ts'
 
 test('a mounted rich text control follows disabled in both directions, editable and announced', async ({
   onTestFinished,
@@ -231,21 +231,31 @@ test('a colour tool shows a stored colour it allows and plain text for one it do
   )
 })
 
-const mountHeadings = (stored: string, headingIds = true) => {
+const mountHeadings = (
+  stored: string,
+  headingIds = true,
+  path?: string,
+  locale: typeof nuxtUiEn | typeof nuxtUiSk | typeof nuxtUiIt = nuxtUiEn,
+) => {
   const state = reactive<{ value: string | null }>({ value: stored })
   let control: { insert: (content: string) => void } | null = null
   const root = defineComponent(
     () => () =>
-      h(UApp, null, {
-        default: () =>
-          h(RichTextControl, {
-            ref: (instance: unknown) => (control = instance as typeof control),
-            modelValue: state.value,
-            'onUpdate:modelValue': (value: string | null | undefined) =>
-              (state.value = value ?? null),
-            headingIds,
-          }),
-      }),
+      h(
+        UApp,
+        { locale },
+        {
+          default: () =>
+            h(RichTextControl, {
+              ref: (instance: unknown) => (control = instance as typeof control),
+              modelValue: state.value,
+              'onUpdate:modelValue': (value: string | null | undefined) =>
+                (state.value = value ?? null),
+              headingIds,
+              path,
+            }),
+        },
+      ),
   )
   document.body.innerHTML = '<div id="rich-text-headings"></div>'
   const router = createRouter({
@@ -414,6 +424,65 @@ test('linking a new-tab link to a heading makes it an in-page link', async () =>
   await expect.poll(() => button('Fees')).toBeDefined()
   button('Fees')?.click()
   await expect.poll(() => state.value).toContain('<a href="#fees">word</a>')
+})
+
+const clipboard = () => {
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+  onTestFinished(() => writeText.mockRestore())
+  return writeText
+}
+const announced = () => document.querySelector('[role="dialog"] [role="status"]')?.textContent
+
+test('the link dialog copies the address of a heading at the path of its document, and the text stays as it is', async () => {
+  const writeText = clipboard()
+  const stored = '<p>word</p><h2 id="fees">Fees</h2><h3>Terms</h3>'
+  const { state } = mountHeadings(stored, true, '/it/prices')
+  await expect.poll(() => editable()?.textContent).toBe('wordFeesTerms')
+
+  button('Link')?.click()
+  await expect.poll(() => button('Copy the address of Fees')).toBeDefined()
+  button('Copy the address of Fees')?.click()
+  await expect.poll(() => writeText.mock.calls).toEqual([['/it/prices#fees']])
+  await expect.poll(announced).toBe('Address copied: Fees')
+  expect(button('Fees')).toBeDefined()
+  expect(state.value).toBe(stored)
+})
+
+test('copying the address of a heading without an id gives it one, and only the anchor is copied without a path', async () => {
+  const writeText = clipboard()
+  const { state } = mountHeadings('<p>word</p><h2>Fees</h2>')
+  await expect.poll(() => editable()?.textContent).toBe('wordFees')
+
+  button('Link')?.click()
+  await expect.poll(() => button('Copy the address of Fees')).toBeDefined()
+  button('Copy the address of Fees')?.click()
+  await expect.poll(() => writeText.mock.calls.length).toBe(1)
+  const [address] = writeText.mock.calls[0]!
+  expect(address).toMatch(/^#h-[0-9a-f]{8}$/)
+  await expect.poll(() => state.value).toBe(`<p>word</p><h2 id="${address.slice(1)}">Fees</h2>`)
+})
+
+test('an address the clipboard refuses goes to the address field to be copied by hand', async () => {
+  clipboard().mockRejectedValue(new Error('denied'))
+  mountHeadings('<p>word</p><h2 id="fees">Fees</h2>', true, '/prices')
+  await expect.poll(() => editable()?.textContent).toBe('wordFees')
+
+  button('Link')?.click()
+  await expect.poll(() => button('Copy the address of Fees')).toBeDefined()
+  button('Copy the address of Fees')?.click()
+  await expect.poll(() => linkUrl()?.value).toBe('/prices#fees')
+  expect(announced()).toBe('Copying was not allowed. Copy the address from the field above.')
+})
+
+test.each([
+  ['English', nuxtUiEn, 'Link', 'Copy the address of Fees'],
+  ['Slovak', nuxtUiSk, 'Odkaz', 'Kopírovať adresu nadpisu: Fees'],
+  ['Italian', nuxtUiIt, 'Link', 'Copia l’indirizzo del titolo: Fees'],
+])('the copy button names its heading in %s', async (_, locale, link, name) => {
+  mountHeadings('<p>word</p><h2 id="fees">Fees</h2>', true, '/prices', locale)
+  await expect.poll(() => editable()?.textContent).toBe('wordFees')
+  button(link)?.click()
+  await expect.poll(() => button(name)).toBeDefined()
 })
 
 const linkUrl = () => document.querySelector<HTMLInputElement>('input[type="url"]')

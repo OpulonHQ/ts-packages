@@ -474,8 +474,8 @@ The package ships no CSS for the image. Keep a wide one inside its column:
 
 Every `h2` and `h3` of a rich text field has a stable `id`. The editor writes it when the heading
 is created and keeps it when the heading is reworded, so a link to it survives. A heading saved
-before this has no `id` until an editor next changes its field, or picks it as a link target. Until
-then it renders as it did.
+before this has no `id` until an editor next changes its field, picks it as a link target, or copies
+its address. Until then it renders as it did.
 
 The link dialog lists the headings of the text being edited. Picking one stores `href="#<id>"`.
 `CmsRichText` and any `v-html` of the field output the stored `id`, so the link scrolls to the
@@ -486,6 +486,13 @@ heading with no host code. Under a sticky header, offset the target in CSS:
   scroll-margin-top: 5rem;
 }
 ```
+
+To link to a heading from another page or item, use the copy button next to the heading in that
+list and paste the address in the other text's link dialog. The address is the public path of the
+page or item in the content language being edited, followed by `#<id>`. That is the published path
+while the document is published in that language, else the path in the form. The text of a document
+without a path, such as the site settings, gives `#<id>` alone. A heading that had no `id` gets one,
+so save and publish its document as well.
 
 Save keeps an `id` only on `h2` and `h3`, only when it is 1 to 64 letters, digits, `-` or `_`,
 and only the first time it appears in the field value. Any other `id` is dropped. Content written

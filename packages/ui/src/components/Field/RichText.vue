@@ -14,6 +14,7 @@ defineProps<
   FieldProps & {
     toolbar?: ReadonlyArray<RichTextTool>
     headingIds?: boolean
+    path?: string | undefined
     resolveImage?: (id: string) => Promise<RichTextImage>
   }
 >()
@@ -36,6 +37,7 @@ defineProps<
       :disabled="disabled"
       :label="label"
       :heading-ids="headingIds"
+      :path="path"
       :resolve-image="resolveImage"
     >
       <template #image="image"><slot name="image" v-bind="image" /></template>
