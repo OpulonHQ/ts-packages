@@ -59,6 +59,8 @@ export type Section = typeof Section.Type
 export const PageDocument = Schema.Struct({
   locales: Schema.Record(Schema.String, PageLocale),
   sections: Schema.Array(Section),
+  /** Published for signed-in staff with `cms.restricted.view` only. Stored only when true. */
+  restricted: Schema.optionalKey(Schema.Boolean),
 })
 export type PageDocument = typeof PageDocument.Type
 

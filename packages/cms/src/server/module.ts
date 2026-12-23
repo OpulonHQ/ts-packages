@@ -38,13 +38,13 @@ export interface CmsOptions {
 const cached = <A, E, R>(effect: Effect.Effect<Tagged<A>, E, R>) =>
   Effect.gen(function* () {
     const { body, tags } = yield* effect
-    const tag = cacheTagHeader(tags)
+    const tag = tags === null ? undefined : cacheTagHeader(tags)
     yield* HttpEffect.appendPreResponseHandler((_request, response) =>
       Effect.succeed(
         response.status !== 200
           ? response
           : tag === undefined
-            ? // Too many tags to purge it by: not edge-cached.
+            ? // No tags, or too many to purge it by: not edge-cached.
               HttpServerResponse.setHeader(response, 'cache-control', 'private, no-store')
             : HttpServerResponse.setHeaders(response, {
                 'cache-control': readCacheControl,

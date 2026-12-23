@@ -159,7 +159,11 @@ export const normalizeDocument = (
         ...(section.hidden === true ? { hidden: true } : {}),
       })
     }
-    return { locales: pageLocales, sections }
+    return {
+      locales: pageLocales,
+      sections,
+      ...(document.restricted === true ? { restricted: true } : {}),
+    }
   })
 
 /**

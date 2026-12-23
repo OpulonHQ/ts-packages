@@ -28,6 +28,7 @@ import { linkProblem, uuid } from '../document-rules.ts'
 import { publicData } from '../localize.ts'
 import { checkFields, cleanData } from './document.ts'
 import { type DocumentRow, documentState, makeDocuments } from './documents.ts'
+import { unrestricted } from './restricted.ts'
 
 /** Cache-Tag of the public site response (settings and menus). */
 export const siteTags = ['cms:site']
@@ -40,7 +41,8 @@ const maxLabel = 100
 /**
  * Resolves links to hrefs in one content locale: a page or item to its published public path
  * there (locale-prefixed, see `publicPath`), a system page by key to its page's, a URL as is.
- * Null when the target is not published (or not available) in the locale. `tags` are the
+ * Null when the target is not published (or not available) in the locale, or is published for
+ * signed-in staff only. `tags` are the
  * Cache-Tags whose purge changes an href: the targets', or `cms:routes` for a system page that
  * does not exist yet.
  */
@@ -55,9 +57,10 @@ export const resolveLinks = (links: ReadonlyArray<Link>, locale: string) =>
     const byId = new Map(
       ids.length === 0
         ? []
-        : (yield* sql<{ document_id: string; path: string }>`select document_id, path
-              from cms.path where locale = ${locale} and document_id in ${sql.in(ids)}`).map(
-            (r) => [r.document_id, publicPath(locales, locale, r.path)],
+        : (yield* sql<{ id: string; path: string }>`select d.id, p.path
+              from cms.path p join cms.document d on d.id = p.document_id
+              where p.locale = ${locale} and d.id in ${sql.in(ids)} and ${unrestricted(sql)}`).map(
+            (r) => [r.id, publicPath(locales, locale, r.path)],
           ),
     )
     const systemPages =
@@ -66,6 +69,7 @@ export const resolveLinks = (links: ReadonlyArray<Link>, locale: string) =>
         : yield* sql<{ key: string; id: string; path: string | null }>`
             select d.key, d.id, p.path from cms.document d
             left join cms.path p on p.document_id = d.id and p.locale = ${locale}
+              and ${unrestricted(sql)}
             where d.kind = 'page' and d.key in ${sql.in(keys)}`
     const byKey = new Map(
       systemPages.map((r) => [r.key, r.path === null ? null : publicPath(locales, locale, r.path)]),

@@ -28,15 +28,16 @@ import { availableLocales, listLocale, mapFields, publicData, publicGroup } from
 import { maxPathLength } from '../document-rules.ts'
 import { canonicalPath, Redirects, splitPublicPath, splitTarget, withQuery } from './redirects.ts'
 import { imageIds, resolveImages } from './rich-text-images.ts'
+import { unrestricted } from './restricted.ts'
 import { allLinks, resolveLinks, resolveMenuItems } from './site.ts'
 import { fieldSortRule, parseFieldSort } from '../document-rules.ts'
 import { documentOrder } from './document-order.ts'
 import { itemSearch, parseSearch, searchRule } from './item-search.ts'
 
-/** A Read API answer and its Cache-Tags. */
+/** A Read API answer and its Cache-Tags; without tags it must not be edge-cached. */
 export interface Tagged<A> {
   readonly body: A
-  readonly tags: ReadonlyArray<string>
+  readonly tags: ReadonlyArray<string> | null
 }
 
 const isLink = Schema.is(Link)
@@ -52,6 +53,7 @@ const PublishedRow = Schema.Struct({
   key: Schema.NullOr(Schema.String),
   published: Schema.Unknown,
   published_at: Schema.Date,
+  restricted: Schema.Boolean,
 })
 const decodePublished = Schema.decodeUnknownSync(Schema.Array(PublishedRow))
 
@@ -151,15 +153,18 @@ export const makeReader = (definitions: CmsDefinitions) =>
         ? { body: { kind: 'redirect', locale, to, status }, tags: routes }
         : notFound(locale)
 
-    /** A published page or item at `path` in `locale`, rendered for the public site. */
-    const document = (locale: string, path: string) =>
+    /** The published page or item at `path` in `locale`. */
+    const publishedAt = (locale: string, path: string) =>
+      sql`select d.id, d.kind, d.key, d.published, d.published_at,
+          not ${unrestricted(sql)} as restricted
+        from cms.path p join cms.document d on d.id = p.document_id
+        where p.locale = ${locale} and p.path = ${path} and d.published is not null`.pipe(
+        Effect.map((rows) => decodePublished(rows)[0]),
+      )
+
+    /** A row of `publishedAt`, rendered for the site. */
+    const render = (row: typeof PublishedRow.Type, locale: string, path: string) =>
       Effect.gen(function* () {
-        const [row] = decodePublished(
-          yield* sql`select d.id, d.kind, d.key, d.published, d.published_at
-            from cms.path p join cms.document d on d.id = p.document_id
-            where p.locale = ${locale} and p.path = ${path} and d.published is not null`,
-        )
-        if (!row) return Option.none()
         const paths = yield* sql<Alternate>`
           select locale, path from cms.path where document_id = ${row.id}`
         const alternates = alternatesOf(paths)
@@ -244,12 +249,18 @@ export const makeReader = (definitions: CmsDefinitions) =>
         // for the default locale.
         if (canonical !== decoded || (prefixed && locale === defaultLocale))
           return redirect(locale, pathOf(locale, path), 301)
-        const found = yield* document(locale, path)
-        if (Option.isSome(found)) return found.value
+        const row = yield* publishedAt(locale, path)
+        if (row && !row.restricted) {
+          const found = yield* render(row, locale, path)
+          if (Option.isSome(found)) return found.value
+        }
         const rule = yield* redirects.lookup(locale, path)
-        if (Option.isNone(rule)) return notFound(locale)
-        const to = splitTarget(rule.value.to)
-        return redirect(locale, withQuery(pathOf(locale, to.path), to.query), rule.value.status)
+        let answer = notFound(locale)
+        if (Option.isSome(rule)) {
+          const to = splitTarget(rule.value.to)
+          answer = redirect(locale, withQuery(pathOf(locale, to.path), to.query), rule.value.status)
+        }
+        return row?.restricted ? { ...answer, tags: null } : answer
       }).pipe(Effect.orDie)
 
     const site = (requested: string | undefined) =>

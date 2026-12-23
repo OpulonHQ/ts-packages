@@ -3,6 +3,7 @@ import { Effect } from 'effect'
 import { SqlClient } from 'effect/sql/SqlClient'
 import { type Alternate, CmsNotFound, publicPath } from '../api.ts'
 import { cacheTags } from './cache.ts'
+import { unrestricted } from './restricted.ts'
 import { sitemapXml } from './sitemap-xml.ts'
 
 /** One URL of a sitemap. */
@@ -37,7 +38,8 @@ export const sitemapSource = (source: SitemapSource): Contribution<SitemapSource
 
 /**
  * cms's own sources: published pages (`cms.pages`) and the items of one routed collection
- * (`cms.items.<collection>`), one URL per published locale whose SEO is not `noindex`.
+ * (`cms.items.<collection>`), one URL per published locale whose SEO is not `noindex`. Pages for
+ * signed-in staff only are left out.
  */
 export const documentsSource = (key: string, kind: 'page' | 'item', collection?: string) =>
   sitemapSource({
@@ -49,7 +51,7 @@ export const documentsSource = (key: string, kind: 'page' | 'item', collection?:
         select d.id, d.published_at, p.locale, p.path
         from cms.document d join cms.path p on p.document_id = d.id
         where d.kind = ${kind} ${collection === undefined ? sql`` : sql`and d.key = ${collection}`}
-          and d.published is not null
+          and d.published is not null and ${unrestricted(sql)}
           and coalesce((d.published->'locales'->p.locale->'seo'->>'noindex')::boolean, false) = false
         order by d.published_at, d.id`
       const byDocument = Map.groupBy(rows, (r) => r.id)
