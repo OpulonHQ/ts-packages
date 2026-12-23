@@ -139,6 +139,43 @@ try {
   const published = await call('POST', `/api/cms/pages/${id}/publish?version=${version}`)
   check(published.response.status === 200, `publish ${published.response.status}`)
 
+  const staffPath = '/built-staff-page'
+  const staffPage = await call('POST', '/api/cms/pages', {
+    locales: {
+      en: {
+        path: staffPath,
+        available: true,
+        seo: { title: 'Staff', description: '', image: null, noindex: false },
+      },
+    },
+    sections: [{ id: crypto.randomUUID(), type: 'hero', data: { title: { en: 'Staff rota' } } }],
+    restricted: true,
+  })
+  check(staffPage.response.status === 200, `create ${staffPath} ${staffPage.text}`)
+  const staff = JSON.parse(staffPage.text) as { id: string; version: number }
+  const staffPublished = await call(
+    'POST',
+    `/api/cms/pages/${staff.id}/publish?version=${staff.version}`,
+  )
+  check(staffPublished.response.status === 200, `publish ${staffPath} ${staffPublished.text}`)
+  const ownerCookie = cookie
+  for (const [label, sent, status] of [
+    ['signed out', '', 404],
+    ['owner', ownerCookie, 200],
+    ['signed out after the owner', '', 404],
+  ] as const) {
+    cookie = sent
+    const visit = await call('GET', staffPath)
+    const policy = visit.response.headers.get('cache-control')
+    const visitTags = visit.response.headers.get('cache-tag')
+    check(visit.response.status === status, `${staffPath} ${label} ${visit.response.status}`)
+    check(visit.text.includes('Staff rota') === (status === 200), `${staffPath} ${label} body`)
+    check(policy === 'private, no-store', `${staffPath} ${label} Cache-Control ${policy}`)
+    check(visitTags === null, `${staffPath} ${label} Cache-Tag ${visitTags}`)
+    console.log(`ok  ${staffPath} (staff only), ${label}: ${status}, Cache-Control: ${policy}`)
+  }
+  cookie = ownerCookie
+
   const share = await call('POST', `/api/cms/pages/${id}/share-link`)
   check(share.response.status === 200, `share-link ${share.response.status} ${share.text}`)
   const { token } = JSON.parse(share.text) as { token: string }
