@@ -139,6 +139,9 @@ function start() {
         <span v-if="row.original.systemKey" class="ms-2 text-xs text-muted">
           {{ t('cms.page.system') }}
         </span>
+        <span v-if="row.original.restricted" class="ms-2 text-xs text-muted">
+          {{ t('cms.page.restricted') }}
+        </span>
       </template>
       <template #locales-cell="{ row }">
         <LocaleChips :locales="row.original.locales" />

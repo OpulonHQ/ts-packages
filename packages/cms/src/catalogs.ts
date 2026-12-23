@@ -15,6 +15,8 @@ export const cmsPermissions = [
   'cms.redirects.view',
   /** Create, edit, delete and import redirects. */
   'cms.redirects.edit',
+  /** Open pages published for signed-in staff only, on the site. No access to the admin's cms. */
+  'cms.restricted.view',
 ] as const
 
 /** Publish, restore and removal actions; routine draft saves are not audited. */

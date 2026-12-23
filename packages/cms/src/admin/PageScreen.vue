@@ -37,6 +37,7 @@ import {
 interface Draft {
   locales: Record<string, PageLocale>
   sections: Array<{ id: string; type: string; data: Record<string, unknown>; hidden?: boolean }>
+  restricted?: boolean
 }
 
 const { t, locale } = useI18n()
@@ -136,6 +137,7 @@ const toDraft = (document: PageDocument): Draft => {
       ...section,
       data: structuredClone(section.data),
     })),
+    ...(document.restricted && { restricted: true }),
   }
   for (const code of locales.value) copy.locales[code] ??= emptyLocale()
   return copy
@@ -286,6 +288,13 @@ useDraftChanges({
               </h2>
               <div v-show="selection.kind === 'page'" class="space-y-6">
                 <LocaleAvailability :value="draft.locales" :locales="locales" :disabled="locked" />
+                <FieldToggle
+                  v-model="draft.restricted"
+                  name="restricted"
+                  :label="t('cms.page.restricted')"
+                  :help="t('cms.page.restrictedHelp')"
+                  :disabled="locked"
+                />
                 <LocaleDetails
                   :value="draft.locales"
                   :locales="locales"

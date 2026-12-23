@@ -38,14 +38,13 @@ export interface CmsOptions {
 const cached = <A, E, R>(effect: Effect.Effect<Tagged<A>, E, R>) =>
   Effect.gen(function* () {
     const { body, tags } = yield* effect
-    const tag = cacheTagHeader(tags)
+    const tag = tags === 'uncached' ? undefined : cacheTagHeader(tags)
     yield* HttpEffect.appendPreResponseHandler((_request, response) =>
       Effect.succeed(
         response.status !== 200
           ? response
           : tag === undefined
-            ? // Too many tags to purge it by: not edge-cached.
-              HttpServerResponse.setHeader(response, 'cache-control', 'private, no-store')
+            ? HttpServerResponse.setHeader(response, 'cache-control', 'private, no-store')
             : HttpServerResponse.setHeaders(response, {
                 'cache-control': readCacheControl,
                 'cache-tag': tag,
@@ -94,7 +93,7 @@ export const cms = (options: CmsOptions) =>
               )
           }),
         ),
-        handlers(api),
+        handlers(api, options.definitions),
       ),
     layer: previewTokenLayer.pipe(
       Layer.provideMerge(
@@ -108,7 +107,7 @@ export const cms = (options: CmsOptions) =>
       Layer.provideMerge(Redirects.layer),
     ),
     contributes: [
-      ...cmsPermissions.map(cachePurgeStatusAccess),
+      ...cmsPermissions.filter((p) => p !== 'cms.restricted.view').map(cachePurgeStatusAccess),
       documentsSource('cms.pages', 'page'),
       ...Object.entries(options.definitions.collections)
         .filter(([, c]) => c.routed)
@@ -134,7 +133,10 @@ export const cms = (options: CmsOptions) =>
   })
 
 /** The editor (admin) endpoints. */
-const handlers = (api: HttpApi.HttpApi<'opulon', typeof CmsGroup | typeof CmsReadGroup>) =>
+const handlers = (
+  api: HttpApi.HttpApi<'opulon', typeof CmsGroup | typeof CmsReadGroup>,
+  definitions: CmsDefinitions,
+) =>
   HttpApiBuilder.group(api, 'cms', (h) =>
     Effect.gen(function* () {
       const pages = yield* Pages
@@ -142,6 +144,7 @@ const handlers = (api: HttpApi.HttpApi<'opulon', typeof CmsGroup | typeof CmsRea
       const settings = yield* Settings
       const menus = yield* Menus
       const redirects = yield* Redirects
+      const reader = yield* makeReader(definitions)
       return h
         .handle('listPageRevisions', ({ params, query }) =>
           pages.listRevisions(params.id, query.page),
@@ -224,5 +227,6 @@ const handlers = (api: HttpApi.HttpApi<'opulon', typeof CmsGroup | typeof CmsRea
         .handle('updateRedirect', ({ params, payload }) => redirects.update(params.id, payload))
         .handle('deleteRedirect', ({ params }) => redirects.remove(params.id))
         .handle('importRedirects', ({ payload }) => redirects.importCsv(payload.csv))
+        .handle('restricted', ({ query }) => preview(reader.restricted(query.path)))
     }),
   )

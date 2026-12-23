@@ -1,6 +1,13 @@
 // A plain typed wrapper of the Read API (TSPACK-19 decision 1). Type-only imports from the api
 // module: the public site bundle must not load Effect or HttpApiClient.
-import type { ItemPreview, PagePreview, PublicItems, PublicSite, ResolveResult } from '../api.ts'
+import type {
+  ItemPreview,
+  PagePreview,
+  PublicItems,
+  PublicSite,
+  ResolvedPage,
+  ResolveResult,
+} from '../api.ts'
 
 /** A Read API answer that was not a success (4xx/5xx). `url` leaves a share link's token out. */
 export class CmsRequestError extends Error {
@@ -47,7 +54,7 @@ export interface CmsClientOptions {
 export type CmsClient = ReturnType<typeof createCmsClient>
 
 export const createCmsClient = ({ fetch, baseUrl = '/api/cms' }: CmsClientOptions) => {
-  const get = async <T>(path: string, query: Record<string, string | undefined> = {}) => {
+  const request = async (path: string, query: Record<string, string | undefined> = {}) => {
     const address = (parameters: typeof query) => {
       const search = new URLSearchParams(
         Object.entries(parameters).filter((e): e is [string, string] => e[1] !== undefined),
@@ -57,12 +64,26 @@ export const createCmsClient = ({ fetch, baseUrl = '/api/cms' }: CmsClientOption
     const response = await fetch(address(query), { headers: { accept: 'application/json' } })
     if (!response.ok)
       throw new CmsRequestError(response.status, address({ ...query, token: undefined }))
-    return (await response.json()) as T
+    return response
   }
+  const get = async <T>(...args: Parameters<typeof request>) =>
+    (await (await request(...args)).json()) as T
   const key = encodeURIComponent
   return {
-    /** What a public path is: a page, an item, a redirect or not found (always a 200). */
-    resolve: (path: string) => get<ResolveResult>('/resolve', { path }),
+    /** What a public path is: a page, an item, a redirect or not found (always a 200). A page for
+     *  signed-in staff only is not found, or its redirect, unless the visitor may open it. */
+    resolve: async (path: string): Promise<ResolveResult> => {
+      const response = await request('/resolve', { path })
+      const answer = (await response.json()) as ResolveResult
+      if (answer.kind !== 'not_found' && answer.kind !== 'redirect') return answer
+      const mayBeRestricted = !/\bpublic\b/.test(response.headers.get('cache-control') ?? '')
+      if (!mayBeRestricted) return answer
+      return get<ResolvedPage>('/restricted', { path }).catch((error: unknown) => {
+        if (error instanceof CmsRequestError && [401, 403, 404].includes(error.status))
+          return answer
+        throw error
+      })
+    },
     /** Settings, menus and system page paths in a locale (default: the default locale). */
     site: (locale?: string) => get<PublicSite>('/site', { locale }),
     collection: (collection: string, q: CollectionQuery = {}) =>

@@ -54,6 +54,9 @@ export default {
     available: 'Disponibile sul sito',
     languages: 'Lingue',
     languagesHelp: 'Pubblicata solo nelle lingue selezionate.',
+    restricted: 'Solo per il personale che ha effettuato l’accesso',
+    restrictedHelp:
+      'Sul sito la pagina si apre solo per il personale che ha effettuato l’accesso e il cui ruolo lo consente. Per gli altri risulta inesistente. Vale dalla pubblicazione.',
     seoTitle: 'Titolo SEO',
     seoDescription: 'Descrizione SEO',
     seoImage: 'Immagine per i social',
@@ -254,6 +257,7 @@ export default {
     'cms.site.publish': 'Pubblicare le impostazioni del sito e i menu',
     'cms.redirects.view': 'Visualizzare i reindirizzamenti',
     'cms.redirects.edit': 'Creare, modificare e importare i reindirizzamenti',
+    'cms.restricted.view': 'Aprire sul sito le pagine per il personale che ha effettuato l’accesso',
   },
   audit: {
     'cms.page.restored': 'Pagina ripristinata nella bozza',

@@ -157,6 +157,43 @@ test('?preview forwards the editor session to the cms and keeps even an opted-in
   })
 })
 
+test('the visitor session reaches only the restricted endpoint, and a restricted page is never public', async () => {
+  const { id } = (await host.create({ ...page({ en: '/staff' }), restricted: true })).body
+  await host.publish(id)
+  const withSession: Array<string> = []
+  const nitro = cmsNitroHooks<ReturnType<typeof host.env>>({
+    fetch: (read, env, ctx) => {
+      if (read.headers.has('cookie')) withSession.push(new URL(read.url).pathname)
+      return host.worker.fetch(read, env, ctx)
+    },
+  })
+  const visit = async (url: string, cookie?: string) => {
+    const sent = new Headers()
+    const event = workersEvent(url, host.env(), sent, cookie)
+    nitro.request(event)
+    const cms = await render(event, { publicPage: true })
+    await cms.site()
+    return { answer: await cms.resolve('/staff'), event, sent }
+  }
+  const cookie = await host.cookie(['cms.restricted.view'])
+
+  const staff = await visit('https://example.com/staff', cookie)
+  expect(staff.answer).toMatchObject({ kind: 'page', id })
+  expect(finish(staff, undefined, { nitro })).toEqual(privateNoStore)
+  expect(withSession).toEqual(['/api/cms/restricted'])
+
+  const elsewhere = 'https://evil.example/api/cms/restricted?path=/staff'
+  expect((await staff.event.context.cms!.fetch(elsewhere)).status).toBe(401)
+
+  const visitor = await visit('https://example.com/staff')
+  expect(visitor.answer).toEqual({ kind: 'not_found', locale: 'en' })
+  expect(finish(visitor, undefined, { nitro })).toEqual(privateNoStore)
+
+  const shared = await visit(`https://example.com/staff?preview=${id}&token=x`, cookie)
+  expect(shared.answer).toEqual({ kind: 'not_found', locale: 'en' })
+  expect(withSession).toEqual(['/api/cms/restricted'])
+})
+
 test('?preview&token reads the shared draft without the visitor session, private and without referrers', async () => {
   const shared = (await host.create(page({ en: '/shared' }))).body
   const other = (await host.create(page({ en: '/not-shared' }))).body
