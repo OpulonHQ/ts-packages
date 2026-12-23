@@ -1,5 +1,27 @@
 # @opulonjs/admin
 
+## 0.11.0
+
+### Minor Changes
+
+- bf5b443: A module catalog that fails to load while the admin reads the signed-in user now counts as a failed read, the same as a failed `/me`. A first load shows the failure message instead of loading forever, and an open shell stays up. A language change that the server saved no longer reports a failure, and a session that ended meanwhile still leads to sign-in.
+- 5dfdd55: The admin's first load no longer includes the modules' HttpApi groups. In a host without a dashboard widget that calls an API, the first route is about 14 kB gzip smaller. Every `/api` export stays where it was. A host module gets the same effect when its `admin.ts` imports the permission and audit-action lists from a file of their own instead of `api.ts`.
+- 6c2d341: When an unmounted admin's language save answers late, every signed-in admin still mounted on the page reads the user again and shows the language the server holds. Before, an admin mounted in its place kept showing its own pick after the older save had replaced it on the server.
+- dad3106: A sign-out or language change that answers after the admin saw its session end no longer changes what a newer sign-in of the same user shows. Before, a slow sign-out answer followed by a failed read sent the returned user to sign-in while their new session was valid.
+- 9b88d71: A module or host can name its permission group on the Roles screen: add `permissionGroups: { <first key segment>: 'Heading' }` to a module catalog or to `createAdmin`'s `messages`, per admin language. A group without a name keeps the humanized segment. A module catalog's top-level `permissionGroups` key is now served as `permissionGroups.<id>`, no longer under the module id.
+- dee2ca2: A host can replace a cms admin screen with its own copy through `createAdmin({ overrides })`, for example `cms.collections`. The copy gets the definitions and widgets of `cmsAdmin()`, and the new entry `@opulonjs/cms/admin/screens` exports the composables and form components the cms screens use. An admin module can now have an `install(app)` function, which `createAdmin` calls before the admin mounts.
+
+### Patch Changes
+
+- dee2ca2: The cms page editor opens in a host's Vite dev server. It failed there with "does not provide an export named 'default'", because Vite served the CommonJS package `sanitize-html` as it is. The `opulonAdmin()` preset now has Vite prebundle it when the host installs `@opulonjs/cms`, so the host adds no configuration. Built admins were not affected.
+- Updated dependencies [0da6930]
+- Updated dependencies [129c7fd]
+- Updated dependencies [5dfdd55]
+- Updated dependencies [f127989]
+- Updated dependencies [a65c0f5]
+  - @opulonjs/ui@0.11.0
+  - @opulonjs/core@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes

@@ -1,5 +1,34 @@
 # @opulonjs/media
 
+## 0.11.0
+
+### Minor Changes
+
+- 5dfdd55: The admin's first load no longer includes the modules' HttpApi groups. In a host without a dashboard widget that calls an API, the first route is about 14 kB gzip smaller. Every `/api` export stays where it was. A host module gets the same effect when its `admin.ts` imports the permission and audit-action lists from a file of their own instead of `api.ts`.
+- f57109c: Each media item in the Admin API carries `sha256`, the lowercase hex SHA-256 of its stored original, so an import can skip a file that is already stored. Uploading and replacing a file write it; an item stored before migration `0002_add_item_sha256` answers `null` until its file is replaced. `safeFilename(name, mime)`, the rule for stored filenames, is exported from `@opulonjs/media/api`.
+- a65c0f5: Rich text can hold images from the media library. Turn the `image` format on per field with `fields.richText({ formats: ['image'] })`, or with `defineCms({ richTextFormats: ['image'] })` for the built-in `rich_text` section; a field without it is unchanged. The toolbar's Image button opens the media picker. The stored HTML is `<img data-media="<media id>">`, which an import can write through the Admin API; the sanitizer drops any other image. The Read API, the page previews and the item preview answer `<img>` with `src`, `srcset`, `width`, `height` and the media item's alt text, and the answer carries the item's cache tag. An image whose media item is gone is left out. The site styles the tag: add `max-width: 100%; height: auto`.
+
+  `RichTextControl` and `Field/RichText` take an `image` toolbar tool, a `resolveImage` prop and an `image` slot. `MediaPicker` has a `trigger` slot that replaces its preview and buttons. Its `picked-close` event fires when the dialog closes after a pick, so the caller can choose where the focus goes.
+
+- 0a671cb: Leaving a screen while a `MediaPicker` upload runs, or waits for a save to finish, asks "Discard unsaved changes?" first, on a route change and when the tab closes. Once the file is picked or the upload fails, the picker asks nothing. This covers every screen with a picker, cms editors and rich text images included.
+
+### Patch Changes
+
+- Updated dependencies [0da6930]
+- Updated dependencies [129c7fd]
+- Updated dependencies [bf5b443]
+- Updated dependencies [5dfdd55]
+- Updated dependencies [6c2d341]
+- Updated dependencies [dad3106]
+- Updated dependencies [f127989]
+- Updated dependencies [9b88d71]
+- Updated dependencies [dee2ca2]
+- Updated dependencies [dee2ca2]
+- Updated dependencies [a65c0f5]
+  - @opulonjs/ui@0.11.0
+  - @opulonjs/admin@0.11.0
+  - @opulonjs/core@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes

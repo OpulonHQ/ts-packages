@@ -1,5 +1,28 @@
 # @opulonjs/emails
 
+## 0.11.0
+
+### Minor Changes
+
+- 5dfdd55: The admin's first load no longer includes the modules' HttpApi groups. In a host without a dashboard widget that calls an API, the first route is about 14 kB gzip smaller. Every `/api` export stays where it was. A host module gets the same effect when its `admin.ts` imports the permission and audit-action lists from a file of their own instead of `api.ts`.
+
+### Patch Changes
+
+- Updated dependencies [0da6930]
+- Updated dependencies [129c7fd]
+- Updated dependencies [bf5b443]
+- Updated dependencies [5dfdd55]
+- Updated dependencies [6c2d341]
+- Updated dependencies [dad3106]
+- Updated dependencies [f127989]
+- Updated dependencies [9b88d71]
+- Updated dependencies [dee2ca2]
+- Updated dependencies [dee2ca2]
+- Updated dependencies [a65c0f5]
+  - @opulonjs/ui@0.11.0
+  - @opulonjs/admin@0.11.0
+  - @opulonjs/core@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes

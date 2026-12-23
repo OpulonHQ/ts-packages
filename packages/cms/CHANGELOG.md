@@ -1,5 +1,89 @@
 # @opulonjs/cms
 
+## 0.11.0
+
+### Minor Changes
+
+- b9590ce: `useHead(buildHead(resolved, site, { origin }))` passes a Nuxt typecheck without a mapping or a cast. `CmsHead` types each `meta` entry as either `{ name, content }` or `{ property, content }` and each `link` entry as either a canonical or an `hreflang` alternate, in mutable arrays. The emitted head is unchanged, and a host that maps the result itself can keep doing so. Code that builds a `CmsHead` itself now has to use those entry shapes and mutable arrays.
+- 7db2ddd: A collection's admin list can open in the order of one of its fields: `defaultSort: 'position:asc'` lists booking topics by position. The option takes a text, number, select or custom field that is not localized, and `defineCms` refuses any other. Items without a value come last. A click on a column header still sorts by that column. `GET /collections/<key>/items` in the Admin API uses the same default when the request has no `sort`, and takes `sort=<field>:asc` or `sort=<field>:desc` for that field. A collection without `defaultSort` lists the latest update first, as before.
+
+  `filters` also takes a boolean field: the admin list offers Yes and No, and the Admin API takes `filter=<field>:true` or `filter=<field>:false`. An item without a value counts as No.
+
+- 0da6930: Editors can copy the address of a heading and paste it as a link in another page or item. In the link dialog of a rich text field, each heading under "Headings in this text" has a copy button. It copies the public path of the page or item in the content language being edited, followed by `#<id>`: the published path while the document is published in that language, else the path in the form. A heading saved without an `id` gets one, and the field counts as changed. When the browser refuses clipboard access, the address goes to the dialog's address field to be copied by hand.
+
+  `RichTextControl` and `Field/RichText` take an optional `path`, the public path of the document that holds the text. Without it the button copies `#<id>` alone.
+
+- 5dfdd55: The admin's first load no longer includes the modules' HttpApi groups. In a host without a dashboard widget that calls an API, the first route is about 14 kB gzip smaller. Every `/api` export stays where it was. A host module gets the same effect when its `admin.ts` imports the permission and audit-action lists from a file of their own instead of `api.ts`.
+- 7fcdcbf: On the Redirects screen, a save, delete or import that answers after another redirect was opened no longer closes that editor or drops its input. The new editor can be edited at once, the list still refreshes, and the late outcome shows as a toast. A finished import shows its result on the page instead.
+- f127989: Editors can link to another page or item, or to one of its headings, without typing an address. The link dialog of a cms rich text field has a search, "Find a page or item". It finds the pages and the items of routed collections that are available in the content language being edited, by title or path. Picking one fills in its public path and lists its `h2` and `h3`; picking a heading adds `#<id>`. The path and the headings are the published ones while the target is published in that language, else the draft's. Headings without a stored `id` are left out, and the dialog says so.
+
+  - `GET /pages` and `GET /collections/:collection/items` of the Admin API take an optional `locale`: titles and paths are in it where the draft is available there. Without it the answers are unchanged. **Code that calls `listPages` on a client of `CmsGroup` now passes a query: `client.listPages({ query: {} })`.** `useContent().listPages()` works as before.
+  - `RichTextControl` and `Field/RichText` have a `link-target` slot in the link dialog. Its `pick(href)` puts an address in the address field; Apply stores it.
+
+- 244464c: One Read API request can list a collection across all content locales. `GET /api/cms/collections/people?locale=it&locales=all`, or `cms.collection('people', { locale: 'it', locales: 'all' })` in the site client, also returns the published items that Italian does not offer. Those items carry the default locale's data, or the data of the first content locale that offers them. Each row has `alternates`, the locales that offer the item with its public path in each, so a site can look an item up by its slug or path in either language:
+
+  ```ts
+  const { rows } = await cms.collection('people', { locale: 'it', locales: 'all' })
+  const person = rows.find((row) => row.alternates?.some((a) => a.path?.endsWith(`/${slug}`)))
+  ```
+
+  Without the option the answer is unchanged. No migration.
+
+- adcd397: Menu entries in the public site answer and the menu preview carry `translated`, at every nesting level: `true` when `label` is in the requested locale, `false` when it is the default locale's. A site can use it to hide untranslated entries; the label fallback is unchanged. Code that builds a `ResolvedMenuItem` itself, such as a test fixture, now has to set it.
+- dee2ca2: A host can replace a cms admin screen with its own copy through `createAdmin({ overrides })`, for example `cms.collections`. The copy gets the definitions and widgets of `cmsAdmin()`, and the new entry `@opulonjs/cms/admin/screens` exports the composables and form components the cms screens use. An admin module can now have an `install(app)` function, which `createAdmin` calls before the admin mounts.
+- 4a4c581: A redirect can cover a path prefix: `/testimonials/*` to `/reviews` sends every path below `/testimonials` to one page, and `/blog/*` to `/news/*` keeps the rest of the address. It works in the Redirects screen, the Admin API and the CSV import. Published pages and exact redirects win over a prefix, and the longer prefix wins. A prefix redirect that would loop is refused as `redirect_loop`. New redirects may use `*` only as the whole last part of a path; a redirect stored earlier with a literal `/*` source keeps matching only that address until it is saved again. No migration.
+- 69e36cb: A field can be private: `private: true` on any field of a section type, a collection, the site settings or a list item. The Read API and the page, item and settings previews leave it out, name and value, and it adds no cache tag. A public `sort` by it answers 400 like an unknown field, and a public `ref` does not match it. `SectionData` and `PublicDataOf` leave it out too. The admin shows "Not public" next to its label and edits it as before, and the Admin API reads and writes it. The names, labels, options and page template values in your definitions are still in the admin's JavaScript, which anyone can download, so never put a secret there.
+
+  If you make an existing public field private, answers that are already cached keep its value for up to an hour. Publish the affected pages, items or site settings again to purge them at once.
+
+- a65c0f5: Rich text can hold images from the media library. Turn the `image` format on per field with `fields.richText({ formats: ['image'] })`, or with `defineCms({ richTextFormats: ['image'] })` for the built-in `rich_text` section; a field without it is unchanged. The toolbar's Image button opens the media picker. The stored HTML is `<img data-media="<media id>">`, which an import can write through the Admin API; the sanitizer drops any other image. The Read API, the page previews and the item preview answer `<img>` with `src`, `srcset`, `width`, `height` and the media item's alt text, and the answer carries the item's cache tag. An image whose media item is gone is left out. The site styles the tag: add `max-width: 100%; height: auto`.
+
+  `RichTextControl` and `Field/RichText` take an `image` toolbar tool, a `resolveImage` prop and an `image` slot. `MediaPicker` has a `trigger` slot that replaces its preview and buttons. Its `picked-close` event fires when the dialog closes after a pick, so the caller can choose where the focus goes.
+
+- 2246d90: The Read API can search a collection's published items. `GET /api/cms/collections/posts?locale=it&search=contratto+lavoro`, or `cms.collection('posts', { locale: 'it', search: 'contratto lavoro' })` in the site client, lists the items whose title or rich text holds every word, in any case and also inside a longer word. Items with more of the words in the title come first, then `sort` applies. Paging, `total`, the row shape and the cache tags are those of the list, so a host that searched `cms.document` itself can use the ids of the answer instead.
+
+  A search holds 1 to 10 different words in at most 200 characters; anything else answers 400. A private field is never searched. Without `search` the answer is unchanged. No migration.
+
+- 105ba47: Editors can share a draft with a person who has no admin account. **Share draft**, next to View draft in the page editor and the editor of a routed collection item, copies a link that opens the saved draft on the host site for 7 days, shows when it expires, and revokes it. Whoever may edit the document may share it. A document has one link, and a new one replaces it.
+
+  - `GET /pages/:id/preview` and `GET /items/:id/preview` accept the link's `?token=` in place of a session, for that document only. Any other token gets the answer a request without a session gets, and 429 after 30 wrong ones in a minute from one address. Previews now also carry `X-Robots-Tag: noindex, nofollow`.
+  - `POST`, `GET` and `DELETE` on `/pages/:id/share-link` and `/items/:id/share-link` create, describe and revoke the link; an item of a collection that is not routed answers 404 to creating one. Creating and revoking are audited; only a hash of the token is stored.
+  - `previewPage` and `previewItem` of the site client take the token as their third argument. **A site has to pass `?token` on from its preview route for shared links to open.** `CmsRequestError` leaves the token out of its `url` and message.
+  - The nuxt hooks answer a `?preview&token` request without forwarding the visitor's cookie, never cached publicly, with `Referrer-Policy: no-referrer` and `X-Robots-Tag`. A site without the hooks does the same on its preview route itself, `Cache-Control: private, no-store` on the page's HTML included (see "Share a draft" in the README).
+
+  Migration `0007_preview_link` adds the table `cms.preview_link`.
+
+- 0731edd: The Read API and the site client order a collection list by one of its fields: `sort=date:desc` or `sort=date:asc`, for a text, number, select or custom field that is not localized. A list sorted by its own date field keeps its order when an old item is published again. Items without a value come last in both directions. `newest`, `oldest` and no `sort` answer as before. Any other `sort` is refused with a `CmsInvalid` that names the parameter.
+- 0b22f30: `defineCms` checks a page template's links and text patterns on the values the field schemas decode to, as the server does when a page is created. Before, a template whose link field has a transforming schema could pass composition and then fail when an editor picked it, and one whose values are valid only once decoded was refused. A template with the built-in schemas behaves as before.
+
+  The template picker on the Pages screen opens without the failure message of an earlier try.
+
+- de1b292: `fields.text` takes `pattern` and `unique`. A booking topic's URL key that is a lowercase slug and unique in its collection is `fields.text({ label: 'URL key', localized: false, pattern: { regex: /[a-z0-9]+(?:-[a-z0-9]+)*/, message: 'Use lowercase letters, digits and dashes.' }, unique: true })`. The server checks both on create, save, restore and publish, and the admin names the field and the rule in its own language.
+
+  `pattern` works for text fields in collections, section types, site settings and list items, and the whole value must match. `unique` works for a collection's own text fields, counts drafts and published versions, and is per language for a localized field. The Admin API answers 400 `CmsInvalid` with `reason: 'pattern'` or 409 `CmsConflict` with `reason: 'value_taken'`, both with the refused `field`. Stored values that break a newly added rule stay readable and published until the next save of that item. Fields without the options work as before. No migration.
+
+- 3870b58: A page or item path may contain underscores, as in `/practice_areas/italian-real-estate`, so a host can keep such a live URL without a redirect. `/our_office` and `/our-office` are different paths. The hint under the Path field, and the message for a path with any other character, name the allowed ones: lowercase letters, digits, dashes and underscores.
+
+### Patch Changes
+
+- Updated dependencies [0da6930]
+- Updated dependencies [129c7fd]
+- Updated dependencies [bf5b443]
+- Updated dependencies [5dfdd55]
+- Updated dependencies [6c2d341]
+- Updated dependencies [dad3106]
+- Updated dependencies [f127989]
+- Updated dependencies [f57109c]
+- Updated dependencies [9b88d71]
+- Updated dependencies [dee2ca2]
+- Updated dependencies [dee2ca2]
+- Updated dependencies [a65c0f5]
+- Updated dependencies [0a671cb]
+  - @opulonjs/ui@0.11.0
+  - @opulonjs/admin@0.11.0
+  - @opulonjs/core@0.11.0
+  - @opulonjs/media@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes
