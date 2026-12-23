@@ -48,18 +48,15 @@ export const linkTarget = (
       : publishedOrDraft(document, locale)
           .sections.filter((section) => !section.hidden)
           .flatMap((section) => read(own(definitions.sections, section.type), section.data))
-  const found = texts
-    .flatMap((html) => [
-      ...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('h2, h3'),
-    ])
-    .map((heading) => ({ id: heading.id, text: heading.textContent.trim() }))
-    .filter((heading) => heading.text !== '')
-  const withId = found.filter((heading) => heading.id !== '')
+  const shown = new DOMParser().parseFromString(texts.join(''), 'text/html')
+  const headings = [...shown.querySelectorAll('h2, h3')].filter(
+    (heading) => heading.textContent.trim() !== '',
+  )
   return {
     path,
-    headings: withId.filter(
-      ({ id }, index) => withId.findIndex((heading) => heading.id === id) === index,
-    ),
-    hasHeadingsWithoutId: withId.length < found.length,
+    headings: headings
+      .filter((heading) => shown.getElementById(heading.id) === heading)
+      .map((heading) => ({ id: heading.id, text: heading.textContent.trim() })),
+    hasHeadingsWithoutId: headings.some((heading) => heading.id === ''),
   }
 }

@@ -123,12 +123,12 @@ test('a heading without an id is left out and reported', () => {
   })
 })
 
-test('of the headings of a page that share an id only the first is offered, where the link lands', () => {
+test('a heading is offered only when a link to its id lands on it, not on an earlier one with the same id', () => {
   const target = page({
     locales: { en: at('/prices') },
     sections: [
-      text('<h2 id="rates">First rates</h2>'),
-      text('<h2 id="rates">Second rates</h2><h2 id="terms">Terms</h2>'),
+      text('<h2 id="rates">First rates</h2><h2 id="fees"></h2>'),
+      text('<h2 id="rates">Second rates</h2><h2 id="fees">Fees</h2><h2 id="terms">Terms</h2>'),
     ],
   })
   expect(linkTarget(definitions, locales, target, 'en')).toEqual({
