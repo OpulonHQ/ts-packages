@@ -11,8 +11,8 @@ const createItem = (collection: string, draft: ItemDocument) =>
   host.call<Item>('POST', `/collections/${collection}/items`, { body: draft })
 const listItems = (collection: string, query = '') =>
   host.call<ItemPage>('GET', `/collections/${collection}/items?${query}`)
-const listPages = async () =>
-  (await host.call<{ rows: Array<PageSummary> }>('GET', '/pages')).body.rows
+const listPages = async (query = '') =>
+  (await host.call<{ rows: Array<PageSummary> }>('GET', `/pages${query}`)).body.rows
 const read = <Body>(path: string) => host.call<Body>('GET', path, { as: null })
 
 test('a page in Italian only lists with its Italian title, Italian path and its locales', async () => {
@@ -81,6 +81,70 @@ test('an item in Italian only lists with its Italian title and path, searchable 
   expect(byPath.body.rows[0]).toMatchObject({ id: english.body.id, locales: ['en'] })
   const byTitle = await listItems('posts', 'sort=title&direction=asc&search=o')
   expect(byTitle.body.rows.map((row) => row.title)).toEqual(['Solo italiano', 'Zz English'])
+})
+
+test('the pages list gives titles and paths in the requested locale, or in the list locale where a page is not available in it', async () => {
+  const both = await host.create({
+    locales: {
+      en: locale('/rates', { seo: seo('Rates') }),
+      it: locale('/tariffe', { seo: seo('Tariffe') }),
+    },
+    sections: [],
+  })
+  const englishOnly = await host.create({
+    locales: {
+      en: locale('/jobs', { seo: seo('Jobs') }),
+      it: { ...locale('/lavoro'), ...unavailable },
+    },
+    sections: [],
+  })
+  const created = async (query = '') =>
+    (await listPages(query))
+      .filter((row) => row.id === both.body.id || row.id === englishOnly.body.id)
+      .map(({ title, path }) => ({ title, path }))
+      .sort((a, b) => a.path.localeCompare(b.path))
+  const listed = [
+    { title: 'Jobs', path: '/jobs' },
+    { title: 'Rates', path: '/rates' },
+  ]
+  expect(await created('?locale=it')).toEqual([
+    { title: 'Tariffe', path: '/it/tariffe' },
+    { title: 'Jobs', path: '/jobs' },
+  ])
+  expect(await created('?locale=fr')).toEqual(listed)
+  expect(await created()).toEqual(listed)
+})
+
+test('an item list gives, searches and sorts titles and paths in the requested locale', async () => {
+  const rows = async (query: string) =>
+    (await listItems('posts', query)).body.rows.map(({ title, path }) => ({ title, path }))
+  await createItem('posts', {
+    locales: { en: locale('/blog/quokka-a'), it: locale('/blog/quokka-z') },
+    data: { title: { en: 'Quokka first', it: 'Quokka ultimo' } },
+  })
+  await createItem('posts', {
+    locales: { en: locale('/blog/quokka-b'), it: locale('/blog/quokka-c') },
+    data: { title: { en: 'Quokka second', it: 'Quokka primo' } },
+  })
+  await createItem('posts', {
+    locales: { en: locale('/blog/quokka-d') },
+    data: { title: { en: 'Quokka third', it: 'Quokka terzo' } },
+  })
+  const sorted = 'search=quokka&sort=title&direction=asc'
+  const listed = [
+    { title: 'Quokka first', path: '/blog/quokka-a' },
+    { title: 'Quokka second', path: '/blog/quokka-b' },
+    { title: 'Quokka third', path: '/blog/quokka-d' },
+  ]
+  expect(await rows(`${sorted}&locale=it`)).toEqual([
+    { title: 'Quokka primo', path: '/it/blog/quokka-c' },
+    { title: 'Quokka third', path: '/blog/quokka-d' },
+    { title: 'Quokka ultimo', path: '/it/blog/quokka-z' },
+  ])
+  expect(await rows('search=ultimo&locale=it')).toHaveLength(1)
+  expect(await rows('search=ultimo')).toEqual([])
+  expect(await rows(`${sorted}&locale=fr`)).toEqual(listed)
+  expect(await rows(sorted)).toEqual(listed)
 })
 
 test('availableIn lists the items available in a content locale, a missing unrouted locale counting as available', async () => {

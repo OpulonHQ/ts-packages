@@ -25,10 +25,14 @@ export const availableLocales = (
   routed: boolean,
 ) => locales.filter((locale) => own[locale]?.available ?? !routed)
 
-/** The locale a list shows a document in: the default one when available there, else the
- *  first available one. */
-export const listLocale = (locales: ReadonlyArray<string>, available: ReadonlyArray<string>) =>
-  available.includes(locales[0]!) ? locales[0]! : (available[0] ?? locales[0]!)
+export const listLocale = (
+  locales: ReadonlyArray<string>,
+  available: ReadonlyArray<string>,
+  requested?: string,
+) =>
+  [requested, locales[0]].find((locale) => locale !== undefined && available.includes(locale)) ??
+  available[0] ??
+  locales[0]!
 
 export const mapFields = (
   group: FieldGroup,

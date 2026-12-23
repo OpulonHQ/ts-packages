@@ -88,7 +88,9 @@ export const listItems = Effect.fn('Items.list')(
         and ${sql.and(filters)}
     ), shown as not materialized (
       select *, coalesce(draft -> 'locales' -> shown ->> 'path', '') as own_path from (
-        select *, case when ${locale}::text = any(locales) or cardinality(locales) = 0
+        select *, case
+          ${query.locale === undefined ? sql`` : sql`when ${query.locale}::text = any(locales) then ${query.locale}::text`}
+          when ${locale}::text = any(locales) or cardinality(locales) = 0
           then ${locale}::text else locales[1] end as shown
         from documents) d
     ), summaries as not materialized (

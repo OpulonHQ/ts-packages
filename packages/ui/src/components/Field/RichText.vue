@@ -41,6 +41,9 @@ defineProps<
       :resolve-image="resolveImage"
     >
       <template #image="image"><slot name="image" v-bind="image" /></template>
+      <template v-if="$slots['link-target']" #link-target="target">
+        <slot name="link-target" v-bind="target" />
+      </template>
     </RichTextControl>
   </UFormField>
 </template>

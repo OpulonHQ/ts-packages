@@ -13,6 +13,7 @@ import { computed, defineAsyncComponent, inject } from 'vue'
 import { type Field, labelText } from '../api.ts'
 import { documentPathKey } from './context.ts'
 import LinkControl from './LinkControl.vue'
+import LinkTargetSearch from './LinkTargetSearch.vue'
 import ReferenceControl from './ReferenceControl.vue'
 import EditorFailed from './EditorFailed.vue'
 import { useCmsContext } from './use-cms.ts'
@@ -132,6 +133,7 @@ const select = computed({
         <template #trigger="{ open }"><UButton v-bind="button" @click="open" /></template>
       </MediaPicker>
     </template>
+    <template #link-target="{ pick }"><LinkTargetSearch @pick="pick" /></template>
   </FieldRichText>
   <FieldNumber
     v-else-if="field.widget === 'number'"

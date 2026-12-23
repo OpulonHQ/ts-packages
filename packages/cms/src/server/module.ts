@@ -169,7 +169,7 @@ const handlers = (api: HttpApi.HttpApi<'opulon', typeof CmsGroup | typeof CmsRea
         .handle('restoreMenuRevision', ({ params, query }) =>
           menus.restoreRevision(params.key, params.revisionId, query.version),
         )
-        .handle('listPages', () => pages.list())
+        .handle('listPages', ({ query }) => pages.list(query.locale))
         .handle('getPage', ({ params }) => pages.get(params.id))
         .handle('createPage', ({ payload }) => pages.create(payload))
         .handle('saveDraft', ({ params, query, payload }) =>
