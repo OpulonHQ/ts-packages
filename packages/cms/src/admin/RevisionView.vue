@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from '@opulonjs/admin'
+import FieldToggle from '@opulonjs/ui/components/Field/Toggle'
 import LocaleSwitch from '@opulonjs/ui/components/LocaleSwitch'
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { PageLocale } from '../api.ts'
@@ -75,6 +76,12 @@ const menuItems = computed<EditedMenuItem[]>(() =>
   <div class="space-y-4">
     <LocaleSwitch v-model="shown" :locales="locales" />
     <template v-if="snapshot.kind === 'page' && form.kind === 'page'">
+      <FieldToggle
+        :model-value="form.revision.document.restricted === true"
+        name="revision.restricted"
+        :label="t('cms.page.restricted')"
+        disabled
+      />
       <LocaleDetails
         :value="form.revision.document.locales"
         :locales="locales"

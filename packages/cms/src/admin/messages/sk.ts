@@ -51,6 +51,9 @@ export default {
     available: 'Dostupná na webe',
     languages: 'Jazyky',
     languagesHelp: 'Zverejní sa len v označených jazykoch.',
+    restricted: 'Len pre prihlásených zamestnancov',
+    restrictedHelp:
+      'Na webe stránku otvoria len prihlásení zamestnanci, ktorým to dovoľuje ich rola. Ostatným sa zobrazí, že neexistuje. Platí od zverejnenia.',
     seoTitle: 'SEO názov',
     seoDescription: 'SEO popis',
     seoImage: 'Obrázok pre sociálne siete',

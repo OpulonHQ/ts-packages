@@ -54,6 +54,7 @@ const page = (draft: PageDocument, published: PageDocument | null = null): Page 
   ...state,
   systemKey: null,
   noindex: false,
+  restricted: false,
   draft,
   published,
 })

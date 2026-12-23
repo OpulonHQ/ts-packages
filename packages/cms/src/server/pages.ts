@@ -131,6 +131,7 @@ export class Pages extends Context.Service<
             path: own?.path ? publicPath(locales, shown, own.path) : '',
             locales: available,
             noindex: available.some((locale) => row.draft.locales[locale]?.seo.noindex),
+            restricted: (row.published ?? row.draft).restricted === true,
             ...documentState(row),
           }
         }

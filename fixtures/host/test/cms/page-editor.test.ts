@@ -680,6 +680,53 @@ test('every section has a Hide on the site switch; hiding marks the outline and 
   expect(sections[2]).not.toHaveProperty('hidden')
 })
 
+const staffOnly = 'Len pre prihlásených zamestnancov'
+
+test('Signed-in staff only is saved, survives an unrelated edit, publishes, and shows in the revision', async () => {
+  const path = `/staff-${crypto.randomUUID()}`
+  const created = (await host.create(page({ en: path }))).body
+  mountAdmin(`/admin/cms/pages/${created.id}`)
+  const switches = () =>
+    [...document.querySelectorAll<HTMLElement>('button[role="switch"]')].filter(
+      (el) => document.querySelector(`label[for="${el.id}"]`)?.textContent?.trim() === staffOnly,
+    )
+  const bar = () => document.querySelector('[role="region"][aria-label="Neuložené zmeny"]')
+  await expect.poll(() => switches().length).toBe(1)
+
+  switches()[0]!.click()
+  await expect.poll(bar).toBeTruthy()
+  switches()[0]!.click()
+  await expect.poll(bar).toBeNull()
+
+  switches()[0]!.click()
+  await saveDraft()
+  await expect.poll(async () => (await stored(created.id)).draft.restricted).toBe(true)
+  await expect.poll(bar).toBeNull()
+
+  type('locales.en.seo.title', 'Rota')
+  await expect.poll(bar).toBeTruthy()
+  button('Zverejniť')!.click()
+  await expect.poll(async () => (await stored(created.id)).published?.restricted).toBe(true)
+  expect((await stored(created.id)).draft.locales['en']?.seo.title).toBe('Rota')
+
+  await expect.poll(() => button('Zobraziť revíziu')).toBeTruthy()
+  button('Zobraziť revíziu')!.click()
+  await expect
+    .poll(() => switches().map((el) => el.getAttribute('aria-checked')))
+    .toEqual(['true', 'true'])
+})
+
+test('the pages list marks the pages for signed-in staff only', async () => {
+  const path = `/staff-${crypto.randomUUID()}`
+  await host.create({ ...page({ en: path }), restricted: true })
+  const open = (await host.create(page({ en: `/open-${crypto.randomUUID()}` }))).body
+  mountAdmin('/admin/cms/pages')
+  const row = (text: string) =>
+    [...document.querySelectorAll('tbody tr')].find((tr) => tr.textContent?.includes(text))
+  await expect.poll(() => row(path)?.textContent).toContain(staffOnly)
+  expect(row(open.path)?.textContent).not.toContain(staffOnly)
+})
+
 const link = (label: string) =>
   [...document.querySelectorAll<HTMLAnchorElement>('a')].find(
     (a) => a.textContent?.trim() === label,

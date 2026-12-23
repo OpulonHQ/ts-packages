@@ -169,3 +169,19 @@ test('cms.restricted.view alone opens no cms screen, preview or cache purge stat
   const purges = await host.fetchAs(viewer)('https://host.test/api/cache-purges')
   expect(purges.status).toBe(403)
 })
+
+test('the pages list says what visitors get now: the published setting, or the draft of an unpublished page', async () => {
+  const document = page({ en: '/listed' })
+  const { id } = (await host.create(restrict(document))).body
+  const listed = async () => {
+    const { rows } = (await host.call<{ rows: ReadonlyArray<PageSummary> }>('GET', '/pages')).body
+    return rows.find((row) => row.id === id)?.restricted
+  }
+  expect(await listed()).toBe(true)
+  await host.publish(id)
+  await host.save(id, document)
+  expect(await listed()).toBe(true)
+  await host.publish(id)
+  await host.save(id, restrict(document))
+  expect(await listed()).toBe(false)
+})

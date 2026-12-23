@@ -51,6 +51,9 @@ export default {
     available: 'Available on the website',
     languages: 'Languages',
     languagesHelp: 'Published only in the checked languages.',
+    restricted: 'Signed-in staff only',
+    restrictedHelp:
+      'On the website, only signed-in staff whose role allows it can open the page. Anyone else gets "not found". Takes effect when you publish.',
     seoTitle: 'SEO title',
     seoDescription: 'SEO description',
     seoImage: 'Social image',

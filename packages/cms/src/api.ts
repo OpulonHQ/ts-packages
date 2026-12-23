@@ -89,6 +89,8 @@ export const PageSummary = Schema.Struct({
   locales: Schema.Array(Schema.String),
   /** The draft is hidden from search engines in at least one locale it is available in. */
   noindex: Schema.Boolean,
+  /** For signed-in staff only: what is published says, or the draft of an unpublished page. */
+  restricted: Schema.Boolean,
   ...documentState,
 })
 export type PageSummary = typeof PageSummary.Type

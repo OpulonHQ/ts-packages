@@ -54,6 +54,9 @@ export default {
     available: 'Disponibile sul sito',
     languages: 'Lingue',
     languagesHelp: 'Pubblicata solo nelle lingue selezionate.',
+    restricted: 'Solo per il personale che ha effettuato l’accesso',
+    restrictedHelp:
+      'Sul sito la pagina si apre solo per il personale che ha effettuato l’accesso e il cui ruolo lo consente. Per gli altri risulta inesistente. Vale dalla pubblicazione.',
     seoTitle: 'Titolo SEO',
     seoDescription: 'Descrizione SEO',
     seoImage: 'Immagine per i social',
