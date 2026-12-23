@@ -524,6 +524,12 @@ lists the items available in Italian. With `?locale=it`, both `GET /pages` and t
 titles and paths of the rows available in Italian in Italian, and the item list searches and sorts by
 them. The other rows stay in their list locale.
 
+The lists of pages and of every collection filter by status, and those of pages and routed
+collections by whether a document is hidden from search engines: its draft has "Hide from search
+engines" on in at least one locale it is available in. The item list takes both as
+`?status=draft` (or `published`, `changed`) and `?noindex=true` (or `false`). `GET /pages` answers
+every page; its rows carry `status` and `noindex`.
+
 Publishing needs each required localized field filled in every available locale, or in the
 default locale, which the Read API falls back to.
 

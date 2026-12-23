@@ -38,9 +38,11 @@ export default {
     languages: 'Languages',
     language: 'Language',
     status: 'Status',
+    searchEngines: 'Search engines',
     updatedAt: 'Updated',
   },
   status: { draft: 'Draft', published: 'Published', changed: 'Unpublished changes' },
+  searchEngines: { hidden: 'Hidden', notHidden: 'Not hidden' },
   page: {
     back: 'Pages',
     system: 'System page',

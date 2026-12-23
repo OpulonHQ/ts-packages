@@ -11,12 +11,15 @@ import { labelText, type PageSummary, type PageTemplate } from '../api.ts'
 import LocaleChips from './LocaleChips.vue'
 import {
   languageFilter,
+  noindexFilter,
   pageTitle,
   sectionLabel,
+  statusFilter,
   useCmsContext,
   useFailures,
   useLanguageColumn,
   usePages,
+  useStateFilters,
 } from './use-cms.ts'
 
 const { t, locale } = useI18n()
@@ -29,10 +32,21 @@ const picking = ref(false)
 const failure = ref<string>()
 
 const languages = useLanguageColumn(() => pages.contentLocales.value)
+const stateFilters = useStateFilters(() => true)
 const load = async (query: TableQuery) => {
-  const { [languageFilter]: language, ...filters } = query.filters
+  const {
+    [languageFilter]: language,
+    [statusFilter]: status,
+    [noindexFilter]: noindex,
+    ...filters
+  } = query.filters
   const rows = (await pages.list()).rows
-    .filter((row) => language === undefined || row.locales.includes(String(language)))
+    .filter(
+      (row) =>
+        (language === undefined || row.locales.includes(String(language))) &&
+        (status === undefined || row.status === status) &&
+        (noindex === undefined || String(row.noindex) === noindex),
+    )
     .map((row) => ({ ...row, title: pageTitle(definitions, row, locale.value) }))
   return queryRows(rows, ['title', 'path'], { ...query, filters })
 }
@@ -114,7 +128,7 @@ function start() {
     <DataTable
       :columns="columns"
       :load="load"
-      :filters="languages.filters.value"
+      :filters="[...languages.filters.value, ...stateFilters]"
       :caption="t('cms.pages.caption')"
       :empty-title="t('cms.pages.empty')"
       searchable

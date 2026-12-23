@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { adminModules } from '../../admin/modules.ts'
 import { definitions as hostDefinitions } from '../../cms/definitions.ts'
 import { useAdminLifetime } from '../admin-lifetime.ts'
-import { moreAction, moreActions, page, saveDraft, section, useCmsHost } from './helpers.ts'
+import { locale, moreAction, moreActions, page, saveDraft, section, useCmsHost } from './helpers.ts'
 
 // Runs in the `admin` vitest project (happy-dom); the admin's fetch goes into the test Worker.
 const admin = useAdminLifetime()
@@ -199,8 +199,11 @@ test('a collection list filters by the fields its definition names and by langua
   const text = mountAdmin('/admin/cms/collections/posts')
   await expect.poll(text).toContain('Listed C')
   const titles = () => ['Listed A', 'Listed B', 'Listed C'].filter((t) => text().includes(t))
-  const filterControls = () => document.querySelectorAll('section [aria-haspopup="listbox"]')
-  expect(filterControls()).toHaveLength(3)
+  const filterControls = () =>
+    [...document.querySelectorAll('section [aria-haspopup="listbox"]')].map((control) =>
+      control.getAttribute('aria-label'),
+    )
+  expect(filterControls()).toEqual(['Kategórie', 'Druh', 'Jazyk', 'Stav', 'Vyhľadávače'])
 
   await pick('Kategórie', 'News')
   await expect.poll(titles).toEqual(['Listed A', 'Listed B'])
@@ -212,7 +215,7 @@ test('a collection list filters by the fields its definition names and by langua
   history.replaceState(null, '', '/admin/cms/collections/categories')
   window.dispatchEvent(new PopStateEvent('popstate'))
   await expect.poll(text).toContain('Law')
-  expect(filterControls()).toHaveLength(1)
+  expect(filterControls()).toEqual(['Jazyk', 'Stav'])
 })
 
 test('a list opens in its default sort until a column header is clicked, and filters by yes and no', async () => {
@@ -313,6 +316,47 @@ test('the pages list shows each page in its languages and filters by language', 
   await pick('Jazyk', 'Taliančina')
   await expect.poll(() => rowOf('English page')).toBeUndefined()
   expect(rowOf('Solo pagina')).toBeDefined()
+})
+
+const stateSeeds = [
+  { title: 'Open draft', noindex: false, published: false },
+  { title: 'Hidden draft', noindex: true, published: false },
+  { title: 'Hidden live', noindex: true, published: true },
+]
+const listedSeeds = () => stateSeeds.map((seed) => seed.title).filter((title) => rowOf(title))
+const localesOf = (parent: string, { title, noindex }: (typeof stateSeeds)[number]) => ({
+  en: locale(`${parent}/${title.toLowerCase().replace(' ', '-')}`, {
+    seo: { title, description: '', image: null, noindex },
+  }),
+})
+const filterByState = async () => {
+  await expect.poll(listedSeeds).toEqual(['Open draft', 'Hidden draft', 'Hidden live'])
+  await pick('Vyhľadávače', 'Skryté')
+  await expect.poll(listedSeeds).toEqual(['Hidden draft', 'Hidden live'])
+  await pick('Stav', 'Koncept')
+  await expect.poll(listedSeeds).toEqual(['Hidden draft'])
+  await pick('Vyhľadávače', 'Neskryté')
+  await expect.poll(listedSeeds).toEqual(['Open draft'])
+}
+
+test('the pages list filters by status and by hidden from search engines', async () => {
+  for (const seed of stateSeeds) {
+    const { body } = await host.create({ locales: localesOf('/state', seed), sections: [] })
+    if (seed.published) expect((await host.publish(body.id)).status).toBe(200)
+  }
+  mountAdmin('/admin/cms/pages')
+  await filterByState()
+})
+
+test('a routed collection list filters by status and by hidden from search engines', async () => {
+  for (const seed of stateSeeds) {
+    const { body } = await host.call<Item>('POST', '/collections/posts/items', {
+      body: { locales: localesOf('/blog', seed), data: { title: { en: seed.title } } },
+    })
+    if (seed.published) expect((await host.publishDraft(`/items/${body.id}`)).status).toBe(200)
+  }
+  mountAdmin('/admin/cms/collections/posts')
+  await filterByState()
 })
 
 test('a collection list filters by language; an unrouted item edits its languages', async () => {

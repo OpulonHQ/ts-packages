@@ -67,6 +67,6 @@ export default async (ctx) => {
   const filters = await page
     .locator('section [aria-haspopup="listbox"]')
     .evaluateAll((boxes) => boxes.map((box) => box.getAttribute('aria-label')))
-  check(filters.join() === 'Language', `categories list shows only the Language filter: ${filters.join(', ')}`)
-  await shot('categories-language-filter-only')
+  check(filters.join() === 'Language,Status', `categories list shows the Language and Status filters: ${filters.join(', ')}`)
+  await shot('categories-filters')
 }
