@@ -123,6 +123,24 @@ test('a heading without an id is left out and reported', () => {
   })
 })
 
+test('of the headings of a page that share an id only the first is offered, where the link lands', () => {
+  const target = page({
+    locales: { en: at('/prices') },
+    sections: [
+      text('<h2 id="rates">First rates</h2>'),
+      text('<h2 id="rates">Second rates</h2><h2 id="terms">Terms</h2>'),
+    ],
+  })
+  expect(linkTarget(definitions, locales, target, 'en')).toEqual({
+    path: '/prices',
+    headings: [
+      { id: 'rates', text: 'First rates' },
+      { id: 'terms', text: 'Terms' },
+    ],
+    hasHeadingsWithoutId: false,
+  })
+})
+
 test('an item is read in the requested locale, a text it lacks there falling back to the default locale', () => {
   const body = { en: '<h2 id="where">Where</h2>', it: '<h2 id="dove">Dove</h2>' }
   const routes = { en: at('/news'), it: at('/notizie') }

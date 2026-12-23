@@ -493,7 +493,8 @@ language being edited, by title and path, and shows only what the editor may vie
 fills in its public path and lists its headings; picking a heading adds `#<id>`. Apply stores the
 address in the field. While the target is published in that language, the path and the headings are
 the published ones, else the draft's. Hidden sections and private fields are left out. A heading
-that has no `id` yet cannot be linked to, and the dialog says so.
+that has no `id` yet cannot be linked to, and the dialog says so. Of the headings of a page that
+share an `id`, only the first is listed, because a browser opens the link there.
 
 The link holds an address, not a reference. When the target's published path changes, the redirect
 that publishing adds sends visitors on, and browsers keep the `#<id>`. A deleted target leaves a

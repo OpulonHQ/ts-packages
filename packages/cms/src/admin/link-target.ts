@@ -54,6 +54,12 @@ export const linkTarget = (
     ])
     .map((heading) => ({ id: heading.id, text: heading.textContent.trim() }))
     .filter((heading) => heading.text !== '')
-  const headings = found.filter((heading) => heading.id !== '')
-  return { path, headings, hasHeadingsWithoutId: headings.length < found.length }
+  const withId = found.filter((heading) => heading.id !== '')
+  return {
+    path,
+    headings: withId.filter(
+      ({ id }, index) => withId.findIndex((heading) => heading.id === id) === index,
+    ),
+    hasHeadingsWithoutId: withId.length < found.length,
+  }
 }
