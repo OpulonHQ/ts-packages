@@ -1,5 +1,23 @@
 # @opulonjs/ui
 
+## 0.11.0
+
+### Minor Changes
+
+- 0da6930: Editors can copy the address of a heading and paste it as a link in another page or item. In the link dialog of a rich text field, each heading under "Headings in this text" has a copy button. It copies the public path of the page or item in the content language being edited, followed by `#<id>`: the published path while the document is published in that language, else the path in the form. A heading saved without an `id` gets one, and the field counts as changed. When the browser refuses clipboard access, the address goes to the dialog's address field to be copied by hand.
+
+  `RichTextControl` and `Field/RichText` take an optional `path`, the public path of the document that holds the text. Without it the button copies `#<id>` alone.
+
+- 129c7fd: `DataTable` no longer logs a cancelled load as a console error: one still running when the page is left or reloaded, when the table unmounts, or when a newer load replaces it. A load that was running when the user chose Stay at a leave prompt, and then fails, shows "Try again" but is not logged. Any other failed load is still logged and shown with "Try again".
+- f127989: Editors can link to another page or item, or to one of its headings, without typing an address. The link dialog of a cms rich text field has a search, "Find a page or item". It finds the pages and the items of routed collections that are available in the content language being edited, by title or path. Picking one fills in its public path and lists its `h2` and `h3`; picking a heading adds `#<id>`. The path and the headings are the published ones while the target is published in that language, else the draft's. Headings without a stored `id` are left out, and the dialog says so.
+
+  - `GET /pages` and `GET /collections/:collection/items` of the Admin API take an optional `locale`: titles and paths are in it where the draft is available there. Without it the answers are unchanged. **Code that calls `listPages` on a client of `CmsGroup` now passes a query: `client.listPages({ query: {} })`.** `useContent().listPages()` works as before.
+  - `RichTextControl` and `Field/RichText` have a `link-target` slot in the link dialog. Its `pick(href)` puts an address in the address field; Apply stores it.
+
+- a65c0f5: Rich text can hold images from the media library. Turn the `image` format on per field with `fields.richText({ formats: ['image'] })`, or with `defineCms({ richTextFormats: ['image'] })` for the built-in `rich_text` section; a field without it is unchanged. The toolbar's Image button opens the media picker. The stored HTML is `<img data-media="<media id>">`, which an import can write through the Admin API; the sanitizer drops any other image. The Read API, the page previews and the item preview answer `<img>` with `src`, `srcset`, `width`, `height` and the media item's alt text, and the answer carries the item's cache tag. An image whose media item is gone is left out. The site styles the tag: add `max-width: 100%; height: auto`.
+
+  `RichTextControl` and `Field/RichText` take an `image` toolbar tool, a `resolveImage` prop and an `image` slot. `MediaPicker` has a `trigger` slot that replaces its preview and buttons. Its `picked-close` event fires when the dialog closes after a pick, so the caller can choose where the focus goes.
+
 ## 0.10.0
 
 ### Minor Changes
