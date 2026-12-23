@@ -4,6 +4,7 @@ import type {
   PublicSite,
   ResolvedPage,
   ResolveResult,
+  ShareLink,
 } from '@opulonjs/cms/api'
 import { expect, test } from 'vitest'
 import { files } from '../media/helpers.ts'
@@ -150,6 +151,26 @@ test('staff with the permission open a restricted page with its images and its l
 
   expect((await open('/rota', null)).status).toBe(401)
   expect((await open('/rota', ['cms.pages.view', 'cms.pages.edit'])).status).toBe(403)
+})
+
+test('the editor preview of a restricted page keeps its links to other restricted pages, a share link does not', async () => {
+  const linked = await publish(restrict(page({ en: '/minutes/archive' })))
+  const card = { title: { en: 'Archive' }, link: { type: 'page', id: linked } }
+  const draft = page({ en: '/minutes' }, [
+    section('cards', { cards: [{ id: crypto.randomUUID(), data: card }] }),
+  ])
+  const { id } = (await host.create(restrict(draft))).body
+  const { token } = (await host.call<ShareLink>('POST', `/pages/${id}/share-link`)).body
+  const link = (href: string | null) => ({
+    sections: [{ data: { cards: [{ data: { link: { id: linked, href } } }] } }],
+  })
+  const path = `/pages/${id}/preview`
+
+  expect((await host.call('GET', path)).body).toMatchObject(link('/minutes/archive'))
+  const unsaved = await host.call('POST', path, { body: restrict(draft) })
+  expect(unsaved.body).toMatchObject(link('/minutes/archive'))
+  expect((await host.call('POST', path, { body: draft })).body).toMatchObject(link(null))
+  expect((await read(`${path}?token=${token}`)).body).toMatchObject(link(null))
 })
 
 test('the restricted endpoint answers 404 for any page that is not published as restricted', async () => {

@@ -92,7 +92,12 @@ export class Pages extends Context.Service<
         const locales = yield* ContentLocales
         const media = yield* MediaLibrary
 
-        const render = (id: string, draft: PageDocument, requested: string | undefined) =>
+        const render = (
+          id: string,
+          draft: PageDocument,
+          requested: string | undefined,
+          { restricted = false }: { readonly restricted?: boolean } = {},
+        ) =>
           Effect.gen(function* () {
             const locale = requested && locales.includes(requested) ? requested : locales[0]!
             const own = draft.locales[locale] ?? emptyLocale()
@@ -105,6 +110,7 @@ export class Pages extends Context.Service<
             const content = yield* resolveContent(
               locale,
               sections.map(({ section, group }) => ({ group, data: section.data })),
+              { restricted },
             )
             return {
               id,
@@ -217,9 +223,11 @@ export class Pages extends Context.Service<
           publish: (id, version) => documents.publish(id, version).pipe(Effect.map(toPage)),
           unpublish: (id) => documents.unpublish(id).pipe(Effect.map(toPage)),
           preview: (id, requested) =>
-            documents.get(id).pipe(Effect.flatMap((row) => render(id, row.draft, requested))),
+            documents
+              .get(id)
+              .pipe(Effect.flatMap((row) => render(id, row.draft, requested, row.draft))),
           previewDraft: (id, draft, requested) =>
-            documents.get(id).pipe(Effect.flatMap(() => render(id, draft, requested))),
+            documents.get(id).pipe(Effect.flatMap(() => render(id, draft, requested, draft))),
           previewShared: (id, token, requested) =>
             documents
               .getByShareToken(id, token)

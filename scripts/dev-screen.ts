@@ -61,6 +61,7 @@ const page = {
   path: '/decoded',
   locales: ['en'],
   noindex: false,
+  restricted: false,
   status: 'draft',
   updatedAt: '2026-01-01T00:00:00.000Z',
   publishedAt: null,
