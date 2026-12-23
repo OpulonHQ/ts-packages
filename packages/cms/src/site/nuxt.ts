@@ -70,6 +70,9 @@ export interface CmsRenderRoute {
   prefersStream: boolean
 }
 
+/** Matched by its end: the host chooses the API prefix. */
+const restrictedEndpoint = /\/cms\/restricted$/
+
 const cachingHeader = /^(cache-control|cache-tag)$/i
 
 type WorkerCtx = { waitUntil(promise: Promise<unknown>): void }
@@ -89,8 +92,9 @@ const notCached = 'private, no-store'
  *   a streamed page or a tag union too large to purge answer `private, no-store` without tags.
  * - `renderRoute` (Nuxt's `render:route`) turns streaming off on Workers: a streamed page sends
  *   its headers before its reads finish.
- * Only `?preview` requests forward the visitor's cookie, and only to the page's own origin
- * (credentials the page passes itself are dropped), so a draft is never read for a cached page.
+ * The visitor's cookie is forwarded by `?preview` requests, and by any request to the endpoint of
+ * pages for signed-in staff (`cms/restricted`), and only to the page's own origin (credentials the
+ * page passes itself are dropped). Such a page is never cached.
  * A share link's request (`?preview` with `?token`) forwards no cookie, and its answer is sent
  * with `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow`.
  * A host installs them with `cmsNitroPlugin`, which also makes private the default.
@@ -116,12 +120,14 @@ export const cmsNitroHooks = <Env>(worker: CmsWorker<Env>) => ({
     const fetch: typeof globalThis.fetch = async (input, init) => {
       // The public origin: sitemap answers build their URLs from the request's.
       const request = new Request(new URL(input instanceof Request ? input.url : input, url), init)
-      // Credentials reach the cms only for `?preview`, whatever the caller passed: a cacheable
-      // page must never be rendered from a session's (draft or permissioned) reads.
+      // Credentials reach the cms only for `?preview` and the restricted endpoint, whatever the
+      // caller passed: a cacheable page must never be rendered from a session's reads.
       request.headers.delete('cookie')
       request.headers.delete('authorization')
       // Only to the page's own origin: a session never leaves with a read meant for elsewhere.
-      if (preview && cookie && new URL(request.url).origin === url.origin) {
+      const target = new URL(request.url)
+      const forwarded = preview || restrictedEndpoint.test(target.pathname)
+      if (forwarded && cookie && target.origin === url.origin) {
         request.headers.set('cookie', cookie)
         context.uncacheable = true
       }

@@ -137,8 +137,8 @@ export const useCmsHost = (composed = server, reply?: WorkersCache['purge']) => 
         },
       })
     },
-    /** The editor's session cookie. */
-    cookie: () => session(editor, editorName),
+    /** The editor's session cookie; `permissions` narrow it. */
+    cookie: (permissions: ReadonlyArray<string> = editor) => session(permissions, editorName),
     query: <R extends Record<string, unknown>>(sql: string) => adminQuery<R>(db.url, sql),
     create: (draft: PageDocument) => call<Page>('POST', '/pages', { body: draft }),
     save: (id: string, draft: PageDocument) => saveDraft<Page>(`/pages/${id}`, draft),

@@ -49,6 +49,39 @@ test('the client reads resolve, site and collections as typed JSON', async () =>
   expect(missing).toMatchObject({ status: 404 })
 })
 
+test('the client opens a restricted page for permitted staff and keeps the public answer for others', async () => {
+  const created = await host.create({ ...page({ en: '/staff' }), restricted: true })
+  const { id } = created.body
+  await host.publish(id)
+  const as = (fetch: typeof globalThis.fetch) =>
+    createCmsClient({ fetch, baseUrl: 'https://host.test/api/cms' })
+  expect(await as(host.fetchAs(['cms.restricted.view'])).resolve('/staff')).toMatchObject({
+    kind: 'page',
+    id,
+  })
+  const notFound = { kind: 'not_found', locale: 'en' }
+  expect(await as(host.fetchAs(['cms.pages.view'])).resolve('/staff')).toEqual(notFound)
+  expect(await client().resolve('/staff')).toEqual(notFound)
+
+  await host.call('POST', `/pages/${id}/unpublish`)
+  await host.call('POST', '/redirects', {
+    body: { locale: 'en', from: '/staff', to: '/', status: 302 },
+  })
+  const asked: Array<string> = []
+  const counted: typeof fetch = (input, init) => {
+    asked.push(new URL(input instanceof Request ? input.url : input).pathname)
+    return host.publicFetch(input, init)
+  }
+  expect(await as(counted).resolve('/staff')).toMatchObject({ kind: 'redirect', to: '/' })
+  expect(asked).toEqual(['/api/cms/resolve'])
+
+  const failing: typeof fetch = async (input) =>
+    String(input).includes('/restricted')
+      ? new Response(null, { status: 500 })
+      : Response.json(notFound, { headers: { 'cache-control': 'private, no-store' } })
+  await expect(as(failing).resolve('/staff')).rejects.toMatchObject({ status: 500 })
+})
+
 test('link helpers: system pages, menus and a locale switcher from the alternates', async () => {
   const id = await publish({ en: '/only-english' }, [])
   const pages = await host.call<{ rows: Array<{ id: string; systemKey: string | null }> }>(
