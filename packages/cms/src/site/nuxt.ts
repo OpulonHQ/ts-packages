@@ -70,7 +70,6 @@ export interface CmsRenderRoute {
   prefersStream: boolean
 }
 
-/** Matched by its end: the host chooses the API prefix. */
 const restrictedEndpoint = /\/cms\/restricted$/
 
 const cachingHeader = /^(cache-control|cache-tag)$/i
@@ -120,8 +119,6 @@ export const cmsNitroHooks = <Env>(worker: CmsWorker<Env>) => ({
     const fetch: typeof globalThis.fetch = async (input, init) => {
       // The public origin: sitemap answers build their URLs from the request's.
       const request = new Request(new URL(input instanceof Request ? input.url : input, url), init)
-      // Credentials reach the cms only for `?preview` and the restricted endpoint, whatever the
-      // caller passed: a cacheable page must never be rendered from a session's reads.
       request.headers.delete('cookie')
       request.headers.delete('authorization')
       // Only to the page's own origin: a session never leaves with a read meant for elsewhere.

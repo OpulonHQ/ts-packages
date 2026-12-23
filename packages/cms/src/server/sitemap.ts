@@ -36,11 +36,6 @@ export const SitemapSources = defineExtensionPoint<SitemapSource>('cms', 'sitema
 export const sitemapSource = (source: SitemapSource): Contribution<SitemapSource> =>
   SitemapSources.contribute(source)
 
-/**
- * cms's own sources: published pages (`cms.pages`) and the items of one routed collection
- * (`cms.items.<collection>`), one URL per published locale whose SEO is not `noindex`. Pages for
- * signed-in staff only are left out.
- */
 export const documentsSource = (key: string, kind: 'page' | 'item', collection?: string) =>
   sitemapSource({
     key,

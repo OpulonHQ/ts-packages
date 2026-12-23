@@ -34,10 +34,9 @@ import { fieldSortRule, parseFieldSort } from '../document-rules.ts'
 import { documentOrder } from './document-order.ts'
 import { itemSearch, parseSearch, searchRule } from './item-search.ts'
 
-/** A Read API answer and its Cache-Tags; without tags it must not be edge-cached. */
 export interface Tagged<A> {
   readonly body: A
-  readonly tags: ReadonlyArray<string> | null
+  readonly tags: ReadonlyArray<string> | 'uncached'
 }
 
 const isLink = Schema.is(Link)
@@ -112,11 +111,6 @@ export const resolveContent = (
     }
   })
 
-/**
- * The Read API (TSPACK-11 §11): published content only, for anyone. Every method answers with
- * the Cache-Tags its body depends on (see `cacheTags`). `restricted` alone is for signed-in staff,
- * and checks the actor's permission itself.
- */
 export const makeReader = (definitions: CmsDefinitions) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient
@@ -270,7 +264,7 @@ export const makeReader = (definitions: CmsDefinitions) =>
           const to = splitTarget(rule.value.to)
           answer = redirect(locale, withQuery(pathOf(locale, to.path), to.query), rule.value.status)
         }
-        return row?.restricted ? { ...answer, tags: null } : answer
+        return row?.restricted ? { ...answer, tags: 'uncached' as const } : answer
       }).pipe(Effect.orDie)
 
     const restricted = (raw: string) =>

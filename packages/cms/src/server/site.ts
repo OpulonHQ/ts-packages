@@ -42,10 +42,9 @@ const maxLabel = 100
  * Resolves links to hrefs in one content locale: a page or item to its published public path
  * there (locale-prefixed, see `publicPath`), a system page by key to its page's, a URL as is.
  * Null when the target is not published (or not available) in the locale, or is published for
- * signed-in staff only. `tags` are the
- * Cache-Tags whose purge changes an href: the targets', or `cms:routes` for a system page that
- * does not exist yet. `restricted` keeps the hrefs of pages for signed-in staff: only for an
- * answer to staff who may open them.
+ * signed-in staff only; `restricted` keeps those hrefs, for an answer to staff who may open them.
+ * `tags` are the Cache-Tags whose purge changes an href: the targets', or `cms:routes` for a system
+ * page that does not exist yet.
  */
 export const resolveLinks = (
   links: ReadonlyArray<Link>,

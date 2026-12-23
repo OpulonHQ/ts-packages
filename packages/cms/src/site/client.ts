@@ -76,8 +76,8 @@ export const createCmsClient = ({ fetch, baseUrl = '/api/cms' }: CmsClientOption
       const response = await request('/resolve', { path })
       const answer = (await response.json()) as ResolveResult
       if (answer.kind !== 'not_found' && answer.kind !== 'redirect') return answer
-      // Only a restricted address answers these uncached.
-      if (/\bpublic\b/.test(response.headers.get('cache-control') ?? '')) return answer
+      const mayBeRestricted = !/\bpublic\b/.test(response.headers.get('cache-control') ?? '')
+      if (!mayBeRestricted) return answer
       return get<ResolvedPage>('/restricted', { path }).catch((error: unknown) => {
         if (error instanceof CmsRequestError && [401, 403, 404].includes(error.status))
           return answer
